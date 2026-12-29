@@ -1,6 +1,6 @@
 // Exercise the compiled game in the same kind of closed frame as the Arcade.
 // The built files are served from memory by the browser fixture, never from a network.
-import { coverPair, streetPhotos, streetLight, snapshot } from './story-portraits.mjs';
+import { coverPair, streetPhotos, streetLight, driveThrough, snapshot } from './story-portraits.mjs';
 import { chromium } from 'playwright-core';
 import { resolve, sep } from 'node:path';
 import { existsSync, writeFileSync } from 'node:fs';
@@ -143,6 +143,13 @@ try {
     window.LDN.gps.blips.get('story-contact')?.label === 'Eli');
   await page.waitForFunction(() => document.body.dataset.focus === 'crema' && Number(document.body.dataset.saved) > 0);
   assert.ok(Number(await page.locator('body').getAttribute('data-saved')) < 200000);
+  const journal = world.locator('.missions > button[aria-expanded]');
+  await world.locator('#ui.story-hud .missions:not(.off)').waitFor();
+  assert.equal(await journal.getAttribute('aria-expanded'),'false');
+  await journal.click();
+  assert.ok(await world.locator('.missions ol').isVisible());
+  await journal.click();
+  assert.ok(!await world.locator('.missions ol').isVisible());
   await snapshot(page, 'Barcelona');
   await streetLight(world);
   const reopen = async () => {
@@ -305,6 +312,7 @@ try {
     await walkIn(id,photo,title);
     await pick(/Notebook/);
   }
+  await driveThrough(page, world);
   assert.deepEqual(await world.evaluate(() => {
     const {renderer} = window.LDN, gl = renderer.getContext();
     return renderer.info.programs.filter(p => p.program && !gl.getProgramParameter(p.program, gl.LINK_STATUS)).map(p=>p.name);

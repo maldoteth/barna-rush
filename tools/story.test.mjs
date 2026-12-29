@@ -364,6 +364,22 @@ test('lead motion remains finite at rest, in turns and across the sprint cycle',
 });
 
 
+test('a glance starts with the eyes and leaves the planted feet alone', () => {
+  for (const actor of [0,1]) {
+    const start = 2.08-(actor ? .63 : .05);
+    const at = dt => gait({actor,t:start+dt,v:0,turn:0,spin:0});
+    const before = at(-.1), glance = at(.11), follow = at(.51);
+    assert.ok(Math.abs(glance.face.look[0]) > .14);
+    assert.ok(Math.abs(follow.face.look[0]) < Math.abs(glance.face.look[0]));
+    for (const key of ['footL','footR']) {
+      assert.ok(before[key].p.distanceTo(follow[key].p) < .045);
+    }
+    for (const pose of [before,glance,follow]) {
+      for (const value of [pose.face.blink,pose.face.blinkR]) assert.ok(value>=0 && value<=1);
+    }
+  }
+});
+
 test('a shop has a walkable threshold and a solid counter even for a long frame', () => {
   const room = { solids:[[0,-3.18,3.62,.96]], stops:[[0,-2.29,'Counter'],[2,1,'Chair']] };
   const entry = stepInside(room,0,5.42,0,-3);
