@@ -251,3 +251,6 @@ body > .err { z-index: 100; position: fixed }
 @media (prefers-reduced-motion: reduce) { .flash.go { animation-duration: .01s } }
 @media (max-width: 1000px) { .goal { top: 74px } #ui:has(.goal:not(.off)) .toast { top: 146px } }
 @media (max-width: 640px) { .speed { font-size: 34px } .speed small { font-size: 14px; margin-left: 3px } .trip { font-size: 14px; bottom: 54px } }
+
+/* In the Arcade its Go live button stands at the bottom left: 16 px in, about 90 wide and 44 high. */
+@media (min-width: 641px) { .framed .load .foot { padding-left: 104px } .framed .where { bottom: 72px } }
