@@ -83,16 +83,37 @@ try {
       const held = !!K.go;
       step(1);
       const p = walk.foot.pos;
-      return { held, metres: Math.hypot(p.x - x, p.z - z), mode: play.mode(),
+      const result = { held, metres: Math.hypot(p.x - x, p.z - z), mode: play.mode(),
         state: play.missions.story.street.status, speed: walk.foot.v };
+      // Keep other simulation frames out of the gap between the last stride and keyup.
+      window.LDN.hold(true);
+      return result;
     }, start);
-  } finally { await page.keyboard.up('KeyW'); }
+  } finally {
+    await page.keyboard.up('KeyW');
+    await world.evaluate(() => window.LDN.hold(false));
+  }
   console.log('Walk to the door', movement);
   assert.ok(movement.held && movement.metres > .6);
   assert.equal(movement.mode, 'foot');
   assert.equal(movement.state, '');
-  await world.waitForFunction(() => window.LDN.play.missions.available() && !window.LDN.play.missions.story.street.status);
-  await world.evaluate(() => window.LDN.walk.canvas.focus());
+  const atDoor = await world.evaluate(() => {
+    const { walk, play, step } = window.LDN;
+    const m = play.missions;
+    step(.38);
+    const ask = walk.foot.ask.open;
+    // A passing stranger can start an unrelated conversation. Dismiss that prompt before checking in.
+    if (ask) { walk.foot.ask.close(); step(.2); }
+    walk.canvas.focus();
+    return { available:m.available(), busy:walk.busy(), mode:play.mode(), ask:!!ask,
+      prompt:!!walk.foot.ask.open, away:!!walk.foot.away, hidden:m.panel.classList.contains('off'),
+      dialog:m.story.dialog.open, direction:m.story.street.status };
+  });
+  console.log('Hostel doorstep',atDoor);
+  if (!atDoor.available || atDoor.direction) {
+    await snapshot(page,'Doorstep');
+    await world.waitForFunction(() => window.LDN.play.missions.available() && !window.LDN.play.missions.story.street.status,null,{timeout:150000});
+  }
   await page.keyboard.press('Digit0');
   const checkIn = await world.evaluate(() => {
     const m = window.LDN.play.missions;
