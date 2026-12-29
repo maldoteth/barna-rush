@@ -79,12 +79,24 @@ export async function streetLight(world) {
         finish.blank = finish.fresh = true;
         finish.render(scene,lens,sky.exposure);
         gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+        // Compare feature cost on this runner, with the same assets and
+        // motion frozen. Exclude first-frame shader compilation from both.
+        let withoutBounceMs=null;
+        if(hour==='noon' || rain) {
+          finish.indirect=false;
+          try {
+            const start=performance.now();
+            finish.render(scene,lens,sky.exposure);
+            gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+            withoutBounceMs=Math.round(performance.now()-start);
+          } finally { finish.indirect=true; }
+        }
         r.info.reset();
         const t = performance.now();
         finish.render(scene,lens,sky.exposure);
         gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
         const ms = Math.round(performance.now()-t);
-        return { ms, calls:r.info.render.calls, triangles:r.info.render.triangles,
+        return { ms, withoutBounceMs, calls:r.info.render.calls, triangles:r.info.render.triangles,
           people:window.LDN.traffic.people.p.length, crowdDraws:window.LDN.traffic.people.crowd.main.n,
           bounceMs:finish.lightBudget.ms, ground:finish.contactKind, bounce:finish.mJoin.uniforms.indirectOn.value, taps:finish.mBounce.uniforms.taps.value,
           programs:r.info.programs.length, waiting:window.LDN.waiting.size, wet:sky.wet,
