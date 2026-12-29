@@ -1,0 +1,36 @@
+name: Barca checks
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  story:
+    if: github.event.repository.private == false || (github.event.pull_request.number == 1 && github.head_ref == 'barca/one-way-ticket' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Confirm revision and check tracked files before publication
+        env:
+          HEAD_REVISION: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$HEAD_REVISION"
+          git diff --check "${{ github.event.pull_request.base.sha }}" HEAD
+          node tools/public-files.mjs
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: npm ci --no-fund --no-audit
+      - name: Check chapter progress and build the city
+        run: npm run build
+      - name: Play a story in a sandboxed browser frame
+        run: node tools/story-frame.mjs
