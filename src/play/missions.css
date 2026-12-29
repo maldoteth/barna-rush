@@ -5,14 +5,14 @@
   width: 252px;
   padding: 8px 10px 9px 13px;
   background: linear-gradient(95deg, #0c0d0fe8, #0c0d0fb8 76%, #0c0d0f66);
-  border-left: 3px solid #ffd23a;
+  border-radius: 8px;
   color: var(--paper);
   font: 600 15px/1.2 var(--font-sans);
   text-shadow: 0 1px 3px #000;
 }
 #ui:is(.strolling, .driving) .missions { top: 22px }
 #ui.flying .missions { top: 124px }
-.missions.complete { border-color: #8fd6a4 }
+.missions.complete > button:not(.story-entry) span { color: #8fd6a4 }
 .missions button { display: flex; width: 100%; align-items: center; gap: 9px; text-align: left; text-shadow: inherit; padding: 4px 0 }
 .missions:not(.off) button { pointer-events: auto }
 .missions > button:not(.story-entry) { color: #ffd23a; font-size: 17px; line-height: 1.1 }
@@ -56,7 +56,7 @@
 }
 
 .missions .story-entry[hidden] { display: none }
-.missions .story-entry { color: #fff3da; padding: 5px 0 9px; margin-bottom: 4px; border-bottom: 1px solid #fff3 }
+.missions .story-entry { color: #fff3da; min-height: 44px; padding: 5px 0 9px; margin-bottom: 4px; border-bottom: 1px solid #fff3 }
 .story-entry kbd { font: 800 14px var(--font-sans); color: #11191a; background: #ffce63; text-shadow: none; padding: 4px 7px; border-radius: 4px }
 .story-entry span { display: grid; gap: 3px }
 .story-entry small { font-size: .88em; font-weight: 550; color: #ffe4a9; line-height: 1.24 }

@@ -128,7 +128,9 @@ export class Missions {
   }
   available() {
     const p = this.play;
-    return !this.panel.classList.contains('off') && !p.walk?.busy() && !p.walk?.foot.ask.open
+    // The walking HUD can disappear during a camera handoff. The journal
+    // shortcut follows the actual play state as soon as the street is ready.
+    return p.day.on && !p.walk?.busy() && !p.walk?.foot.ask.open
       && ['ride', 'foot', 'drive'].includes(p.mode()) && !p.walk?.foot.away && !p.game.job
       && !p.drive?.chase.state && !p.drive?.races.state && !p.drive?.taxi.on && !p.runs.now && !p.snatch?.run.on;
   }
@@ -146,13 +148,16 @@ export class Missions {
         return;
       } finally { this.loading = false; }
     }
-    if (!restore && this.available()) this.story.open();
+    if (!restore && this.available()) {
+      if (this.play.left > 0) this.play.shut();
+      this.story.open();
+    }
   }
   show(mode) {
     const rows = MISSIONS[mode];
     this.play.hud.show(this.panel, !!rows);
     const fresh = this.play.firstStory && !this.play.saved.story;
-    if (rows && (fresh || this.play.saved.story?.active) && !this.restored && this.available() && !this.loading) {
+    if (rows && !this.play.A.preparing?.() && (fresh || this.play.saved.story?.active) && !this.restored && this.available() && !this.loading) {
       this.restored = true;
       this.play.firstStory = false;
       this.journal(!fresh);

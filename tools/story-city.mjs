@@ -44,7 +44,7 @@ try {
     predicate: f => f.url().startsWith('https://barca.test/'), timeout: 5000,
   }).catch(() => page.frames().find(f => f.url().startsWith('https://barca.test/')));
   assert.ok(world);
-  await world.waitForFunction(() => document.querySelector('.err') || document.querySelector('.missions:not(.off) .story-entry'), null, { timeout: 275000 });
+  await world.waitForFunction(() => document.querySelector('.err') || window.LDN && document.querySelector('.missions:not(.off) .story-entry'), null, { timeout: 275000 });
   const failure = await world.locator('.err').allTextContents();
   assert.deepEqual(failure, []);
   console.log('The compiled light city rendered its mission panel.');
@@ -55,6 +55,7 @@ try {
   const paint = () => world.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))));
   await paint();
   await snapshot(page, 'Arrival');
+  await world.evaluate(() => window.LDN.A.when('noon'));
   await pick(/Start as Karl/);
   await pick(/Find Hostal Duna/);
   const start = await world.evaluate(async () => {
@@ -107,7 +108,9 @@ try {
     walk.canvas.focus();
     return { available:m.available(), busy:walk.busy(), mode:play.mode(), ask:!!ask,
       prompt:!!walk.foot.ask.open, away:!!walk.foot.away, hidden:m.panel.classList.contains('off'),
-      dialog:m.story.dialog.open, direction:m.story.street.status };
+      dialog:m.story.dialog.open, direction:m.story.street.status, left:play.left, jobs:!!play.game.job,
+      day:play.day.on, chase:!!play.drive.chase.state, race:!!play.drive.races.state, taxi:!!play.drive.taxi.on,
+      runs:!!play.runs.now, snatch:!!play.snatch?.run.on };
   });
   console.log('Hostel doorstep',atDoor);
   if (!atDoor.available || atDoor.direction) {
@@ -131,9 +134,18 @@ try {
   await page.waitForFunction(() => document.body.dataset.focus === 'crema' && Number(document.body.dataset.saved) > 0);
   assert.ok(Number(await page.locator('body').getAttribute('data-saved')) < 200000);
   await snapshot(page, 'Barcelona');
+  const reopen = async () => {
+    const button = world.locator('.story-entry');
+    if (await button.isVisible() && !await button.evaluate(b => b.parentElement.inert || b.parentElement.classList.contains('off'))) {
+      await button.click();
+    } else {
+      await world.evaluate(() => window.LDN.walk.canvas.focus());
+      await page.keyboard.press('Digit0');
+    }
+  };
   const Karl = await streetPhotos(page, world, 'Karl', 'm12');
   await world.waitForFunction(() => window.LDN.play.missions.available());
-  await world.locator('.story-entry').click();
+  await reopen();
   await pick(/Switch to Jinny/);
   await page.keyboard.press('Escape');
   await world.waitForFunction(() => window.LDN.play.saved.story.actor === 1 && !window.LDN.play.missions.story.dialog.open);
@@ -141,7 +153,7 @@ try {
   await coverPair(browser, { Karl, Jinny });
   console.log('Checked both story outfits on the street and on the game cover.');
   await world.waitForFunction(() => window.LDN.play.missions.available());
-  await world.locator('.story-entry').click();
+  await reopen();
   await pick(/Shops & training/);
   await paint();
   await snapshot(page, 'Shops');
@@ -176,7 +188,7 @@ try {
   });
   writeFileSync('story-views/Sign.jpg',Buffer.from(board,'base64'));
   await world.waitForFunction(() => window.LDN.play.missions.available() && !window.LDN.play.missions.story.street.status);
-  await world.locator('.story-entry').click();
+  await reopen();
   // Deliver real keyboard events, then advance the game clock deterministically on software WebGL.
   async function moveInside(key,goal) {
     await page.keyboard.down(key);
