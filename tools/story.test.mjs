@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import assert from 'node:assert/strict';
 import { tickets } from '../src/story/service.js';
+import { Street } from '../src/story/street.js';
+import { PerspectiveCamera } from 'three';
 import { STARTS } from '../src/places.js';
 import { contacts, read, chapter, launch, current, miss, advance, buyHome } from '../src/story/progress.js';
 
@@ -182,4 +184,74 @@ test('closed Arcade saves before exit, strips oversized photos and reloads the s
   await again.BOOT;
   assert.equal(again.localStorage.getItem('city'), state);
   assert.equal(again.localStorage.getItem('city-shots'), null);
+});
+
+test('street position and active lead survive reload without carrying the city into the save', () => {
+  const s = start();
+  s.actor = 1;
+  s.resume = { x: 108, z: -409, yaw: 80, extra: 'discard' };
+  const again = restore(s);
+  assert.deepEqual(again.resume, { x: 108, z: -409, yaw: 80 });
+  assert.equal(again.actor, 1);
+  assert.equal(read({ resume: { x: null, z: 'wrong', yaw: 75 } }).resume, null);
+});
+
+test('city markers respect other goals, distance, travel mode and braking at every stop', () => {
+  const signs = new Map(), other = { kind: 'errand' };
+  const gps = {
+    target: other,
+    add(b) { signs.set(b.id, b); }, remove(key) { signs.delete(key); },
+    set(goal) { this.target = goal; }, clear() { this.target = null; },
+  };
+  const pin = { style: {} }, pos = { x: 0, z: 0 };
+  let mode = 'foot';
+  const play = {
+    camera: new PerspectiveCamera(), mode: () => mode, walk: { gps: () => gps, foot: { pos } },
+    ui: { root: { append() {} } }, streets: { nearest: () => null }, traffic: { people: {} },
+    game: {}, drive: { body: { speed: 0 }, taxi: {} }, bike: { pos, v: 0 },
+  };
+  const original = globalThis.document;
+  try {
+    globalThis.document = { createElement: () => pin };
+    const street = new Street(play);
+    street.point(routes.crema.chapters[0].steps[0]);
+    assert.equal(gps.target, other);
+    street.clear();
+    assert.equal(gps.target, other);
+    gps.clear();
+    for (const route of Object.values(routes)) for (const book of [...route.chapters, route.shift]) {
+      for (const raw of book.steps) for (const step of raw.variants || [raw]) {
+        street.point(step);
+        assert.equal(gps.target.kind, 'story');
+        assert.equal(signs.get('story-contact').label, step.name);
+        mode = step.mode || 'ride';
+        pos.x = street.target.x + 120;
+        pos.z = street.target.z;
+        assert.ok(street.status);
+        pos.x = street.target.x;
+        if (step.mode) {
+          mode = step.mode === 'foot' ? 'drive' : 'foot';
+          assert.ok(street.status);
+          mode = step.mode;
+        }
+        if (step.tail) {
+          for (let i = 0; i < 50; i++) street.update(.1);
+          assert.ok(street.status);
+          for (let i = 0; i < 45; i++) { pos.x += .1; street.update(.1); }
+        }
+        if (mode === 'drive' || mode === 'ride') {
+          play.bike.v = play.drive.body.speed = 8;
+          assert.ok(street.status);
+          play.bike.v = play.drive.body.speed = 0;
+        }
+        assert.equal(street.status, '', step.name);
+      }
+    }
+    street.clear();
+    assert.equal(signs.size, 0);
+    assert.equal(gps.target, null);
+  } finally {
+    if (original === undefined) delete globalThis.document;
+    else globalThis.document = original;
+  }
 });

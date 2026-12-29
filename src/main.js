@@ -147,7 +147,11 @@ async function boot() {
   await districtsReady; const berths = FILM ? null : harbourPlan(); const land = loadLand(), [sp, parked, zones] = await Promise.all([loadPack('./data/streets.json', on), fetch('./data/parked.json').then(r => r.json()), fetch('./data/zones.json').then(r => r.json()), loadArt()]); await land; mapHere(); ui.progress(.62, 'Mixing brick, stone and tarmac'); await wait(); sky = new Sky(renderer, scene, T.noise); await document.fonts?.ready; await fronts;
   scene.userData.berths = await berths;
   ground = buildGround(sp.head, T, scene); streets = new Streets(sp, ground); city = new Houses(streets, T, { tex: makeSigns() }, scene, renderer); cells = new Cells(scene, streets, sp.head, parked.cells, { top: WALL_H, col: COL }); cells.seen = new Seen(scene, camera, renderer);
-  const s = STARTS[0], [x, z] = project(s[1], s[2]);
+  const s = STARTS[0], story = ui.saved.play?.story;
+  const checkpoint = !FILM && story?.active && story.resume;
+  const resumeRoad = checkpoint && [checkpoint.x, checkpoint.z].every(n => Number.isFinite(n) && Math.abs(n) < 100000)
+    && streets.nearest(checkpoint.x, checkpoint.z, 120, 5);
+  const [x, z] = resumeRoad ? [resumeRoad.x, resumeRoad.z] : project(s[1], s[2]);
   cells.follow(x, z);
   ui.progress(.66, 'Raising the landmarks'); await wait();
   bike = new Bike(scene, streets); world = new World(scene, streets); world.lean = lean; await world.build(f => ui.progress(.66 + f * .04)); for (const m of world.marks) for (const [outline, high] of m.meta.hides || []) cells.seen.hide(outline.map(([x, z]) => [x + m.x, z + m.z]), high); horizon = new Horizon(scene, sky, { renderer, ground, holes: footprints() }); horizon.hurry = true; horizon.start(); /* its worker lays out the far city while the near one is built */ let nn = 0; const step = name => () => { nn++; ui.progress(.7 + .16 * Math.min(1, nn / 70), name); };
@@ -170,7 +174,7 @@ async function boot() {
   const car = drive.load();
   play.snatch = new Snatch(play, street);
   waterMirror = new WaterMirror({ renderer, scene, camera, finish, waters: ground.waters, seen: cells.seen, skip: [ground.water, ground.sea, ground.pond, horizon.mSea, horizon.mRoof, horizon.mWall, horizon.mTree, horizon.mCrown, horizon.mAuto, sky.rain, ...ground.flat], bike });
-  roads = roadMap(); A.quality(ui.saved.quality); A.blur(ui.saved.blur); A.weather(); sound.volume(ui.saved.vol); traffic.density = +ui.saved.city * q.cars; addEventListener('resize', () => resized = true); put(streets.nearest(x, z, 80, 5), s[3]);
+  roads = roadMap(); A.quality(ui.saved.quality); A.blur(ui.saved.blur); A.weather(); sound.volume(ui.saved.vol); traffic.density = +ui.saved.city * q.cars; addEventListener('resize', () => resized = true); put(resumeRoad || streets.nearest(x, z, 80, 5), resumeRoad && Number.isFinite(checkpoint.yaw) ? checkpoint.yaw : s[3]);
   bike.traffic = traffic;
   new Schemes({ bike, game, foot, walk, ui, props, A, gps: () => gps, again: () => { const D = game.docked; if (!D) return; const { q: g, yaw } = game.undock(); ui.receipt(null); mode = 'ride'; put(g, yaw * 180 / Math.PI + 90); bike.rider(true); ui.riding(true); } });
   press = new Press(renderer); firsts = new Firsts({ renderer, camera, finish }); firsts.scenes.add(scene); bike.ready = m => firsts.ready(m, scene); const wardrobe = play.wardrobe = new Wardrobe({ hero: bike.hero, ready: L => firsts.make(L.map(o => [o, o.material]), scene, true) }); world.prepare = async o => { await firsts.ready(o, scene); o.traverse(q => { for (const m of matsOf(q)) if (waiting.delete(m)) m.visible = true; }); };

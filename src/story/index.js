@@ -38,6 +38,7 @@ export class Story {
     this.dialog.oncancel = e => { e.preventDefault(); this.close(); };
     this.dialog.addEventListener('click', e => { if (e.target === this.dialog) this.close(); });
     this.elapsed = 0;
+    this.rememberIn = 0;
     this.serial = 0;
     addEventListener('keydown', e => {
       if (!this.dialog.open || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -60,7 +61,14 @@ export class Story {
     if (this.s.visiting) return { name: homes[this.s.home][0], place: homePlaces[this.s.home], mode: 'foot' };
     return this.job && this.route && !this.job.heat ? current(this.track, this.route) : null;
   }
-  save() { this.p.ui.save(); }
+  remember() {
+    const p = this.p;
+    if (!this.s.active || p.walk.foot.away || !['foot', 'drive', 'ride'].includes(p.mode())) return;
+    const { x, z } = this.street.pos;
+    const yaw = p.mode() === 'drive' ? p.drive.body.yaw : p.mode() === 'foot' ? p.walk.foot.yaw : p.bike.yaw;
+    this.s.resume = { x: Math.round(x), z: Math.round(z), yaw: Math.round(yaw * 180 / Math.PI) };
+  }
+  save() { this.remember(); this.p.ui.save(); }
   wear() {
     const actor = this.s.actor, style = this.job?.style;
     const person = PEOPLE.find(p => p.id === (actor ? 'fp2' : 'm12'));
@@ -115,6 +123,8 @@ export class Story {
     if (this.job?.heat && !p.drive.chase.state && this.street.gps.tiles) p.drive.chase.witness(this.job.heat);
     if (p.drive.chase.state) { this.street.pin.hidden = true; return; }
     this.street.update(dt);
+    this.rememberIn -= dt;
+    if (this.rememberIn <= 0) { this.remember(); this.rememberIn = 2; }
     if (this.job?.seconds != null) {
       this.job.seconds -= dt / (this.s.actor ? 1.2 : 1);
       if (this.job.seconds <= 0) {
@@ -134,7 +144,7 @@ export class Story {
     if (!s.active && s.intro) line = 'Resume story';
     if (s.active && this.street.step) {
       line = ready ? 'Meet ' + this.street.step.name : this.street.status;
-      if (job?.seconds != null) line = clock(job.seconds) + '  ' + line;
+      if (job?.seconds != null) line = clock(job.seconds * (s.actor ? 1.2 : 1)) + '  ' + line;
       if (this.step.dress && job.style !== this.step.dress) line += ' · Change outfit';
     }
     if (job?.heat) line = 'Lose the police';

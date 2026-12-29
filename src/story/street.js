@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { project } from '../data.js';
+import { project } from '../city.js';
 import { STARTS } from '../places.js';
 import { homes, contacts } from './progress.js';
 
@@ -60,7 +60,9 @@ export class Street {
     if (!step) return;
     this.step = step;
     this.target = position(this.play.streets, step.place, !!step.age);
-    this.gps.add({ id: 'story-contact', ...this.target, label: step.name, icon: 'goal', edge: true });
+    const q = this.target;
+    this.gps.add({ id: 'story-contact', x: q.x, z: q.z, label: step.name, icon: 'goal', edge: true,
+      live: step.tail ? () => [this.person?.x ?? q.x, this.person?.z ?? q.z] : undefined });
     if (!this.gps.target) this.track();
   }
   track() {
@@ -99,7 +101,8 @@ export class Street {
     if (visible) {
       this.pin.style.left = (v.x + 1) * 50 + '%';
       this.pin.style.top = (1 - v.y) * 50 + '%';
-      this.pin.textContent = step.name + ' · ' + Math.ceil(d) + ' m';
+      const label = step.name + ' · ' + Math.ceil(d) + ' m';
+      if (this.pin.textContent !== label) this.pin.textContent = label;
     }
   }
   get status() {

@@ -20,6 +20,8 @@ export function read(raw) {
     focus: Object.hasOwn(contacts, raw?.focus) ? raw.focus : null,
     cell: !!raw?.cell, visiting: !!raw?.visiting, rested: !!raw?.rested,
     meals: clip(raw?.meals, 99999),
+    resume: [raw?.resume?.x, raw?.resume?.z, raw?.resume?.yaw].every(Number.isFinite)
+      ? { x: raw.resume.x, z: raw.resume.z, yaw: raw.resume.yaw } : null,
   };
   for (const id of Object.keys(contacts)) {
     const t = raw?.tracks?.[id], r = s.tracks[id] = fresh();
