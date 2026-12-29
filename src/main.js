@@ -54,13 +54,14 @@ const I = { steer: 0, go: false, brake: false, brakeHeld: 0, sprint: false, skid
 const A = {
   // A single frame of the fitted player, using the current city and lighting.
   // Never start a second render loop or leave the play camera in portrait mode.
-  portrait(out, close) {
+  portrait(out, close, angle) {
     const hero = bike.hero, p = hero.root.position, lens = camera.clone();
-    const a = walk.foot.yaw + (close ? .14 : -.24), dist = close ? 1.3 : 3.52;
-    const was = hero.root.visible, first = !walk.foot.view;
+    const a = walk.foot.yaw + angle, dist = close ? 1.3 : 3.52;
+    const was = hero.on, first = !!hero.fabric.stir.uEyes.value;
     try {
       hero.eyes(false);
       hero.show(true);
+      hero.face.follow(0);
       lens.position.set(p.x + Math.sin(a) * dist, p.y + (close ? 1.57 : 1.08), p.z - Math.cos(a) * dist);
       lens.fov = close ? 27 : 35;
       lens.near = dist - (close ? .47 : .74);

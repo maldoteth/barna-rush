@@ -1,3 +1,5 @@
+import { footShade } from './shade.js';
+import { sign } from './sign.js';
 import { places } from './district.js';
 import { Vector3 } from 'three';
 import { project } from '../city.js';
@@ -18,7 +20,7 @@ function position(streets, place, pavement) {
     const off = streets.w[e] / 2 + width;
     const q = { x: road.x - dz * sd * off, z: road.z + dx * sd * off };
     if (streets.surface(q.x, q.z) < 1 || streets.resolve({ ...q }, .45) || streets.bumpPosts({ ...q }, .35)) continue;
-    return { ...q, e, s, sd, dir: 1, off: width, sp: 1.15 };
+    return { ...q, e, s, sd, dx, dz, dir: 1, off: width, sp: 1.15 };
   }
   return { x: road.x, z: road.z };
 }
@@ -55,8 +57,38 @@ export class Street {
     if (!this.doors.has(id)) this.doors.set(id, position(this.play.streets,places[id][1],true));
     return this.doors.get(id);
   }
+  frontage() {
+    const streets = this.play.streets;
+    let nearest, range = 60;
+    for (const [id,q] of this.doors) {
+      const d = gap(this.pos,q);
+      if (q.e != null && d < range) { nearest = id; range = d; }
+    }
+    if (nearest === this.board?.id) return;
+    this.board?.dispose();
+    this.board = null;
+    if (!nearest) return;
+    // Leave the waypoint clear. Avoid placing a sign through a wall or in traffic.
+    const q = this.door(nearest);
+    for (const metres of [1.5,-1.5,2.4,-2.4,.95,-.95]) {
+      const x = q.x + metres*q.dx, z = q.z + metres*q.dz;
+      if (streets.surface(x,z) < 1 || streets.resolve({ x,z },.55) || streets.bumpPosts({ x,z },.55)) continue;
+      this.board = sign(this.play,nearest,this.state,{ x,z, dx:q.dx, dz:q.dz });
+      this.level = this.state.deeds[nearest];
+      break;
+    }
+  }
   properties(state, home) {
-    if (!state) this.doors.clear();
+    this.state = state;
+    if (!state) {
+      this.doors.clear();
+      this.shade?.dispose();
+      this.shade = null;
+    }
+    if (this.board && (!state || this.level !== state.deeds[this.board.id])) {
+      this.board.dispose();
+      this.board = null;
+    }
     for (const [id,[name,,type]] of Object.entries(places)) {
       const key = 'venue-' + id;
       if (!state) { this.gps.remove(key); continue; }
@@ -88,6 +120,11 @@ export class Street {
     this.gps.set({ ...this.target, kind: 'story', name: this.step.name, r: 12, id: 'chapter' });
   }
   update(dt) {
+    if (this.state && this.play.scene) (this.shade ??= footShade(this.play)).move();
+    if (this.state && this.play.scene && (this.nextBoard = (this.nextBoard || 0) - dt) <= 0) {
+      this.nextBoard = .24;
+      this.frontage();
+    }
     const q = this.target, step = this.step, people = this.play.traffic.people;
     if (!q) return;
     if (this.person?.gone) this.person = null;

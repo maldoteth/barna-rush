@@ -127,15 +127,27 @@ try {
   await world.waitForFunction(() => window.LDN.play.missions.story.street.step?.shop === 'gema');
   await world.evaluate(async () => {
     const { walk, play } = window.LDN;
-    const target = play.missions.story.street.target;
+    const street = play.missions.story.street;
+    const target = street.target;
     await walk.set(target.x,target.z,0);
+    street.frontage();
+    console.log('Salon pavement',target.e != null,street.board?.id);
   });
   await world.waitForFunction(() => window.LDN.play.missions.available() && !window.LDN.play.missions.story.street.status);
   await world.locator('.story-entry').click();
+  await world.locator('dialog h2').filter({ hasText:'Gema Studio' }).waitFor();
   await pick(/Copper/);
   await world.locator('dialog .story-mirror[data-ready]').waitFor();
   await paint();
   await snapshot(page, 'Salon');
+  await pick(/Rotate right/);
+  await pick(/Change mirror zoom/);
+  await paint();
+  await snapshot(page,'Fitting');
+  await pick(/Try something else/);
+  await world.waitForFunction(() => window.LDN.play.wardrobe.role.dye === 0);
+  await pick(/Copper/);
+  await world.locator('dialog .story-mirror[data-ready]').waitFor();
   await pick(/Buy & wear/);
   const salon = await world.evaluate(async () => {
     const { play, bike, renderer } = window.LDN;

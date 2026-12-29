@@ -88,16 +88,45 @@ function property(b,id) {
 async function mirror(b, close, key) {
   if (!b.p.A.portrait || b.p.mode() !== 'foot') return;
   const serial = b.serial, c = document.createElement('canvas');
+  const box = document.createElement('div');
+  box.className = 'story-glass';
   c.className = 'story-mirror';
   c.setAttribute('aria-label', leadNames[b.s.actor] + ' in the mirror');
   b.dialog.classList.add('fitting');
-  b.dialog.querySelector('article').prepend(c);
+  b.dialog.querySelector('article').prepend(box);
+  box.append(c);
+  const wait = text(box,'span','Fitting…');
   b.trying = !!key;
   b.wear(key);
   await b.p.wardrobe.done;
   if (serial !== b.serial || !b.dialog.open) return;
-  try { b.p.A.portrait(c,close); }
-  catch { c.remove(); b.dialog.classList.remove('fitting'); }
+  let angle = close ? .14 : -.24;
+  const row = text(box,'div','');
+  function button(label,title,run) {
+    const control = text(row,'button',label);
+    control.setAttribute('aria-label',title);
+    control.onclick = run;
+    return control;
+  }
+  function show() {
+    try {
+      b.p.A.portrait(c,close,angle);
+      wait.hidden = true;
+    } catch {
+      row.remove();
+      c.remove();
+      wait.hidden = false;
+      wait.textContent = 'Mirror unavailable';
+    }
+  }
+  button('‹','Rotate left',() => { angle -= Math.PI/4; show(); });
+  const zoom = button(close ? 'Full outfit' : 'Close up','Change mirror zoom',() => {
+    close = !close;
+    zoom.textContent = close ? 'Full outfit' : 'Close up';
+    show();
+  });
+  button('›','Rotate right',() => { angle += Math.PI/4; show(); });
+  show();
 }
 function fitting(b,key) {
   const { s } = b, [id,slot,,label] = stock[key], cost = price(s,key);

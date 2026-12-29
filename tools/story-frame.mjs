@@ -144,6 +144,31 @@ try {
   await press(/Leave Tall/);
   await frame.locator('#journal').click();
   await press(/Notebook/);
+  await press(/Shops & training/);
+  await press(/Club Llevant/);
+  await arrive();
+  await press(/Endurance/);
+  await frame.locator('.training-rail i').evaluate(line => new Promise(resolve => {
+    let count = 0, ready = true;
+    const train = line.closest('.story-choices').querySelector('button');
+    function next() {
+      const centre = Math.abs(parseFloat(line.style.left) - 50);
+      if (centre > 36) ready = true;
+      if (ready && centre < 8) {
+        train.click();
+        count++;
+        ready = false;
+      }
+      if (count < 3) requestAnimationFrame(next);
+      else resolve();
+    }
+    requestAnimationFrame(next);
+  }), undefined, { timeout:8000 });
+  assert.match(await frame.locator('dialog section p').innerText(),/Longer sprints for Jinny/);
+  await press(/Buy the business/);
+  assert.match(await frame.locator('dialog section p').innerText(),/Earn €24/);
+  await press(/Back to Club/);
+  await press(/Notebook/);
   await press(/Home & free roam/);
   await press(/Move to The Raval flat/);
   await press(/Move to The roof/);
@@ -152,5 +177,5 @@ try {
   assert.equal(await frame.locator('body').getAttribute('data-paused'), 'false');
   assert.equal(await frame.locator('body').getAttribute('data-role'), '');
   assert.deepEqual(errors, []);
-  console.log('Passed arrival, switching, retry, exit, reload, all five Crema chapters, the airline ending, table service, both home upgrades and free roam.');
+  console.log('Passed arrival, switching, retry, exit, reload, all five Crema chapters, the airline ending, table service, a haircut, a gym session, property pricing, both home upgrades and free roam.');
 } finally { await browser.close(); }

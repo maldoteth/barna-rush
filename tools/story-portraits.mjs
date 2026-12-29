@@ -59,12 +59,14 @@ export async function streetPhotos(page, world, name, id) {
   assert.equal(look.outfit.person, id);
   const hidden = await world.addStyleTag({ content: '#ui, .story-pin { visibility: hidden !important }' });
   try {
-    await world.evaluate(() => {
-      const { hold, walk, step, finish } = window.LDN;
-      finish.resize(1100,750,0,880,600);
+    const origin = await world.evaluate(() => {
+      const { hold, walk, step, finish, camera } = window.LDN;
+      finish.resize(1056,720,0,880,600);
       hold(true);
       walk.foot.view = true;
       step(.75);
+      const { x,z } = walk.foot.pos;
+      return { x,z, yaw:walk.foot.yaw, near:camera.near, far:camera.far };
     });
     for (const portrait of [false, true]) {
       const frame = await world.evaluate(portrait => {
@@ -75,27 +77,35 @@ export async function streetPhotos(page, world, name, id) {
         const p = hero.root.position, a = walk.foot.yaw + (portrait ? .14 : -.24);
         const dist = portrait ? 1.3 : 3.5;
         camera.position.set(p.x + Math.sin(a) * dist, p.y + (portrait ? 1.55 : 1.05), p.z - Math.cos(a) * dist);
+        camera.near = dist - (portrait ? .41 : .67);
         camera.fov = portrait ? 28 : 35;
         camera.updateProjectionMatrix();
         camera.lookAt(p.x, p.y + (portrait ? 1.51 : .89), p.z);
         camera.updateMatrixWorld();
         renderer.info.reset();
         finish.blank = true;
-        for (let i=0;i<3;i++) finish.render(scene, camera, sky.exposure);
+        finish.render(scene, camera, sky.exposure);
+        if (portrait) finish.render(scene, camera, sky.exposure);
         return renderer.domElement.toDataURL('image/jpeg',.97).split(',')[1];
       }, portrait);
       writeFileSync(jpeg(name + (portrait ? '-close' : '-street')).path, Buffer.from(frame,'base64'));
     }
+    console.log(name, 'street and close-up captured');
     const frames = [];
-    for (let i=0;i<10;i++) {
+    for (let i=0;i<8;i++) {
       const frame = await world.evaluate(first => {
         const { bike, walk, step, camera, scene, finish, sky, renderer, K } = window.LDN;
-        if (first) finish.resize(660,450,0,880,600);
+        if (first) {
+          renderer.setSize(440,300,false);
+          finish.resize(440,300,0,440,300);
+        }
         K.go = true;
         try { step(first ? .56 : .1); }
         finally { K.go = false; }
         const p = bike.hero.root.position, a = walk.foot.yaw - .92;
         camera.position.set(p.x + Math.sin(a)*3.65, p.y + 1.04, p.z - Math.cos(a)*3.65);
+        camera.near = 2.93;
+        camera.far = 65;
         camera.fov = 34;
         camera.updateProjectionMatrix();
         camera.lookAt(p.x,p.y+.91,p.z);
@@ -109,9 +119,19 @@ export async function streetPhotos(page, world, name, id) {
     }
     const raw = { width:440, height:300*frames.length, channels:3, pageHeight:300 };
     await sharp(Buffer.concat(frames),{ raw }).webp({ loop:0, quality:88, delay:frames.map(() => 100) }).toFile('story-views/'+name+'-walk.webp');
-    if (name === 'Jinny') {
-      await world.evaluate(() => window.LDN.finish.resize(880,600,0,880,600));
-    }
+    const meta = await sharp('story-views/'+name+'-walk.webp').metadata();
+    assert.equal(meta.pages,8);
+    await world.evaluate(({x,z,yaw,near,far}) => {
+      const { renderer,finish,camera,walk,step } = window.LDN;
+      camera.near = near;
+      camera.far = far;
+      camera.updateProjectionMatrix();
+      renderer.setSize(880,600,false);
+      finish.resize(616,420,0,880,600);
+      walk.foot.land(null,x,z,undefined,yaw);
+      step(.25);
+    },origin);
+    console.log(name, 'movement captured');
   } finally {
     await hidden.evaluate(node => node.remove());
     await world.evaluate(() => window.LDN.hold(false));
