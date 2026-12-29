@@ -564,8 +564,17 @@ test('contact shade follows car loads and clears when leaving the car',()=>{
   assert.deepEqual(contactUniforms.groundActor.value.toArray(),[42,-13,.09,2]);
   assert.deepEqual(contactUniforms.groundLoad.value.toArray(),[1,.2,0,.7]);
   assert.deepEqual(contactUniforms.groundBack.value.toArray(),[-1.5,-.8,-1.5,.8]);
+  groundContact('drive',null,null,{on:true,brake:1,body});
+  assert.deepEqual(contactUniforms.groundLamps.value.toArray(),[1,0,0,1]);
+  body.v=-1;
+  groundContact('drive',null,null,{on:true,lit:1,body});
+  assert.deepEqual(contactUniforms.groundLamps.value.toArray(),[0,1,1,1]);
+  for(const w of wheels) w.load=0;
+  groundContact('drive',null,null,{on:true,body});
+  assert.equal(contactUniforms.groundLamps.value.w,0);
   groundContact('ride');
   assert.equal(contactUniforms.groundActor.value.w,0);
+  assert.deepEqual(contactUniforms.groundLamps.value.toArray(),[0,0,0,0]);
 });
 
 test('a curl shades its roots and leaves distant skin uncovered',()=>{

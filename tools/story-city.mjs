@@ -337,6 +337,9 @@ try {
   });
   console.log('City delivery',JSON.stringify(firstDrop));
   assert.deepEqual(firstDrop,{euros:oldCash+12,clean:1,next:'soles'});
+  // Let the browser present the account and street changes together.
+  await world.locator('.story-entry').filter({hasText:'Dos Passos'}).waitFor();
+  await paint();
   await snapshot(page,'Delivery');
   await reopen();
   await pick(/Pause run/);

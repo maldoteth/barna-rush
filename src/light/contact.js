@@ -6,7 +6,7 @@ import { INDEX } from '../hero/rig.js';
 // All coordinates here are in flat street space, before the land height.
 const vec = () => ({ value:new THREE.Vector4() });
 export const contactUniforms = {
-  groundActor:vec(), groundShape:vec(), groundFront:vec(), groundBack:vec(), groundLoad:vec(),
+  groundLamps:vec(), groundActor:vec(), groundShape:vec(), groundFront:vec(), groundBack:vec(), groundLoad:vec(),
 };
 const { groundActor:actor, groundShape:shape, groundFront:front, groundBack:back, groundLoad:load }=contactUniforms;
 const temp=new THREE.Vector3();
@@ -28,9 +28,14 @@ function sole(hero,ankle,toe,target) {
 }
 export function groundContact(mode,hero,foot,drive) {
   actor.value.w=0;
+  const lamps=contactUniforms.groundLamps.value;
+  lamps.set(0,0,0,0);
   if (mode==='drive' && drive?.on && drive.body?.wheels) {
     const c=drive.body, [fl,fr,bl,br]=c.wheels;
     actor.value.set(c.x,c.z,c.ride.y,2);
+    // Brake, reverse, headlight flash and loaded wheels.
+    const lit=Math.min(1,Math.max(0,(fl.load+fr.load+bl.load+br.load)*.55));
+    lamps.set(drive.brake ? 1 : 0,c.v<-.25 ? 1 : 0,drive.lit>0 ? 1 : 0,lit);
     shape.value.set(c.fx,c.fz,c.hl,c.hw);
     front.value.set(fl.a,fl.b,fr.a,fr.b);
     back.value.set(bl.a,bl.b,br.a,br.b);
@@ -46,7 +51,7 @@ export function groundContact(mode,hero,foot,drive) {
 }
 
 export const CONTACT=`
-uniform vec4 groundActor, groundShape, groundFront, groundBack, groundLoad;
+uniform vec4 groundLamps, groundActor, groundShape, groundFront, groundBack, groundLoad;
 float soleShade(vec2 p, vec4 line, float h) {
   vec2 ab=line.zw-line.xy;
   vec2 d=p-line.xy-ab*clamp(dot(p-line.xy,ab)/max(.001,dot(ab,ab)),-.26,1.39);
@@ -73,4 +78,33 @@ float groundShade(vec3 point) {
   float tyres=dot(weight,exp(-patches*22.));
   float chassis=exp(-dot(gap,gap)*1.95)*min(1.,dot(weight,vec4(.55)));
   return 1.-min(.87,.64*chassis+.32*tyres)*(1.-smoothstep(.34,1.3,height));
+}
+
+// The contact patch sees the near field that the car's single forward
+// spotlight misses. Place a pool under each lamp in the same frame as the
+// wheel loads. The response on wet stones stretches along the road.
+vec3 lampWash(vec3 point, vec3 albedo) {
+  if(groundActor.w<1.5 || groundLamps.w<=.001) return vec3(0.);
+  vec2 d=point.xz-groundActor.xy;
+  float h=abs(point.y-groundActor.z);
+  if(dot(d,d)>100. || h>1.3) return vec3(0.);
+  vec2 f=groundShape.xy;
+  float ahead=dot(d,f), gap=abs(ahead)-groundShape.z;
+  if(gap<-.25 || gap>7.) return vec3(0.);
+  float side=abs(dot(d,vec2(-f.y,f.x)));
+  float lane=side-.77*groundShape.w;
+  float night=clamp(uNight,0.,1.), wet=clamp(uWet,0.,1.);
+  float distanceOut=max(0.,gap);
+  float mask=smoothstep(-.25,.25,gap)*(1.-smoothstep(.42,1.3,h))*(1.-smoothstep(5.,7.,gap));
+  float width=.38+distanceOut*.27;
+  float patchLight=exp(-lane*lane/(width*width))/(1.+distanceOut*distanceOut*.85);
+  float glint=wet*exp(-abs(lane)*4.2-distanceOut*.43);
+  vec3 colour;
+  if(ahead<0.) {
+    colour=vec3(1.,.026,.009)*(.23*night+.86*groundLamps.x);
+    colour+=vec3(.62,.67,.74)*groundLamps.y;
+  } else {
+    colour=vec3(.74,.87,1.)*(night+.74*groundLamps.z);
+  }
+  return colour*mask*groundLamps.w*(min(albedo,vec3(.46))*patchLight*1.52+glint*.14);
 }`;

@@ -280,6 +280,11 @@ async function warm() {
   // substitute. Prepare the crowd and its ground layer as one pair.
   const pedestrians = traffic.people.crowd;
   const openingMaterials = [sky.dome.material, sky.rain.material, pedestrians.material, pedestrians.under.material];
+  // Roof glass and the body must appear together. The early car uses the
+  // same finishes as traffic. A flat substitute loses the panel and glass data.
+  drive.tesla?.root.traverse(o => {
+    for (const m of matsOf(o)) if (m.name === 'car' || m.name === 'clear') openingMaterials.push(m);
+  });
   const first = new Set(openingMaterials), P = new THREE.Vector3(), F = new THREE.Frustum(), V = new THREE.Matrix4(), look = () => { const h = lift(camera); F.setFromProjectionMatrix(V.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); scene.traverseVisible(o => { if (!o.material || o.count === 0) return; if (o.frustumCulled && o.geometry && !o.crowd && !o.isBatchedMesh) { if (!F.intersectsObject(o)) return; const b = o.geometry.boundingSphere, d = b && P.copy(b.center).applyMatrix4(o.matrixWorld).distanceTo(camera.position) - b.radius; if (b && d > 60 && b.radius / d < .045) return; } /* a few pixels on the skyline can wait */ for (const m of matsOf(o)) { first.add(m); } }); lower(camera, h); }, hers = bike.hero?.worn || new Set();
   mode = 'ride'; dry = true; for (let i = 0; i < 60; i++) sim(1 / 30); for (const t of LITE ? [9] : [0, 1.6, 3.2, 4.8, 6, 6.4, 9]) { fly = t < 6.5 ? { ...intro(), t } : null; props.last = null; render(.001, .001); look(); } dry = false; fly = null; mode = 'load'; for (const m of hers) first.add(m); for (const root of [houseFront(streets).group, drive.tesla?.root]) root?.traverse(o => { for (const m of matsOf(o)) first.add(m); }); bike.hero?.face.paint(renderer);
   window.MARK?.('looked'); const by = new Map(); scene.add(extra); scene.traverse(o => { if (o.isLight || !(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return; for (const m of matsOf(o)) { if (!by.has(m)) by.set(m, new Map()); const L = by.get(m), k = kindOf(o); if (!L.has(k)) L.set(k, o); } });
@@ -294,7 +299,7 @@ async function warm() {
     // A dry start can switch to a shower before the background queue drains.
     const soon = new Set([...openingMaterials, ...hers]);
     ground.group.traverse(o => { for (const m of matsOf(o)) if (mine.includes(m)) soon.add(m); });
-    for (const m of mine) if (m.name === 'hz-ground' || m.name === 'green') soon.add(m);
+    for (const m of mine) if (m.name === 'hz-ground' || m.name === 'green' || m.name === 'car' || m.name === 'clear') soon.add(m);
     const start = standIn(mine.filter(m => !soon.has(m)), hers, by), kinds = new Map(), list = []; window.MARK?.('soon ' + [...soon].map(m => m.name || m.type)); for (const m of soon) if (by.has(m)) list.push(...by.get(m).values()); for (const o of start?.shown ?? []) { const k = o.material.uuid + kindOf(o); if (!kinds.has(k)) kinds.set(k, o); } list.push(...kinds.values());
     await inTurn(list, async o => { const t = renderer.getRenderTarget(); renderer.setRenderTarget(finish.rt); let p; try { p = renderer.compileAsync(few([o]), camera, scene); } finally { renderer.setRenderTarget(t); } await p; }, n => ui.progress(.98 + .018 * n / list.length)); behind = start; window.MARK?.(`quick ${list.length} made`);
   } else {

@@ -320,11 +320,49 @@ export async function driveThrough(page, world) {
   } finally {
     await page.keyboard.up('KeyW');
     await world.evaluate(() => {
-      const { renderer,finish,hold } = window.LDN;
+      const { renderer,finish } = window.LDN;
       renderer.setSize(880,600,false);
       finish.resize(616,420,0,880,600);
-      hold(false);
     });
+  }
+  // Brake in the rain at the same spot. Read the actual chase camera,
+  // glass state and car inputs before releasing the held simulation.
+  await page.keyboard.down('KeyS');
+  try {
+    const { photo,...night }=await world.evaluate(()=>{
+      const { renderer,finish,drive,K,ui,sky,play,step,scene,camera,waiting }=window.LDN;
+      const prior={rain:ui.saved.rain,clock:ui.saved.clock,key:sky.key};
+      try {
+        ui.saved.rain=1;
+        play.day.choose('night');
+        play.day.look(true);
+        sky.set('night',1);
+        step(.14);
+        camera.updateMatrixWorld();
+        finish.blank=finish.fresh=true;
+        finish.render(scene,camera,sky.exposure);
+        const car=drive.tesla;
+        const panes=car.own ? Object.values(car.own.materials.panes) : [car.glass].filter(Boolean);
+        const paint=car.own ? car.own.materials.paint : car.coat;
+        return { braking:!!K.brake && !!drive.brake, wet:sky.wet, detail:!!car.own,
+          glass:panes.some(m=>m.visible && !waiting.has(m)),
+          paint:paint.visible && !waiting.has(paint),
+          road:finish.contactKind, reflection:finish.mJoin.uniforms.gloss.value,
+          photo:renderer.domElement.toDataURL('image/jpeg',.965).split(',')[1] };
+      } finally {
+        ui.saved.rain=prior.rain;
+        play.day.choose(prior.clock);
+        play.day.look(true);
+        sky.set(prior.key,+prior.rain);
+        finish.blank=finish.fresh=true;
+      }
+    });
+    writeFileSync(jpeg('Drive-rain').path,Buffer.from(photo,'base64'));
+    console.log('Rain braking',JSON.stringify(night));
+    assert.ok(night.braking && night.wet && night.glass && night.paint && night.road===2 && night.reflection);
+  } finally {
+    await page.keyboard.up('KeyS');
+    await world.evaluate(()=>window.LDN.hold(false));
   }
   assert.ok(distance>.1,'The car must move with the accelerator down');
   const raw = { width:440,height:300*frames.length,channels:3,pageHeight:300 };
