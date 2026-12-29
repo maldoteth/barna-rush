@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Volta on GitHub</title>
-<meta name="description" content="Paste the link to the post where you found Volta to open the game's source code on GitHub.">
-<meta property="og:title" content="Volta on GitHub">
-<meta property="og:description" content="Get the source code for Volta, a free game set in Barcelona.">
-<meta property="og:image" content="https://tourbarcelona.live/share.jpg">
+<title>Barca on GitHub</title>
+<meta name="description" content="Explore the source code, city and story of Barca.">
+<meta property="og:title" content="Barca on GitHub">
+<meta property="og:description" content="Get the source code for Barca, a free game set in Barcelona.">
+<meta property="og:image" content="https://barna-rush.pages.dev/share.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/icon.svg">
 <link rel="stylesheet" href="/fonts/fonts.css">
@@ -29,15 +29,11 @@ main { width: min(440px, 40vw) }
 h1 { font-size: clamp(44px, 5vw, 68px); line-height: 1.03; letter-spacing: -.035em; text-wrap: balance }
 p { margin: 18px 0 26px; text-wrap: pretty; color: #e6ebf4 }
 :focus-visible { outline: 3px solid #ffdc96; outline-offset: 4px }
-label { display: block; position: relative; color: #515966 }
-label svg { position: absolute; top: 17px; left: 18px; pointer-events: none }
-input, button { width: 100%; min-height: 56px; padding: 0 18px; font: inherit; border: 0; border-radius: 12px }
-input { padding-left: 52px; background: white; color: #0d1424 }
-input::placeholder { color: #606976 }
-#error { color: #ffdc96; font-size: 16px }
-#error:not(:empty) { margin-top: 10px }
-button { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 14px; background: #cd211e; color: white; font-weight: 700; cursor: pointer }
-button:hover { background: #b51a18 }
+a { color: #ffdc96; text-underline-offset: .15em }
+.logo { color: white; text-decoration: none; font-size: 32px; font-weight: 850; letter-spacing: -.04em }
+.source { display: inline-flex; align-items: center; justify-content: center; gap: 20px; padding: 14px 24px; border-radius: 9px; color: #142033; background: #ffdc96; text-decoration: none; font-weight: 700 }
+.source:hover { background: white }
+.credits { font-size: 15px; line-height: 1.5 }
 @media (max-aspect-ratio: 6/5), (max-width: 620px) {
   body {
     justify-items: center;
@@ -61,55 +57,11 @@ button:hover { background: #b51a18 }
 </head>
 <body>
 <main>
-  <a class="logo" href="/" aria-label="Play Volta">
-    <svg viewBox="0 0 106 100" aria-hidden="true"><path d="M0 0H33L53 61 73 0H106L74 90 64 100H42L32 90Z"/></svg>
-    <img src="/icon.svg" alt="">
-    <svg viewBox="0 0 76 100" aria-hidden="true"><path d="M0 0H32V70H76V100H10L0 90Z"/></svg>
-    <svg viewBox="0 0 88 100" aria-hidden="true"><path d="M0 0H88V30H60V100H28V30H0Z"/></svg>
-    <svg viewBox="0 0 106 100" aria-hidden="true"><path fill-rule="evenodd" d="M42 0H64L74 10 106 100H73L68 83H38L33 100H0L32 10ZM45.5 58H60.5L53 32Z"/></svg>
-  </a>
-  <h1>Where did you find Volta?</h1>
-  <p>Copy the link to the post on X, LinkedIn or another social platform and paste it here.</p>
-  <form novalidate>
-    <label>
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
-      <input type="url" required aria-label="Link to the post" aria-describedby="error" placeholder="Paste the post link" autocomplete="off" spellcheck="false">
-    </label>
-    <div id="error" role="alert"></div>
-    <button>
-      <svg width="23" height="23" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38l-.01-1.49c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.67.07-.52.28-.87.51-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82A7.65 7.65 0 0 1 8 3.78c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.66 3.95.29.25.54.73.54 1.48l-.01 2.28c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
-      Open GitHub repository
-    </button>
-  </form>
+  <a class="logo" href="/" aria-label="Play Barca">BARCA</a>
+  <h1>Inside the city</h1>
+  <p>Explore the streets, driving physics and stories behind Barca. Download the code or follow the project on GitHub.</p>
+  <a class="source" href="https://github.com/maldoteth/barna-rush">Get the source code <span aria-hidden="true">↗</span></a>
+  <p class="credits">Built on <a href="https://github.com/jcllobet/volta">Volta</a> by Joan Cabezas and contributors, based on <a href="https://github.com/terminum-labs/boris-bikes">Boris Bikes</a>. <a href="https://github.com/maldoteth/barna-rush/blob/main/LICENSE">MIT license</a> for code. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). See the <a href="/licences.txt">asset credits</a> and <a href="/wardrobe-credits.txt">clothing licenses</a>.</p>
 </main>
-<script>
-  const input = document.querySelector('input');
-  const error = document.getElementById('error');
-
-  function isPostLink(value) {
-    if (!/^https?:\/\/\S+$/i.test(value)) return false;
-    let url;
-    try { url = new URL(value); } catch { return false; }
-    if (!url.hostname.includes('.') || url.username || url.password) return false;
-    if (/(^|\.)(x|twitter)\.com$/.test(url.hostname)) return /\/status(?:es)?\/\d+(?:\/|$)/.test(url.pathname);
-    if (/(^|\.)linkedin\.com$/.test(url.hostname)) return /^\/(posts|feed\/update|pulse|video\/live)\/.+/.test(url.pathname);
-    return url.pathname !== '/';
-  }
-
-  input.addEventListener('input', () => {
-    input.removeAttribute('aria-invalid');
-    error.textContent = '';
-  });
-  input.form.addEventListener('submit', event => {
-    event.preventDefault();
-    if (isPostLink(input.value.trim())) {
-      location.assign('https://github.com/jcllobet/volta');
-      return;
-    }
-    input.setAttribute('aria-invalid', 'true');
-    error.textContent = 'Paste the full link to the post, starting with https://';
-    input.focus();
-  });
-</script>
 </body>
 </html>

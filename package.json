@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "prebuild": "node --test tools/story.test.mjs",
     "build": "PUBLIC=1 vite build",
     "preview": "vite preview"
   },

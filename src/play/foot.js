@@ -115,7 +115,7 @@ export class Foot {
   update(dt, I) {
     const B = this.bike; this.t += dt; for (const f of this.before) f(dt); this.carry(); this.doorway(); if (this.left) this.left.t += dt; if (this.act) { this.v = 0; this.tick(dt); this.y = damp(this.y, this.ground(), 16, dt); this.keepAt(); if (this.on) { this.tell(); if (this.h) this.ui.hint(this.h = ''); } return; } const still = !!this.shot; if (this.ask.open && !still) this.walkOn(I.go);
     const run = I.sprint && I.go && !still && !this.loss.indoors, tired = this.wind < .02 ? this.puffed = true : this.wind > .35 ? this.puffed = false : this.puffed, top = tired ? PACE.jog : lerp(PACE.jog + .8, PACE.run, clamp(this.wind * 3, 0, 1)), want = still || this.loss.indoors ? 0 : I.go ? run ? top : PACE.walk : I.brake ? -.95 : 0;
-    this.wind = clamp(this.wind + dt * (run ? tired ? .012 : -1 / 15 : 1 / 8), 0, 1); const v0 = this.v; this.v = damp(this.v, want, want ? run ? 3.2 : 5 : 7, dt); this.turning = damp(this.turning, still ? 0 : I.steer, 9, dt); this.yaw += this.turning * lerp(3, 1.9, clamp(Math.abs(this.v) / 6, 0, 1)) * dt;
+    this.wind = clamp(this.wind + dt * (run ? tired ? .012 : -1 / (15 + 2.5 * (this.condition?.ring || 0)) : (1 + .18 * (this.condition?.ferro || 0)) / 8), 0, 1); const v0 = this.v; this.v = damp(this.v, want, want ? run ? 3.2 : 5 : 7, dt); this.turning = damp(this.turning, still ? 0 : I.steer, 9, dt); this.yaw += this.turning * lerp(3, 1.9, clamp(Math.abs(this.v) / 6, 0, 1)) * dt;
     this.belt(dt); const gone = this.push(this.v * dt); if (Math.abs(this.v) > .3 && gone < Math.abs(this.v) * dt * .3) this.v = damp(this.v, 0, 12, dt); this.stride(gone, dt); this.gain = damp(this.gain, dt > 0 ? clamp((this.v - v0) / dt, -18, 18) : 0, 9, dt);
     const g = this.ground(); if (this.away && !this.air && this.y - g > .5) { this.vy = this.dip = 0; this.air = .001; this.fell = true; this.leaps = false; } if (I.hop && !this.air && !this.dip && !still) this.gather(); this.spring(dt); if (this.air) { this.air += dt; this.vy -= G * dt; this.y += this.vy * dt; if (this.y <= g && this.vy < 0) { this.hit = -this.vy; this.landed = 0; if (this.leaps) this.far = this.f1; this.y = g; this.air = 0; this.sound.thud(.12); } } else { this.landed += dt; this.y = damp(this.y, g, 16, dt); }
     this.keepAt(); this.tell(); if (!this.away) this.crowd(); this.stand(dt); this.hints();
@@ -138,7 +138,7 @@ export class Foot {
     this.far += gone * Math.sign(this.v) / strideOf(this.v) / this.stepScale;
     if (Math.floor(this.far * 2) !== half) this.step(half);
   }
-  get stepScale() { return this.short * lerp(.55, 1, ease(this.startMetres)); }
+  get stepScale() { const lead = this.condition?.actor; return this.short * (lead === 1 ? .974 : lead === 0 ? 1.018 : 1) * lerp(.55, 1, ease(this.startMetres)); }
   gather() { this.dip = 1e-4; this.fell = false; this.leaps = this.v > .6; }
   spring(dt) {
     if (!this.dip) return;
@@ -157,7 +157,7 @@ export class Foot {
   /** Which of the two bodies: broader or not (src/together/people.js). */
   get cut() { return this.bike.hero.cut ? 'm' : ''; }
   /** Everything her way of moving is made from; src/play/gait.js needs no more. */
-  now() { return { t: this.t, cycle: this.far, v: this.v, cut: this.cut, short: this.stepScale, turn: this.turning, dip: this.dip, air: this.air, vy: this.vy, fell: this.fell, off: this.off, land: this.landed, hit: this.hit, push: this.pushLean, bend: this.bend, puff: 1 - clamp(this.wind * 1.25 - .05, 0, 1) }; }
+  now() { return { actor: this.condition?.actor, spin: this.spin, t: this.t, cycle: this.far, v: this.v, cut: this.cut, short: this.stepScale, turn: this.turning, dip: this.dip, air: this.air, vy: this.vy, fell: this.fell, off: this.off, land: this.landed, hit: this.hit, push: this.pushLean, bend: this.bend, puff: 1 - clamp(this.wind * 1.25 - .05, 0, 1) }; }
   stand(dt = 0) {
     this.pushLean = damp(this.pushLean, clamp(this.gain, -5, 7), 12, dt); const p = this.pos, spin = dt ? angleTo(this.yaw0 ?? this.yaw, this.yaw) / dt : 0, up = this.away ? 0 : H(p.x, p.z); this.yaw0 = this.yaw; this.spin = damp(this.spin, clamp(spin, -6, 6), 14, dt); this.bend = damp(this.bend, this.v * this.spin, 7, dt); this.short = damp(this.short, 1 - .32 * clamp(Math.abs(this.feet.rise) / Math.max(1, Math.abs(this.v)) / .5, 0, 1), 5, dt);
     const q = this.now(), D = this.feet.settle(draft(q), { x: p.x, z: p.z, yaw: this.yaw, y: this.y + up, v: this.v, spin: this.spin, ground: this.away ? (x, z) => this.ground(x, z) : (x, z) => this.s.height(x, z) + H(x, z) }, dt), P = finish(D, q), low = P.hip.y - (this.hipY = damp(this.hipY ?? P.hip.y, P.hip.y, 1.5, dt)); this.eye.set(D.body[0] * .3, clamp(low * .45, -.075, .035), 0); this.bike.hero.stir(dt, this.v, this.gain); this.draw(P); this.set();
@@ -211,6 +211,21 @@ export class Foot {
   duck(cam) { const q = cam.position, C = this.car, F = C ? C.floor : this.floor, a = C ? this.inside(C, q.x, q.z, this.y) : { x: q.x, y: this.y, z: q.z }, o = this.y - a.y, p = F.piece(a.x, a.z, a.y + 1.2) || F.piece(C ? this.at.x : this.pos.x, C ? this.at.z : this.pos.z, a.y); if (!p) return; const g = F.at + o; q.y = clamp(q.y, g + .45, g + p.top - .22); if (F.tall) F.spare(q, this.pos, g); }
 
   // ---- drawing
+  // A fitting can open in the middle of a stride. Leave the play pose intact.
+  fittingPose() {
+    const hero = this.bike.hero, old = this.drawn?.P, prev = hero.root.position.y;
+    if (!this.away) hero.root.position.y = this.s.height(this.pos.x,this.pos.z);
+    hero.root.updateMatrix();
+    const pose = gait({ t:1.55, actor:this.condition?.actor, cut:this.cut });
+    pose.face.look = [.045,.024];
+    pose.face.smile = .27;
+    solve(hero.body,pose);
+    return () => {
+      hero.root.position.y = prev;
+      hero.root.updateMatrix();
+      if (old) solve(hero.body,old);
+    };
+  }
   draw(P, atBike) { const H = this.bike.hero, L = this.left, r = H.root; if (atBike) { r.position.set(L.x, L.y, L.z); r.rotation.set(0, -L.yaw, 0); this.pos.set(L.x, 0, L.z); this.yaw = L.yaw; } else { r.position.set(this.pos.x, this.y - this.lift, this.pos.z); r.rotation.set(0, -this.yaw, 0); } H.film = 'foot'; r.updateMatrix(); if (!this.act) H.kit?.relax?.(P, this.v); P = this.joined(P, r.matrix); solve(H.body, H.rude ? H.rude(P) : P); H.far(); }
   /** From one thing she does into the next without a jump: a fifth of a second from her last pose. */
   joined(P, M) { const L = this.drawn, act = this.act?.name || ''; if (L && L.act !== act && this.t - L.t < .1) { const D = M.clone().invert().multiply(L.M), e = D.elements; this.join = Math.hypot(e[12], e[13], e[14]) < 1.2 ? { P: carry(L.P, D), t: this.t } : null; } const J = this.join, k = J ? (this.t - J.t) / .2 : 1; if (k < 1) { const bag = P.bag; P = mix(J.P, P, ease(k)); P.bag = bag; } else this.join = null; this.drawn = { P, M: M.clone(), act, t: this.t }; return P; }
@@ -221,8 +236,9 @@ export class Foot {
   watch(cam, dt, I) {
     const B = this.bike, p = this.pos, H = B.hero; H.cam = cam; B.camYaw += angleTo(B.camYaw, this.yaw) * (1 - Math.exp(-dt * (this.act ? 2.5 : 5))); if (!I.looking) { B.look = damp(B.look, I.back ? Math.PI : 0, I.back ? 9 : 1.6, dt); B.camPitch = damp(B.camPitch, this.floor?.tall ? .2 : 0, 1.4, dt); } const eyes = !this.view && (!this.act || this.car || this.sat) && !this.shot; H.show(!eyes);
     if (this.shot) { const { from, at, fov = 40 } = this.shot; this.V.set(...from); cam.position.copy(this.V); cam.lookAt(...at); cam.fov = damp(cam.fov, fov, 9, dt); }
-    else { const a = B.camYaw + B.look, sx = Math.sin(a), sz = -Math.cos(a), tall = !!this.floor?.tall /* a room worth looking up in */, up = clamp(B.camPitch, -.9, tall ? 1.1 : .8); this.eyeY = damp(this.eyeY ?? this.y, this.y, 9, dt); if (Math.abs(this.eyeY - this.y) > (this.away ? .8 : 2)) this.eyeY = this.y; const eye = this.eyeY + (this.sat ? 1.5 - .32 * clamp((this.act?.t ?? 9) / .8, 0, 1) : 1.5); if (eyes) cam.position.set(p.x + sx * .12 - sz * this.eye.x, eye + .14 + this.eye.y, p.z + sz * .12 + sx * this.eye.x); else { const want = 3 + clamp(this.v - 2, 0, 4) * .18, far = this.away ? this.room(eye, -sx, -sz, this.car ? Math.min(want, 2.3) : want) : B.feel.room(p.x, eye, p.z, -sx, -sz, want); this.arm = Math.min(far, damp(this.arm ?? far, far, 4, dt)); const k = Math.min(1, this.arm / 1.6) * (this.loss.r != null ? 1.05 : .42), over = Math.max(0, 1.7 - this.arm) * .55; /* a wall or a bus behind her: look over her head */ cam.position.set(p.x - sx * this.arm - sz * k, eye + .4 + over - up * 1.5, p.z - sz * this.arm + sx * k); if (this.away) this.duck(cam); }
-      cam.rotation.set((eyes ? -.04 : -.14 - Math.max(0, 1.7 - this.arm) * .22) - (this.low = damp(this.low || 0, /tackle|fall/.test(this.act?.name) ? .2 : 0, 5, dt)) + up * (tall && up > 0 ? 1.28 : .8), -a, 0, 'YXZ'); cam.fov = damp(cam.fov, (tall ? 66 : 58) + clamp(this.v - 2, 0, 5) * 1.8, 3, dt); }
+    else { const a = B.camYaw + B.look, sx = Math.sin(a), sz = -Math.cos(a), tall = !!this.floor?.tall /* a room worth looking up in */, up = clamp(B.camPitch, -.9, tall ? 1.1 : .8); this.eyeY = damp(this.eyeY ?? this.y, this.y, 9, dt); if (Math.abs(this.eyeY - this.y) > (this.away ? .8 : 2)) this.eyeY = this.y; const storyCam = this.condition && !eyes && !this.away && !this.sat && !this.act;
+      const eye = this.eyeY + (this.sat ? 1.5 - .32 * clamp((this.act?.t ?? 9) / .8, 0, 1) : 1.5); if (eyes) cam.position.set(p.x + sx * .12 - sz * this.eye.x, eye + .14 + this.eye.y, p.z + sz * .12 + sx * this.eye.x); else { const want = (storyCam ? 3.17 : 3) + clamp(this.v - 2, 0, 4) * .18, far = this.away ? this.room(eye, -sx, -sz, this.car ? Math.min(want, 2.3) : want) : B.feel.room(p.x, eye, p.z, -sx, -sz, want); this.arm = Math.min(far, damp(this.arm ?? far, far, 4, dt)); const k = Math.min(1, this.arm / 1.6) * (this.loss.r != null ? 1.05 : storyCam ? .62 : .42), over = Math.max(0, 1.7 - this.arm) * .55; /* a wall or a bus behind her: look over her head */ cam.position.set(p.x - sx * this.arm - sz * k, eye + (storyCam ? .265 : .4) + over - up * 1.5, p.z - sz * this.arm + sx * k); if (this.away) this.duck(cam); }
+      cam.rotation.set((eyes ? -.04 : (storyCam ? -.15 : -.14) - Math.max(0, 1.7 - this.arm) * .22) - (this.low = damp(this.low || 0, /tackle|fall/.test(this.act?.name) ? .2 : 0, 5, dt)) + up * (tall && up > 0 ? 1.28 : .8), -a, 0, 'YXZ'); cam.fov = damp(cam.fov, (tall ? 66 : storyCam ? 51 : 58) + clamp(this.v - 2, 0, 5) * (storyCam ? 2.45 : 1.8), 3, dt); }
     if (this.deep) { const h = this.lift; if (!this.shot) cam.position.y -= h; cam.userData.hold = h; this.held = true; } else this.unhold();
     const b = this.blend; if (b) { b.t += dt / .7; if (b.t >= 1) this.blend = null; else { const k = b.t * b.t * (3 - 2 * b.t); this.Q.copy(cam.quaternion); cam.position.lerpVectors(b.p, this.V.copy(cam.position), k); cam.quaternion.slerpQuaternions(b.q, this.Q, k); cam.fov = lerp(b.f, cam.fov, k); } } cam.updateProjectionMatrix();
   }

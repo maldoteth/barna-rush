@@ -1,0 +1,390 @@
+import { stepInside, service } from '../src/story/floor.js';
+import { places, stock, price, deedPrice, directions, transact, revenue, change, outfit } from '../src/story/district.js';
+import { wearable } from '../src/together/people.js';
+import { gait } from '../src/play/gait.js';
+import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import assert from 'node:assert/strict';
+import { cards, collected, discover } from '../src/story/postcards.js';
+import { tickets } from '../src/story/service.js';
+import { Street } from '../src/story/street.js';
+import { PerspectiveCamera } from 'three';
+import { STARTS } from '../src/places.js';
+import { contacts, read, chapter, launch, current, miss, advance, buyHome } from '../src/story/progress.js';
+
+const start = () => read({ intro: 3, active: true });
+const restore = s => read(JSON.parse(JSON.stringify(s)));
+const routes = {};
+for (const id of Object.keys(contacts)) routes[id] = (await import('../src/story/' + id + '.js')).default;
+
+for (const [id, route] of Object.entries(routes)) {
+  test(id + ' has five playable chapters and a shift, with adult contacts and valid city destinations', () => {
+    assert.equal(route.chapters.length, 5);
+    assert.ok(route.ending.length);
+    for (const book of [...route.chapters, route.shift]) {
+      assert.ok(book.steps.length > 1);
+      for (const [index, raw] of book.steps.entries()) {
+        for (const step of raw.variants || [raw]) {
+          assert.ok(STARTS[step.place], step.name);
+          assert.ok(step.age == null || step.age >= 18);
+          assert.ok(step.options.some(c => !c.retry && !c.cost));
+          assert.ok(step.options.every(c => !c.heat || index + 1 < book.steps.length));
+          if (step.limit) assert.ok(step.limit >= 60);
+        }
+      }
+    }
+  });
+
+  for (const pickLast of [true, false]) test(id + ' reaches the ending and can earn again after reloading every stop ' + pickLast, () => {
+    let s = start();
+    for (let i = 0; i < 6; i++) {
+      const before = s.euros;
+      launch(s, id, route);
+      const book = chapter(s.tracks[id], route);
+      for (let k = 0; k < book.steps.length; k++) {
+        const saved = JSON.stringify(s);
+        assert.ok(saved.length < 4096);
+        s = restore(s);
+        const t = s.tracks[id], j = t.job;
+        assert.equal(s.focus, id);
+        assert.equal(j.step, k);
+        if (j.heat) {
+          const next = current(t, route);
+          assert.equal(advance(s, route, next.options[0]), null);
+          j.heat = 0;
+        }
+        const step = current(t, route);
+        if (step.needsCargo) assert.equal(j.cargo, true);
+        if (step.dress) j.style = step.dress;
+        if (step.limit) assert.ok(j.seconds >= step.limit);
+        const valid = step.options.filter(c => !c.retry && !(c.cost > s.euros));
+        const result = advance(s, route, pickLast ? valid.at(-1) : valid[0]);
+        assert.ok(!result.short && !result.retry);
+        assert.equal(!!result.complete, k === book.steps.length - 1);
+        if (result.complete) assert.equal(result.ending, i === 4);
+      }
+      assert.equal(s.tracks[id].done, Math.min(5, i + 1));
+      assert.ok(s.euros > before);
+      if (id === 'crema' && i === 0) assert.equal(s.euros - before, 20);
+      if (id === 'vuelta' && i === 4) assert.ok(s.cell);
+      s.cell = false;
+    }
+    assert.equal(s.tracks[id].shifts, 1);
+    assert.equal(s.focus, null);
+  });
+}
+
+test('wrong pitch, timeout and changing contacts cannot duplicate payment or erase a checkpoint', () => {
+  const s = start(), a = routes.crema, b = routes.mesa;
+  launch(s, 'crema', a);
+  const c = s.tracks.crema, first = current(c, a);
+  assert.ok(advance(s, a, first.options[0]).retry);
+  assert.equal(c.job.step, 0);
+  assert.equal(s.euros, 28);
+  advance(s, a, first.options[1]);
+  assert.equal(s.euros, 38);
+  assert.equal(advance(s, a, first.options[1]), null);
+  assert.equal(s.euros, 38);
+  launch(s, 'mesa', b);
+  const m = s.tracks.mesa;
+  advance(s, b, current(m, b).options[1]);
+  const full = m.job.seconds;
+  miss(m, b);
+  assert.equal(m.job.step, 1);
+  assert.ok(m.job.seconds > full);
+  m.job.seconds = 8.5;
+  const r = restore(s);
+  launch(r, 'crema', a);
+  assert.equal(r.tracks.crema.job.step, 1);
+  const paid = advance(r, a, current(r.tracks.crema, a).options[0]);
+  assert.equal(paid.paid, 10);
+  assert.equal(r.euros, 48);
+  launch(r, 'mesa', b);
+  assert.equal(r.tracks.mesa.job.seconds, 8.5);
+  assert.equal(r.tracks.mesa.job.tip, 8);
+});
+
+test('zero cash, a legacy save, housing and mixed business income', () => {
+  const s = read();
+  assert.equal(s.intro, 0);
+  assert.equal(s.active, false);
+  assert.equal(buyHome(s), false);
+  s.euros = 0;
+  launch(s, 'sal', routes.sal);
+  const offer = current(s.tracks.sal, routes.sal);
+  assert.ok(advance(s, routes.sal, offer.options[0]).short);
+  assert.equal(s.tracks.sal.job.step, 0);
+  s.tracks.mesa.done = 4;
+  launch(s, 'crema', routes.crema, true);
+  for (let i = 0; i < 2; i++) {
+    const step = current(s.tracks.crema, routes.crema);
+    advance(s, routes.crema, step.options.find(c => !c.retry));
+  }
+  assert.equal(s.euros, 30);
+  s.euros = 565;
+  assert.ok(buyHome(s));
+  assert.ok(buyHome(s));
+  assert.equal(s.euros, 0);
+  assert.equal(restore(s).home, 2);
+  assert.equal(buyHome(s), false);
+});
+
+test('rest survives free roam and applies once on a timed route', () => {
+  const s = start();
+  s.home = 1;
+  s.rested = true;
+  launch(s, 'crema', routes.crema);
+  assert.ok(s.rested);
+  launch(s, 'mesa', routes.mesa);
+  assert.ok(!s.rested);
+  let t = s.tracks.mesa;
+  advance(s, routes.mesa, current(t, routes.mesa).options[1]);
+  assert.equal(t.job.seconds, current(t, routes.mesa).limit + 60);
+  s.visiting = true;
+  s.focus = null;
+  const r = restore(s);
+  assert.ok(r.visiting);
+  r.rested = true;
+  launch(r, 'mesa', routes.mesa);
+  t = r.tracks.mesa;
+  assert.equal(t.job.seconds, current(t, routes.mesa).limit + 60);
+  assert.ok(r.rested);
+  assert.ok(!r.visiting);
+});
+
+test('the ticket rail varies between shifts and caps out at six covers', () => {
+  assert.equal(tickets(0).length, 3);
+  assert.notDeepEqual(tickets(0), tickets(1));
+  assert.equal(tickets(500).length, 6);
+});
+
+test('closed Arcade saves before exit, strips oversized photos and reloads the same checkpoint', async () => {
+  const script = readFileSync(new URL('../src/arcade/boot.js', import.meta.url), 'utf8');
+  function frame(saved) {
+    const events = {}, out = [];
+    const parent = { postMessage(m) { out.push(m); } };
+    const w = {
+      parent, document: { documentElement: { classList:new Set() }, addEventListener() {} }, Worker: class {}, Image: class {},
+      addEventListener(type, fn) { events[type] = fn; }, removeEventListener() {},
+      setTimeout() { return 1; }, clearTimeout() {},
+    };
+    w.self = w;
+    runInNewContext(script, w);
+    assert.ok(w.document.documentElement.classList.has('framed'));
+    events.message({ source: parent, data: { source: 'arcade-save', data: saved } });
+    return { w, out };
+  }
+  const { w, out } = frame('');
+  await w.BOOT;
+  const s = start();
+  for (const [id, route] of Object.entries(routes)) launch(s, id, route);
+  const state = JSON.stringify({ play: { story: s } });
+  w.localStorage.setItem('city', state);
+  w.localStorage.setItem('city-shots', 'x'.repeat(199999));
+  w.ARCADE.exit();
+  assert.deepEqual(out.map(e => e.type), ['load', 'save', 'exit']);
+  assert.ok(out.every(e => e.source === 'barca'));
+  assert.ok(out[1].data.length < 190000);
+  const again = frame(out[1].data).w;
+  await again.BOOT;
+  assert.equal(again.localStorage.getItem('city'), state);
+  assert.equal(again.localStorage.getItem('city-shots'), null);
+});
+
+test('street position and active lead survive reload without carrying the city into the save', () => {
+  const s = start();
+  s.actor = 1;
+  s.resume = { x: 108, z: -409, yaw: 80, extra: 'discard' };
+  const again = restore(s);
+  assert.deepEqual(again.resume, { x: 108, z: -409, yaw: 80 });
+  assert.equal(again.actor, 1);
+  assert.equal(read({ resume: { x: null, z: 'wrong', yaw: 75 } }).resume, null);
+});
+
+test('city markers respect other goals, distance, travel mode and braking at every stop', () => {
+  const signs = new Map(), other = { kind: 'errand' };
+  const gps = {
+    target: other,
+    add(b) { signs.set(b.id, b); }, remove(key) { signs.delete(key); },
+    set(goal) { this.target = goal; }, clear() { this.target = null; },
+  };
+  const pin = { style: {} }, pos = { x: 0, z: 0 };
+  let mode = 'foot';
+  const play = {
+    camera: new PerspectiveCamera(), mode: () => mode, walk: { gps: () => gps, foot: { pos } },
+    ui: { root: { append() {} } }, streets: { nearest: () => null }, traffic: { people: {} },
+    game: {}, drive: { body: { speed: 0 }, taxi: {} }, bike: { pos, v: 0 },
+  };
+  const original = globalThis.document;
+  try {
+    globalThis.document = { createElement: () => pin };
+    const street = new Street(play);
+    street.point(routes.crema.chapters[0].steps[0]);
+    assert.equal(gps.target, other);
+    street.clear();
+    assert.equal(gps.target, other);
+    gps.clear();
+    for (const route of Object.values(routes)) for (const book of [...route.chapters, route.shift]) {
+      for (const raw of book.steps) for (const step of raw.variants || [raw]) {
+        street.point(step);
+        assert.equal(gps.target.kind, 'story');
+        assert.equal(signs.get('story-contact').label, step.name);
+        mode = step.mode || 'ride';
+        pos.x = street.target.x + 120;
+        pos.z = street.target.z;
+        assert.ok(street.status);
+        pos.x = street.target.x;
+        if (step.mode) {
+          mode = step.mode === 'foot' ? 'drive' : 'foot';
+          assert.ok(street.status);
+          mode = step.mode;
+        }
+        if (step.tail) {
+          for (let i = 0; i < 50; i++) street.update(.1);
+          assert.ok(street.status);
+          for (let i = 0; i < 45; i++) { pos.x += .1; street.update(.1); }
+        }
+        if (mode === 'drive' || mode === 'ride') {
+          play.bike.v = play.drive.body.speed = 8;
+          assert.ok(street.status);
+          play.bike.v = play.drive.body.speed = 0;
+        }
+        assert.equal(street.status, '', step.name);
+      }
+    }
+    street.clear();
+    assert.equal(signs.size, 0);
+    assert.equal(gps.target, null);
+  } finally {
+    if (original === undefined) delete globalThis.document;
+    else globalThis.document = original;
+  }
+});
+
+
+test('postcard discoveries require a street visit and only pay once across reloads', () => {
+  let s = start();
+  s.active = false;
+  assert.equal(discover(s, cards[0]), undefined);
+  s.active = true;
+  assert.equal(discover(s, { x: 90000, z: 90000 }), undefined);
+  for (const [i, card] of cards.entries()) {
+    assert.ok(readFileSync(new URL('../public/data/spawn/' + card.photo + '.webp', import.meta.url)).length);
+    assert.equal(discover(s, card).full, i === cards.length - 1);
+    s = restore(s);
+    assert.equal(collected(s), i + 1);
+    assert.equal(discover(s, card), undefined);
+  }
+  assert.equal(s.euros, 103);
+});
+
+test('only buy at the correct shop with enough cash and keep the preview separate', () => {
+  const s = start();
+  assert.ok(directions(s,'tall'));
+  assert.equal(outfit(s,'taper').cutStyle, 1);
+  assert.equal(outfit(s).cutStyle, 0);
+  assert.ok(!transact(s,'tall','taper',false));
+  assert.ok(!transact(s,'tall','copper',true));
+  assert.ok(!transact(s,'tall','property',true));
+  assert.equal(s.euros,28);
+  assert.ok(transact(s,'tall','taper',true));
+  assert.ok(transact(s,'tall','taper',true));
+  assert.equal(s.euros,18);
+  const r = restore(s);
+  assert.equal(r.shop,'tall');
+  assert.equal(outfit(r).cutStyle,1);
+  assert.ok(change(r,'cut',null));
+  assert.equal(price(r,'taper'),0);
+  r.actor = 1;
+  assert.ok(!change(r,'cut','taper'));
+  assert.equal(price(r,'taper'),10);
+});
+
+test('both partners can equip every stocked item, change back and train independently', () => {
+  let s = start();
+  s.euros = 5000;
+  for (const actor of [0,1]) {
+    s.actor = actor;
+    assert.equal(s.closets[actor].ring,0);
+    for (const [key,[shop,slot,,,value]] of Object.entries(stock)) {
+      assert.ok(STARTS[places[shop][1]]);
+      assert.ok(directions(s,shop));
+      assert.ok(transact(s,shop,key,true));
+      s = restore(s);
+      assert.deepEqual(outfit(s)[slot === 'cut' ? 'cutStyle' : slot],value);
+      if (Array.isArray(value)) assert.ok(wearable(slot,value));
+      assert.ok(change(s,slot,null));
+    }
+    for (const id of ['ring','ferro']) {
+      assert.ok(directions(s,id));
+      for (let i=0;i<3;i++) assert.ok(transact(s,id,'train',true));
+      assert.ok(!transact(s,id,'train',true));
+    }
+  }
+  assert.ok(JSON.stringify(s).length < 4096);
+  assert.equal(restore(s).closets[0].ferro,3);
+});
+
+test('a deed changes the price and pays once per completed job after a reload', () => {
+  let s = start();
+  launch(s,'crema',routes.crema);
+  s.euros = 300;
+  assert.ok(directions(s,'tall'));
+  assert.equal(s.focus,null);
+  assert.ok(s.tracks.crema.job);
+  assert.ok(transact(s,'tall','property',true));
+  assert.equal(price(s,'taper'),8);
+  assert.ok(transact(s,'tall','property',true));
+  assert.ok(!transact(s,'tall','property',true));
+  s = restore(s);
+  assert.equal(revenue(s),24);
+  launch(s,'crema',routes.crema);
+  assert.equal(s.shop,null);
+  let result;
+  for (let i=0;i<2;i++) {
+    const step = current(s.tracks.crema,routes.crema);
+    result = advance(s,routes.crema,step.options.find(o => !o.retry && !o.cost));
+  }
+  assert.ok(result.complete);
+  assert.equal(result.dividend,24);
+  assert.equal(revenue(read({ deeds: { tall: 800, junk: 5, fil: -1 }, shop: 'constructor' })),24);
+});
+
+test('lead motion remains finite at rest, in turns and across the sprint cycle', () => {
+  for (const v of [0,1.4,4,6.1]) for (const actor of [0,1]) {
+    for (let i=0;i<24;i++) {
+      const o = { actor, t: 1+i/24, cycle: i/24, spin: .7, turn: .4, puff: .6, v };
+      const p = gait(o);
+      for (const q of [p.hips,p.chest,p.head]) assert.ok(Math.abs(q.length() - 1) < 1e-4);
+      assert.ok([...p.hip.toArray(),...p.handL.p.toArray(),...p.handR.p.toArray(),...p.face.look].every(Number.isFinite));
+    }
+  }
+  assert.notDeepEqual(gait({ actor: 0, t: 2 }).face,gait({ actor: 1, t: 2 }).face);
+});
+
+
+test('a shop has a walkable threshold and a solid counter even for a long frame', () => {
+  const room = { solids:[[0,-3.18,3.62,.96]], stops:[[0,-2.29,'Counter'],[2,1,'Chair']] };
+  const entry = stepInside(room,0,5.42,0,-3);
+  assert.ok(entry.z < 4 && entry.z > 2);
+  assert.equal(service(room,entry.x,entry.z),null);
+  const stopped = stepInside(room,0,entry.z,0,-12);
+  assert.ok(stopped.z > -2.47 && stopped.z < -2.35);
+  assert.equal(service(room,stopped.x,stopped.z),'Counter');
+  assert.equal(service(room,1.3,1.2),'Chair');
+  assert.ok(stepInside(room,2,2,0,6).z <= 4.02);
+  assert.ok(stepInside(room,0,2,0,4).z > 5.1);
+  assert.ok(stepInside(room,0,5,4,0).x < 1);
+});
+
+test('Crema Alta is a story partnership and has no free deed', () => {
+  const s = start();
+  assert.equal(Object.keys(places).length,11);
+  assert.equal(directions(s,'club'),true);
+  assert.equal(deedPrice(s,'club'),null);
+  assert.equal(transact(s,'club','property',true),false);
+  assert.equal(restore({...s,deeds:{club:1}}).deeds.club,undefined);
+  assert.equal(restore(s).shop,'club');
+  assert.equal(Object.keys(places).filter(id => deedPrice(s,id)>0).length,10);
+});

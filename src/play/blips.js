@@ -28,6 +28,8 @@ export const ICONS = {
   metro: { c: '#d2232a', top: 22, name: 'Metro entrances', d: 'M-7 6.5V-6L0 2L7-6V6.5' },
   fgc: { c: '#5f9e1f', top: 21, name: 'FGC entrances', d: 'M-5-7H5L7-2V5H-7V-2ZM-6.5-1H6.5M-4 8.5-6 10.5M4 8.5 6 10.5M-4 2H-3.5M3.5 2H4' },
   bus: { c: '#1f5f99', top: 9, name: 'Bus stops', d: 'M-7-7H7V5H-7ZM-7-1H7M-4 5V8M4 5V8M-4.5 2.2H-4M4 2.2H4.5' },
+  venue: { c: '#11675f', top: 53, name: 'Story shops', d: 'M-7-4H7L8 8H-8ZM-3-3V-5A3 3 0 0 1 3-5V-3' },
+  deed: { c: '#f4c161', ink: '#211906', top: 54, name: 'Your businesses', d: 'M-7 8V-6H0V8M0-2H7V8M-9 8H9M-4-3H-3M-4 0H-3M-4 3H-3' },
   shop: { c: '#8a6d3b', top: 10, name: 'Shops', d: 'M-7-3-5-8H5L7-3C7 0 3.5 0 3.5-3 3.5 0 0 0 0-3 0 0-3.5 0-3.5-3-3.5 0-7 0-7-3M-6 0V8H6V0' },
   errand: { c: '#e0a800', ink: '#141414', top: 70, name: 'Errands', d: 'M-7-3H7V8H-7ZM-7-3-4-8H4L7-3M0-8V-3' },
   monument: { c: '#6b4fa0', top: 4, name: 'Public art', d: 'M-7 9H7M-4 9V4H4V9M0 4V-2M-4-1 0 1 4-1M0-6m-2.2 0a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0-4.4 0' },

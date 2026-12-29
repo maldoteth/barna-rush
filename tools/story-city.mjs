@@ -1,0 +1,296 @@
+// Exercise the compiled game in the same kind of closed frame as the Arcade.
+// The built files are served from memory by the browser fixture, never from a network.
+import { coverPair, streetPhotos, snapshot } from './story-portraits.mjs';
+import { chromium } from 'playwright-core';
+import { resolve, sep } from 'node:path';
+import { existsSync, writeFileSync } from 'node:fs';
+import { strict as assert } from 'node:assert';
+
+const root = resolve('dist');
+const browser = await chromium.launch({
+  channel: 'chrome', headless: true,
+  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+});
+try {
+  const page = await browser.newPage({ viewport: { width: 880, height: 600 }, reducedMotion: 'reduce' });
+  page.setDefaultTimeout(90000);
+  const errors = [];
+  page.on('pageerror', e => { errors.push(e.message); console.error(e.message.slice(0, 240)); });
+  page.on('console', m => { if ((m.type() === 'error' || m.text().includes('Shopkeeper unavailable')) && errors.length < 6) console.log(m.text().slice(0, 200)); });
+  const shell = `<!doctype html><style>*{margin:0;border:0}</style><script>
+    addEventListener('message', e => {
+      if (e.data.source !== 'barca') return;
+      if (e.data.type === 'load') e.source.postMessage({ source: 'arcade-save', data: null }, '*');
+      if (e.data.type === 'save') {
+        document.body.dataset.saved = String(e.data.data.length);
+        for (const [, v] of JSON.parse(e.data.data)) {
+          try {
+            const story = JSON.parse(v)?.play?.story;
+            if (story) document.body.dataset.focus = story.focus || '';
+          } catch { /* Other keys can be plain text. */ }
+        }
+      }
+    });
+  </script><iframe width="880" height="600" sandbox="allow-scripts allow-pointer-lock" src="https://barca.test/index.html?light"></iframe>`;
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.hostname === 'arcade.test') return route.fulfill({ contentType: 'text/html', body: shell });
+    const path = resolve(root, '.' + decodeURIComponent(url.pathname));
+    if (url.hostname !== 'barca.test' || !path.startsWith(root + sep) || !existsSync(path)) return route.abort();
+    return route.fulfill({ path, headers: { 'Access-Control-Allow-Origin': '*' } });
+  });
+  await page.goto('https://arcade.test/', { waitUntil: 'domcontentloaded' });
+  const world = await page.waitForEvent('framenavigated', {
+    predicate: f => f.url().startsWith('https://barca.test/'), timeout: 5000,
+  }).catch(() => page.frames().find(f => f.url().startsWith('https://barca.test/')));
+  assert.ok(world);
+  await world.waitForFunction(() => document.querySelector('.err') || window.LDN && document.querySelector('.missions:not(.off) .story-entry'), null, { timeout: 275000 });
+  const failure = await world.locator('.err').allTextContents();
+  assert.deepEqual(failure, []);
+  console.log('The compiled light city rendered its mission panel.');
+  await world.locator('.barca-story[open]').waitFor();
+  console.log('The first desktop session opened One-way ticket automatically.');
+  const pick = name => world.getByRole('button', { name }).click();
+  await world.locator('.barca-story[open] header img').evaluate(img => img.decode());
+  const paint = () => world.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))));
+  await paint();
+  await snapshot(page, 'Arrival');
+  await world.evaluate(() => window.LDN.A.when('noon'));
+  await pick(/Start as Karl/);
+  await pick(/Find Hostal Duna/);
+  await world.locator('.barca-story').waitFor({state:'hidden',timeout:145000});
+  assert.equal(await world.evaluate(() => window.LDN.bike.hero.look.person),'m12');
+  const start = await world.evaluate(async () => {
+    const { walk, play, streets } = window.LDN;
+    const target = play.missions.story.street.target;
+    for (let i = 0; i < 12; i++) {
+      const yaw = i * Math.PI / 6;
+      const point = d => ({ x: target.x - Math.sin(yaw) * d, z: target.z + Math.cos(yaw) * d });
+      if ([1, 1.5, 2, 2.5, 3, 3.5, 4].some(d =>
+        streets.resolve(point(d), .42) || streets.bumpPosts(point(d), .42))) continue;
+      const p = point(4);
+      await walk.set(p.x, p.z, yaw);
+      return p;
+    }
+  });
+  assert.ok(start);
+  await world.waitForFunction(() => window.LDN.play.missions.available() && window.LDN.play.mode() === 'foot');
+  await world.evaluate(() => window.LDN.walk.canvas.focus());
+  await page.keyboard.down('KeyW');
+  let movement;
+  try {
+    // Advance the game's own simulation while the real key is down. On CPU
+    // rendering a single painted frame may take several seconds.
+    movement = await world.evaluate(({ x, z }) => {
+      const { K, walk, play, step } = window.LDN;
+      const held = !!K.go;
+      step(1);
+      const p = walk.foot.pos;
+      const result = { held, metres: Math.hypot(p.x - x, p.z - z), mode: play.mode(),
+        state: play.missions.story.street.status, speed: walk.foot.v };
+      // Keep other simulation frames out of the gap between the last stride and keyup.
+      window.LDN.hold(true);
+      return result;
+    }, start);
+  } finally {
+    await page.keyboard.up('KeyW');
+    await world.evaluate(() => window.LDN.hold(false));
+  }
+  console.log('Walk to the door', movement);
+  assert.ok(movement.held && movement.metres > .6);
+  assert.equal(movement.mode, 'foot');
+  assert.equal(movement.state, '');
+  const atDoor = await world.evaluate(() => {
+    const { walk, play, step } = window.LDN;
+    const m = play.missions;
+    step(.38);
+    const ask = walk.foot.ask.open;
+    // A passing stranger can start an unrelated conversation. Dismiss that prompt before checking in.
+    if (ask) { walk.foot.ask.close(); step(.2); }
+    walk.canvas.focus();
+    return { available:m.available(), busy:walk.busy(), mode:play.mode(), ask:!!ask,
+      prompt:!!walk.foot.ask.open, away:!!walk.foot.away, hidden:m.panel.classList.contains('off'),
+      dialog:m.story.dialog.open, direction:m.story.street.status, left:play.left, jobs:!!play.game.job,
+      day:play.day.on, chase:!!play.drive.chase.state, race:!!play.drive.races.state, taxi:!!play.drive.taxi.on,
+      runs:!!play.runs.now, snatch:!!play.snatch?.run.on };
+  });
+  console.log('Hostel doorstep',atDoor);
+  if (!atDoor.available || atDoor.direction) {
+    await snapshot(page,'Doorstep');
+    await world.waitForFunction(() => window.LDN.play.missions.available() && !window.LDN.play.missions.story.street.status,null,{timeout:150000});
+  }
+  await page.keyboard.press('Digit0');
+  const checkIn = await world.evaluate(() => {
+    const m = window.LDN.play.missions;
+    return { available: m.available(), open: m.story.dialog.open, mode: window.LDN.play.mode(),
+      intro: m.story.s.intro, title: m.story.dialog.querySelector('h2')?.textContent,
+      status: m.story.street.step && m.story.street.status, target: document.activeElement.tagName };
+  });
+  console.log('Journal after 0', checkIn);
+  assert.ok(checkIn.open && checkIn.intro === 3);
+  await pick(/Crema Alta/);
+  await pick(/Take the job/);
+  await page.keyboard.press('Escape');
+  await world.waitForFunction(() => window.LDN.play.saved.story?.focus === 'crema' &&
+    window.LDN.gps.blips.get('story-contact')?.label === 'Eli');
+  await page.waitForFunction(() => document.body.dataset.focus === 'crema' && Number(document.body.dataset.saved) > 0);
+  assert.ok(Number(await page.locator('body').getAttribute('data-saved')) < 200000);
+  await snapshot(page, 'Barcelona');
+  const reopen = async () => {
+    const button = world.locator('.story-entry');
+    if (await button.isVisible() && !await button.evaluate(b => b.parentElement.inert || b.parentElement.classList.contains('off'))) {
+      await button.click();
+    } else {
+      await world.evaluate(() => window.LDN.walk.canvas.focus());
+      await page.keyboard.press('Digit0');
+    }
+  };
+  const Karl = await streetPhotos(page, world, 'Karl', 'm12');
+  await world.waitForFunction(() => window.LDN.play.missions.available());
+  await reopen();
+  await pick(/Switch to Jinny/);
+  await page.keyboard.press('Escape');
+  await world.waitForFunction(() => window.LDN.play.saved.story.actor === 1 && !window.LDN.play.missions.story.dialog.open);
+  const Jinny = await streetPhotos(page, world, 'Jinny', 'fp2');
+  await coverPair(browser, { Karl, Jinny });
+  console.log('Checked both story outfits on the street and on the game cover.');
+  await world.waitForFunction(() => window.LDN.play.missions.available());
+  await reopen();
+  await pick(/Shops & training/);
+  await paint();
+  await snapshot(page, 'Shops');
+  await pick(/Gema Studio/);
+  await world.waitForFunction(() => window.LDN.play.missions.story.street.step?.shop === 'gema');
+  const entrance = await world.evaluate(async () => {
+    const { walk, play } = window.LDN;
+    const street = play.missions.story.street;
+    const target = street.target;
+    await walk.set(target.x,target.z,0);
+    walk.foot.land(null,walk.foot.pos.x,walk.foot.pos.z,undefined,0);
+    walk.foot.stand();
+    street.frontage();
+    return { ground:play.streets.surface(target.x,target.z), sign:street.board?.id };
+  });
+  console.log('Gema Studio entrance', entrance);
+  await world.waitForFunction(() => window.LDN.play.missions.story.street.board?.id === 'gema',null,{timeout:65000});
+  const board = await world.evaluate(() => {
+    const { play, finish, camera, scene, sky, renderer } = window.LDN;
+    const root = play.missions.story.street.board.root, p = root.position;
+    const a = root.rotation.y + .14, lens = camera.clone();
+    lens.fov = 34;
+    lens.near = 1.77;
+    lens.position.set(p.x + Math.sin(a)*2.65,p.y+1.12,p.z + Math.cos(a)*2.65);
+    lens.lookAt(p.x,p.y+.64,p.z);
+    lens.updateProjectionMatrix();
+    lens.updateMatrixWorld();
+    finish.blank = true;
+    finish.render(scene,lens,sky.exposure);
+    finish.blank = true;
+    return renderer.domElement.toDataURL('image/jpeg',.95).split(',')[1];
+  });
+  writeFileSync('story-views/Sign.jpg',Buffer.from(board,'base64'));
+  await world.waitForFunction(() => window.LDN.play.missions.available() && !window.LDN.play.missions.story.street.status);
+  await reopen();
+  // Deliver real keyboard events, then advance the game clock deterministically on software WebGL.
+  async function moveInside(key,goal) {
+    await page.keyboard.down(key);
+    const result = await world.evaluate(({key,goal}) => {
+      const room = window.LDN.play.missions.story.room;
+      if (!room?.held.has(key)) throw Error('Room missed ' + key);
+      for (let i=0;i<180 && !room.closed;i++) {
+        if (goal==='inside' && room.z<=2.4 || goal==='side' && room.x<=-.8 || goal==='use' && room.near) break;
+        room.move(1/30);
+      }
+      room.held.clear();
+      if (!room.closed) { room.move(.025); room.render(); }
+      return { crossed:!!room.crossed, closed:!!room.closed, service:room.near, z:room.z };
+    },{key,goal});
+    await page.keyboard.up(key);
+    return result;
+  }
+  async function walkIn(id,photo,title) {
+    await world.locator('.story-interior[data-place="'+id+'"]').waitFor({timeout:50000});
+    const staff = await world.evaluate(async () => {
+      const room = window.LDN.play.missions.story.room;
+      await room.welcome;
+      window.LDN.walk.canvas.focus();
+      return room.staff?.root.parent === room.scene;
+    });
+    assert.ok(staff,'Missing shopkeeper at '+title);
+    const inside = await moveInside('KeyW','inside');
+    assert.ok(inside.crossed && inside.z < 2.5 && !inside.closed,JSON.stringify(inside));
+    await paint();
+    await paint();
+    await snapshot(page,photo);
+    if (!['club','gel','hotel'].includes(id)) await moveInside('KeyA','side');
+    const at = await moveInside('KeyW','use');
+    assert.ok(at.service,JSON.stringify(at));
+    await page.keyboard.press('KeyE');
+    await world.locator('dialog h2').filter({hasText:title}).waitFor();
+    await world.locator('dialog .counter-photo canvas').waitFor();
+    if (['gema','club'].includes(id)) { await paint(); await snapshot(page,photo+'-desk'); }
+    console.log('Entered',title,'and used',at.service);
+  }
+  await walkIn('gema','Gema-Studio','Gema Studio');
+  await pick(/Copper/);
+  await world.locator('dialog .story-mirror[data-ready]').waitFor();
+  await paint();
+  await snapshot(page, 'Salon');
+  await pick(/Rotate right/);
+  await pick(/Change mirror zoom/);
+  await paint();
+  await snapshot(page,'Fitting');
+  await pick(/Try something else/);
+  await world.waitForFunction(() => window.LDN.play.wardrobe.role.dye === 0);
+  await pick(/Copper/);
+  await world.locator('dialog .story-mirror[data-ready]').waitFor();
+  await pick(/Buy & wear/);
+  const salon = await world.evaluate(async () => {
+    const { play, bike, renderer } = window.LDN;
+    await play.wardrobe.done;
+    const gl = renderer.getContext();
+    const problems = renderer.info.programs.filter(p => p.program && !gl.getProgramParameter(p.program, gl.LINK_STATUS)).map(p => p.name);
+    const s = play.missions.story.s;
+    return { euros:s.euros, copper:s.closets[1].worn.dye, tint:bike.hero.face.h.parts.skin.material.uniforms.uDye.value.x, problems };
+  });
+  console.log('Salon',salon);
+  assert.deepEqual(salon,{ euros:9, copper:'copper', tint:1.45, problems:[] });
+  const before = await world.evaluate(() => {
+    const {x,z} = window.LDN.walk.foot.pos;
+    return {x,z};
+  });
+  await page.keyboard.press('Escape');
+  await world.locator('.story-interior[data-place="gema"]').waitFor();
+  assert.ok((await moveInside('KeyS','exit')).closed);
+  const after = await world.evaluate(() => {
+    const {walk,play} = window.LDN, {x,z} = walk.foot.pos;
+    return {x,z,shop:play.missions.story.s.shop, room:!!play.missions.story.room };
+  });
+  assert.equal(after.shop,null);
+  assert.ok(!after.room && Math.hypot(after.x-before.x,after.z-before.z)<.1);
+  // Reuse the loaded pavement for the other thresholds. Each room uses its real geometry and controls.
+  await world.evaluate(() => window.LDN.play.missions.story.board());
+  for (const [id,photo,title] of [
+    ['fil','Clothes','Fil de Nit'],['ring','Gym','Club Llevant'],['tall','Barbers','Tall Barbers'],
+    ['club','Crema-Alta','Crema Alta'],['soles','Shoes','Dos Passos'],
+    ['drap','Tailor','Drap Atelier'],['lens','Optics','Llum Òptica'],['ferro','Ferro','Ferro Yard'],
+    ['gel','Gelat','Lluna Gelat'],['hotel','Claror','Hotel Claror'],
+  ]) {
+    await world.evaluate(id => {
+      const street = window.LDN.play.missions.story.street;
+      const {x,z} = street.pos;
+      street.doors.set(id,{x,z});
+    },id);
+    await pick(/Shops & training/);
+    if (['club','drap','lens','ferro','gel','hotel'].includes(id)) await pick(/More places/);
+    await pick(title);
+    await walkIn(id,photo,title);
+    await pick(/Notebook/);
+  }
+  assert.deepEqual(await world.evaluate(() => {
+    const {renderer} = window.LDN, gl = renderer.getContext();
+    return renderer.info.programs.filter(p => p.program && !gl.getProgramParameter(p.program, gl.LINK_STATUS)).map(p=>p.name);
+  }),[]);
+  assert.deepEqual(errors, []);
+  console.log('Verified the actual story button, walking keys, journal shortcut, hotel check-in, first contact, map and save bridge.');
+} finally { await browser.close(); }
