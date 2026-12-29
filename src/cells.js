@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { packOf } from './data.js';
 import { CELL, cellOf } from './pack.js';
 import { LITE } from './lite.js';
+import { nextCell, touches } from './stream.js';
 import { READY, SPAN, PATCH, COVER_AND_READY, cover, slot } from './outline.js';
 
 const REACH = LITE ? 1 : 2, HOLD = 70, LOAD = 1.6e6; // cells each way; metres past the rim of a cell before the window moves on; bytes a frame for the graphics card
@@ -24,13 +25,36 @@ export class Cells {
   /** head: of streets.json. baked: names of the cells whose street is worked out. light: what cells-worker.js needs to draw the houses from above. */
   constructor(scene, streets, head, baked, light, base = './data/') {
     this.scene = scene; this.s = streets; this.light = light; this.base = new URL(base, location.href).href; this.all = new Set(); for (let i = 0; i < head.cells.length; i += 2) this.all.add(head.cells[i] + '_' + head.cells[i + 1]); this.baked = new Set(baked); this.live = new Map(); this.leaving = []; this.parts = []; this.at = null; this.job = null; this.fresh = []; this.staged = [];
-    this.stage = new THREE.Group(); this.stage.name = 'on the way to the graphics card'; scene.add(this.stage); this.reach = REACH; this.rush = false; /* just landed somewhere new: the rest of the window may take more of each frame */ this.stats = { built: 0, dropped: 0, worst: 0, worstIn: '' }; this.quick = true; this.workers = [0, 1].map(() => { const w = new Worker(new URL('./cells-worker.js', import.meta.url), { type: 'module' }); w.onmessage = e => this.arrive(e.data); w.onerror = e => console.error('cells: ' + e.message); return w; }); this.turn = 0;
+    this.stage = new THREE.Group(); this.stage.name = 'on the way to the graphics card'; scene.add(this.stage); this.reach = REACH; this.rush = false; /* just landed somewhere new: the rest of the window may take more of each frame */ this.stats = { built: 0, dropped: 0, worst: 0, worstIn: '' }; this.quick = true;
+    this.stats.inFlight = this.stats.peak = 0;
+    this.workers = [0, 1].map(() => {
+      const w = new Worker(new URL('./cells-worker.js', import.meta.url), { type: 'module' });
+      const done = data => {
+        const c = w.cell;
+        if (!c) return;
+        w.cell = null;
+        this.stats.inFlight--;
+        // A trip away and back may have installed a new cell at the same address.
+        if (this.live.get(c.key) === c) this.arrive(data);
+        this.pump();
+      };
+      w.onmessage = e => done(e.data);
+      w.onerror = e => {
+        w.broken = true;
+        if (w.cell) done({ cx:w.cell.cx, cz:w.cell.cz, error:e.message || 'Street worker stopped' });
+        if (this.workers.every(worker => worker.broken)) {
+          this.unavailable = true;
+          window.ARCADE?.recover('The streets could not load.');
+        }
+      };
+      return w;
+    });
   }
   use(name, part) { this.parts.push({ name, part }); }
   /** Keeps the window round x, z. */
   follow(x, z) { if (this.only) return; this.eye = [x, z]; const a = this.at; if (a && x > a[0] * CELL - HOLD && x < (a[0] + 1) * CELL + HOLD && z > a[1] * CELL - HOLD && z < (a[1] + 1) * CELL + HOLD) return; this.at = [cellOf(x), cellOf(z)]; this.plan(); }
   /** For the film: exactly these cells stand (names 'cx_cz'), the nearest to x, z first, until pin(null) brings the window back. */
-  pin(keys, x, z) { this.only = keys && new Set([...keys].filter(k => this.all.has(k))); this.at = [cellOf(x), cellOf(z)]; this.plan(); }
+  pin(keys, x, z) { this.opening = null; this.only = keys && new Set([...keys].filter(k => this.all.has(k))); this.at = [cellOf(x), cellOf(z)]; this.plan(); }
   /** Builds every pinned cell and takes the others away, as fast as it goes. */
   async stand(ms = 60) { this.quick = true; while (this.busy) { this.tick(ms); await new Promise(r => setTimeout(r)); } this.quick = false; }
   inside(c) { return this.only ? this.only.has(c.key) : Math.max(Math.abs(c.cx - this.at[0]), Math.abs(c.cz - this.at[1])) <= this.reach; }
@@ -38,11 +62,33 @@ export class Cells {
   plan() {
     for (const [k, c] of this.live) if (!this.inside(c)) { this.live.delete(k); if (c.state !== 'asked') this.leaving.push(c); c.over = true; this.seen?.leave(c); } const want = [], near = this.only ? [...this.only].map(k => k.split('_').map(Number)) : []; if (!this.only) for (let i = -this.reach; i <= this.reach; i++) for (let j = -this.reach; j <= this.reach; j++) near.push([this.at[0] + i, this.at[1] + j]);
     for (const [cx, cz] of near) { const k = cx + '_' + cz; if (!this.all.has(k) || this.live.has(k)) continue; const b = this.leaving.findIndex(c => c.key === k && c.state === 'ready'); /* still standing: it stays */ if (b >= 0) { const c = this.leaving.splice(b, 1)[0]; c.over = false; c.leftAt = 0; this.seen?.stand(c); this.live.set(k, c); } else want.push({ cx, cz, k }); } want.sort((a, b) => this.far(a) - this.far(b));
-    for (const { cx, cz, k } of want) { const c = { cx, cz, key: k, x: (cx + .5) * CELL, z: (cz + .5) * CELL, state: 'asked', walls: [], posts: [], rasters: [], meshes: [], shops: [], wait: 0, begun: [] }; this.live.set(k, c); this.workers[this.turn++ % this.workers.length].postMessage({ base: this.base, cx, cz, street: this.baked.has(k), light: this.light }); }
+    for (const { cx, cz, k } of want) { const c = { cx, cz, key: k, x: (cx + .5) * CELL, z: (cz + .5) * CELL, state: 'asked', walls: [], posts: [], rasters: [], meshes: [], shops: [], wait: 0, begun: [] }; this.live.set(k, c); }
+    this.pump();
+  }
+  prime(x, z, r) {
+    this.opening = touches(x, z, r, CELL);
+    this.at = null;
+    this.follow(x, z);
+  }
+  pump() {
+    if (!this.at) return;
+    if (this.unavailable) {
+      for (const c of this.live.values()) if (c.state === 'asked') c.state = 'missing';
+      return;
+    }
+    for (const w of this.workers) {
+      if (w.cell || w.broken) continue;
+      const c = nextCell(this.live, cell => this.far(cell), this.opening, this.steady ? Infinity : LITE ? 2 : 4);
+      if (!c) return;
+      w.cell = c;
+      c.sent = true;
+      this.stats.peak = Math.max(this.stats.peak, ++this.stats.inFlight);
+      w.postMessage({ base:this.base, cx:c.cx, cz:c.cz, street:this.baked.has(c.key), light:this.light });
+    }
   }
   arrive(m) { const c = this.live.get(m.cx + '_' + m.cz); if (!c || c.state !== 'asked') return; if (m.error) { console.error('cells: ' + m.error); c.state = 'missing'; return; } Object.assign(c, { pack: packOf(m.buffer, m.head, m.base), street: m.street, rasters: m.rasters, above: m.above, high: m.high, ground: m.ground, sand: m.sand, surf: m.surf, state: 'here' }); }
   /** What to do next: the nearest cell that has come in; then what is left behind. */
-  next() { if (this.steady && [...this.live.values()].some(c => c.state === 'asked')) return null; /* for the bake: always in the same order, whatever comes first over the wire */ let b = null; for (const c of this.live.values()) if (c.state === 'here' && (!b || this.far(c) < this.far(b))) b = c; const old = b ? this.leaving.findIndex(c => c.key === b.key) : -1; if (old >= 0) return this.drop(this.leaving.splice(old, 1)[0]); if (b && this.leaving.length < 12) return this.build(b); const c = this.leaving.shift(); return c ? this.drop(c) : b ? this.build(b) : null; }
+  next() { if (this.steady && [...this.live.values()].some(c => c.state === 'asked' && (!this.opening || this.opening(c)))) return null; /* for the bake: always in the same order, whatever comes first over the wire */ let b = null; for (const c of this.live.values()) if (c.state === 'here' && (!b || this.far(c) < this.far(b))) b = c; const old = b ? this.leaving.findIndex(c => c.key === b.key) : -1; if (old >= 0) return this.drop(this.leaving.splice(old, 1)[0]); if (b && this.leaving.length < 12) return this.build(b); const c = this.leaving.shift(); return c ? this.drop(c) : b ? this.build(b) : null; }
   *run(c, gen, name) { for (;;) { const t = performance.now(); this.s.own = c; let r; try { r = gen.next(); } catch (e) { console.error(`cells: ${name} in ${c.key}: ${e.stack || e}`); return; /* the rest of the cell still stands */ } finally { this.s.own = null; } const ms = performance.now() - t; if (!this.quick && ms > this.stats.worst) { this.stats.worst = ms; this.stats.worstIn = name; } if (this.times) this.times[name] = (this.times[name] || 0) + ms; if (r.done) return; yield r.value; } }
   *build(c) {
     c.state = 'building'; const g = c.group = new THREE.Group(); g.name = 'cell ' + c.key; g.visible = false; g.matrixAutoUpdate = false; g.updateMatrixWorld = still; this.scene.add(g); c.put = o => { o.matrixAutoUpdate = false; o.updateMatrix(); o.matrixWorld.copy(o.matrix); o.matrixWorldNeedsUpdate = false; c.meshes.push(o); this.seen?.know(o); if (this.quick) g.add(o); else { c.wait++; this.fresh.push([o, c]); } return o; };
@@ -60,7 +106,7 @@ export class Cells {
   }
   /** Once a frame. ms: how long it may work. */
   tick(ms) {
-    if (!this.at) return; if (this.rush) { ms = Math.max(ms, 7); if (!this.missing()) this.rush = false; } this.load(); const t = performance.now(); do { this.job ??= this.next(); if (!this.job) break; const r = this.job.next(); if (r.done) this.job = null; else if (r.value === 'wait') break; } while (performance.now() - t < ms);
+    if (!this.at) return; this.pump(); if (this.rush) { ms = Math.max(ms, 7); if (!this.missing()) this.rush = false; } this.load(); const t = performance.now(); do { this.job ??= this.next(); if (!this.job) break; const r = this.job.next(); if (r.done) this.job = null; else if (r.value === 'wait') break; } while (performance.now() - t < ms);
   }
   /** How many of the cells within n of the rider's own do not stand yet. */
   missing(n = this.only ? 1e9 : this.reach) { let k = 0; for (const c of this.live.values()) if (c.state !== 'ready' && c.state !== 'missing' && Math.max(Math.abs(c.cx - this.at[0]), Math.abs(c.cz - this.at[1])) <= n) k++; return k; }
@@ -69,9 +115,25 @@ export class Cells {
   clear() { for (const [k, c] of this.live) { this.live.delete(k); c.over = true; if (c.state !== 'asked') this.leaving.push(c); } this.at = null; if (this.job) { while (!this.job.next().done); this.job = null; } while (this.leaving.length) for (const _ of this.drop(this.leaving.shift())); this.fresh.length = 0; }
   /** Builds only the cells that touch the circle of r metres round x, z; the rest of the window follows while one plays. */
   async near(x, z, r, say, ms = 40) {
-    this.at = null; this.eye = [x, z]; this.follow(x, z); const touches = c => Math.max(0, Math.abs(c.x - x) - CELL / 2) ** 2 + Math.max(0, Math.abs(c.z - z) - CELL / 2) ** 2 < r * r, left = () => [...this.live.values()].filter(c => c.state !== 'ready' && c.state !== 'missing' && touches(c)).length, all = left() || 1;
-    this.quick = true; while (left()) { this.tick(ms); say?.(1 - left() / all); await new Promise(f => setTimeout(f)); } this.quick = false; this.rush = true;
+    this.prime(x, z, r);
+    const needed = [...this.live.values()].filter(this.opening);
+    const left = () => needed.filter(c => c.state !== 'ready' && c.state !== 'missing').length;
+    const all = left() || 1;
+    this.quick = true;
+    try {
+      while (left()) {
+        this.tick(ms);
+        say?.(1 - left() / all);
+        await new Promise(f => setTimeout(f));
+      }
+      if (needed.some(c => c.state === 'missing')) throw new Error('Opening street unavailable');
+      this.stats.opening = needed.length;
+    } finally {
+      this.opening = null;
+      this.quick = false;
+      this.rush = true;
+    }
   }
   /** Builds everything within n cells of x, z behind a curtain, as fast as it goes. */
-  async whole(x, z, n = 1, say, ms = 40) { this.at = null; this.follow(x, z); const all = this.missing(n) || 1; this.quick = true; while (this.missing(n)) { this.tick(ms); say?.(1 - this.missing(n) / all); await new Promise(r => setTimeout(r)); } this.quick = false; this.rush = true; }
+  async whole(x, z, n = 1, say, ms = 40) { this.opening = null; this.at = null; this.follow(x, z); const all = this.missing(n) || 1; this.quick = true; while (this.missing(n)) { this.tick(ms); say?.(1 - this.missing(n) / all); await new Promise(r => setTimeout(r)); } this.quick = false; this.rush = true; }
 }

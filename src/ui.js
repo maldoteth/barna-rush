@@ -18,7 +18,7 @@ export class UI {
     this.loadEl = root.querySelector('.load') || /* the page itself brings one, to be seen before the game has arrived */ el('div', 'load keep', '<h1>Barca<span>From the sea to Gràcia</span></h1><p role="status">Unfolding the map</p><div class="bar"><i></i></div>', root);
   }
   /** The cover turns its O and names what is being prepared (src/cover/cover.js); a page without it shows the text and the bar. */
-  progress(f, text) { if (self.FLOOR) return self.FLOOR.progress(f); this.loadEl.querySelector('i').style.width = (f * 100).toFixed(1) + '%'; if (text) this.loadEl.querySelector('p[role=status]').textContent = text; }
+  progress(f, text) { self.ARCADE?.loading(); if (self.FLOOR) return self.FLOOR.progress(f); this.loadEl.querySelector('i').style.width = (f * 100).toFixed(1) + '%'; if (text) this.loadEl.querySelector('p[role=status]').textContent = text; }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.saved)); } catch {} }
   setQuality(k) { this.saved.quality = k; this.A.quality(k); this.moment.show(); }
   saveShots() { try { localStorage.setItem(KEY + '-shots', JSON.stringify(this.shots)); } catch { const k = Object.keys(this.shots); if (k.length > 4) { for (const q of k.slice(0, 4)) delete this.shots[q]; this.saveShots(); } } }
@@ -32,7 +32,7 @@ export class UI {
   }
   marks() { this.sightEls.forEach((e, i) => e.classList.toggle('got', this.saved.found.includes(SIGHTS[i][0]))); this.houseEls.forEach((e, i) => e.classList.toggle('got', this.saved.houses.includes(HOUSES[i][0]))); }
   riding(on) { if (!on) this.A.release(); for (const e of [this.where, this.speed, this.top, this.tripEl]) e.classList.toggle('off', !on); if (!on) this.goalEl.classList.add('off'); this.on = on; }
-  ready() { this.loadEl.classList.add('off'); }
+  ready() { self.ARCADE?.clearWatch(); this.loadEl.classList.add('off'); }
   toast(b, s, m, ms = 6500) { this.toastEl.innerHTML = ''; const add = (t, x) => { if (x) { const e = document.createElement(t); e.textContent = x; this.toastEl.append(e); } }; add('b', b); add('span', s); add('em', m); this.toastEl.classList.remove('off'); clearTimeout(this.tt); this.tt = setTimeout(() => this.toastEl.classList.add('off'), ms); }
   hint(h, ms = 0) { if (h === this.h0) return; this.h0 = h; if (h) { this.hintEl.innerHTML = h; } this.hintEl.classList.toggle('off', !h); clearTimeout(this.ht); if (h && ms) this.ht = setTimeout(() => this.hint(''), ms); }
   goal(J, d, turn) { this.goalEl.classList.toggle('off', !J || !this.on); if (!J) return; const g = this.goalEl; g.querySelector('svg').style.transform = `rotate(${turn.toFixed(3)}rad)`; const tt = `${J.j.b[0]}`, u = d < 900 ? `${Math.round(d / 10) * 10} m` : `${km(d)} km`; if (this.gt !== tt) { this.gt = tt; g.querySelector('b').textContent = tt; } g.querySelector('span').textContent = J.tour ? `${u}, house ${J.tour.i + 1} of ${HOUSES.length} on the modernista tour` : `${u}, ${J.on ? clock(J.t) : 'clock starts when you pedal'} (gold ${clock(J.par)})`; g.classList.toggle('late', J.t > J.par * 1.7); }

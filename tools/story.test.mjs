@@ -1,3 +1,6 @@
+import { touches, nextCell } from '../src/stream.js';
+import { unpack } from '../src/data.js';
+import { cityAsset } from '../src/net.js';
 import { LightBudget } from '../src/light/budget.js';
 import { contactUniforms, groundContact } from '../src/light/contact.js';
 import { groomField } from '../src/hero/groom.js';
@@ -587,4 +590,57 @@ test('a curl shades its roots and leaves distant skin uncovered',()=>{
   assert.deepEqual([...field.slice(16)],[0,0,128,128]);
   assert.ok(groomField(rest,[...triangles,...triangles])[12]>field[12]);
   assert.deepEqual([...groomField(rest,[0,0,1]).slice(12,16)],[0,0,128,128]);
+});
+
+test('only streets in walking range enter the opening queue, then the surroundings fill', () => {
+  const opening = touches(450, 450, 140, 512);
+  const cells = [];
+  for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++)
+    cells.push({ x: (x + .5) * 512, z: (z + .5) * 512, state:'asked' });
+  assert.equal(cells.filter(opening).length, 4);
+  const far = c => Math.hypot(c.x - 450, c.z - 450);
+  const first = nextCell(cells, far, opening, 2);
+  assert.deepEqual([first.x, first.z], [256, 256]);
+  first.sent = true;
+  assert.notEqual(first, nextCell(cells, far, opening, 2));
+  for (const cell of cells.filter(opening)) cell.state = 'here';
+  assert.equal(nextCell(cells, far, null, 2), null);
+  for (const cell of cells.filter(opening)) cell.state = 'ready';
+  assert.equal(nextCell(cells, far, opening, 2), null);
+  assert.ok(nextCell(cells, far, null, 2));
+  assert.equal(cells.filter(touches(256, 256, 140, 512)).length, 1);
+});
+
+test('a worker transfers the original pack without copying unrelated backing bytes', async () => {
+  const header = new TextEncoder().encode(JSON.stringify({ sections:{ wall:['uint8',0,3,1] } }));
+  const pack = new Uint8Array(8 + header.length + 3);
+  pack.set([76,68,78,50]);
+  new DataView(pack.buffer).setUint32(4,header.length,true);
+  pack.set(header,8);
+  pack.set([1,2,3],8 + header.length);
+  const parent = new Uint8Array(pack.length + 2);
+  parent.set(pack,1);
+  const chunks = [pack.slice(0,7), pack.slice(7)];
+  const result = await unpack([pack], 'one');
+  assert.equal(result.buffer, pack.buffer);
+  for (const p of [result, await unpack(chunks,'stream'), await unpack([parent.subarray(1,-1)],'window')])
+    assert.deepEqual([...p.get('wall')], [1,3,6]);
+  assert.deepEqual([...parent.slice(-4)], [1,2,3,0]);
+});
+
+test('temporary street outages retry once, permanent errors and cancellations stop', async () => {
+  let calls = 0;
+  const read = async () => new Response(null, {status: ++calls === 1 ? 503 : 200});
+  assert.equal((await cityAsset(read, '/street')).status, 200);
+  assert.equal(calls, 2);
+  calls = 0;
+  const missing = await cityAsset(async () => { calls++; return new Response(null, {status:404}); }, '/absent');
+  assert.equal(missing.status,404);
+  assert.equal(calls,1);
+  const cancel = async () => { calls++; throw new DOMException('cancel','AbortError'); };
+  await assert.rejects(cityAsset(cancel, '/street'), {name:'AbortError'});
+  assert.equal(calls,2);
+  calls = 0;
+  await assert.rejects(cityAsset(async () => { calls++; throw new TypeError('offline'); }, '/street'), /offline/);
+  assert.equal(calls,2);
 });

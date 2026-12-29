@@ -97,7 +97,10 @@ export class Finish {
     U.uTall.value = this.remembers ? h : this.r.domElement.height;
     this.lightBudget.reset();
     for (const t of this.all || []) t.dispose(); const a = this.all = [], T = (w, h, o) => { const t = new THREE.WebGLRenderTarget(Math.max(1, w), Math.max(1, h), { depthBuffer: false, type: HF, ...o }); a.push(t); return t; }, x = w >> 1, y = h >> 1;
-    a.push(this.rt = this.alike(w, h, this.remembers ? 0 : samples)); this.z = T(x, y, { ...NEAREST, type: THREE.FloatType, format: THREE.RedFormat }); this.a = T(x, y, NEAREST); this.a2 = T(x, y, NEAREST); this.mir = T(x, y); this.str = T(x, y); this.air = T(x, y); this.air2 = T(x, y); this.join = T(w, h);
+    a.push(this.rt = this.alike(w, h, this.remembers ? 0 : samples)); this.z = T(x, y, { ...NEAREST, type: THREE.FloatType, format: THREE.RedFormat }); this.a = T(x, y, NEAREST); this.a2 = T(x, y, NEAREST);
+    // Reflection and fog each finish their filter before the next pass starts.
+    // Share their unfiltered linear target. Keep the two filtered results apart.
+    this.air = this.mir = T(x, y); this.str = T(x, y); this.air2 = T(x, y); this.join = T(w, h);
     this.old = this.remembers ? [T(W, H), T(W, H)] : null; this.far = T(Math.ceil(x / TILE), Math.ceil(y / TILE), NEAREST); this.far2 = T(this.far.width, this.far.height, NEAREST); this.glass = this.remembers ? T(W, H) : null; this.out = T(W, H, { type: THREE.UnsignedByteType });
     if (!this.eye) { this.eye = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false, type: HF, ...NEAREST })); this.fresh = true; this.dial = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false, type: THREE.FloatType, format: THREE.RedFormat, ...NEAREST })); } /* what the eye is used to outlives a change of size */
     const glow = this.remembers ? GLOW_HEIGHTS.filter((n, i) => i > 1 || n <= H * .75).map(n => [Math.round(W * n / H), n]) : [1, 2, 3, 4, 5, 6].map(i => [W >> i, H >> i]); this.dn = glow.map(s => T(...s)); this.up = glow.slice(1).map((s, i) => T(...glow[i]));

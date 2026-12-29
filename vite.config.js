@@ -20,8 +20,9 @@ function start(html) {
     ui.querySelector('p').textContent = message;
   };
   if (!self.DecompressionStream) return fail('This browser is too old for the ride. Please update it, or try another one.');
+  self.ARCADE.loading();
   try { await self.BOOT; await import('${app}'); }
-  catch (e) { console.error(e); fail('Check your connection, then reload the page.'); }
+  catch (e) { console.error(e); self.ARCADE.recover('Barcelona could not load. Check your connection.'); }
 })();`;
   return html.replace(tag, '').replace('</body>', () => `<script>${script}</script>\n</body>`);
 }
