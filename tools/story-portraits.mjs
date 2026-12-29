@@ -85,7 +85,8 @@ export async function streetLight(world) {
         gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
         const ms = Math.round(performance.now()-t);
         return { ms, calls:r.info.render.calls, triangles:r.info.render.triangles,
-          bounce:finish.mJoin.uniforms.indirectOn.value, taps:finish.mBounce.uniforms.taps.value,
+          people:window.LDN.traffic.people.p.length, crowdDraws:window.LDN.traffic.people.crowd.main.n,
+          bounceMs:finish.lightBudget.ms, ground:finish.contactKind, bounce:finish.mJoin.uniforms.indirectOn.value, taps:finish.mBounce.uniforms.taps.value,
           programs:r.info.programs.length, waiting:window.LDN.waiting.size, wet:sky.wet,
           drops:sky.rain.visible && sky.rain.material.visible && !window.LDN.waiting.has(sky.rain.material),
           reflection:finish.mJoin.uniforms.gloss.value, sky:sky.dome.material.visible && sky.dome.visible, lost:gl.isContextLost(),
@@ -99,8 +100,9 @@ export async function streetLight(world) {
       console.log('Gran Via',label,JSON.stringify({ ...stats,mean }));
       assert.ok(stats.sky && !stats.lost && stats.calls && stats.triangles);
       assert.equal(stats.wet,rain);
+      assert.equal(stats.ground,1);
       assert.equal(stats.bounce,1);
-      assert.ok([6,10,16].includes(stats.taps));
+      assert.ok(stats.taps>=4 && stats.taps<=16 && !(stats.taps%2));
       if (rain) assert.ok(stats.drops && stats.reflection,'Rain and pavement reflections must both render');
       samples.push(mean);
     }
@@ -290,7 +292,7 @@ export async function driveThrough(page, world) {
         finish.blank = true;
         renderer.info.reset();
         finish.render(scene,camera,sky.exposure);
-        return { driving:drive.on, mode:play.mode(), gas:!!K.go, calls:renderer.info.render.calls,
+        return { driving:drive.on, mode:play.mode(), ground:finish.contactKind, gas:!!K.go, calls:renderer.info.render.calls,
           distance:Math.hypot(drive.body.x-car.x,drive.body.z-car.z),
           photo:renderer.domElement.toDataURL('image/jpeg',.965).split(',')[1] };
       },{i,car});
@@ -300,6 +302,7 @@ export async function driveThrough(page, world) {
       if (i===0) writeFileSync(jpeg('Drive').path,data);
       else frames.push(await sharp(data).resize(440,300).removeAlpha().raw().toBuffer());
       distance = result.distance;
+      assert.equal(result.ground,2);
       assert.ok(result.driving && result.mode==='drive' && result.gas && result.calls,JSON.stringify(stats));
     }
   } finally {

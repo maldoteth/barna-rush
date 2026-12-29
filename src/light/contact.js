@@ -42,6 +42,7 @@ export function groundContact(mode,hero,foot,drive) {
     const r=sole(hero,INDEX.footR,INDEX.toeR,back.value);
     load.value.set(l,r,Math.min(1,Math.max(0,foot.air||0)*6),0);
   }
+  return actor.value.w;
 }
 
 export const CONTACT=`

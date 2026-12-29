@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { U } from '../data.js';
 import { L } from './chunks.js'; import { lift, lower } from '../land.js';
+import { LightBudget } from './budget.js';
 import { indirect, resolveLight } from './indirect.js';
 import { Painter, pass, v, v2, v4 } from './pass.js';
 import { Motion, manyOutputs } from './motion.js';
@@ -70,7 +71,7 @@ export class Finish {
     manyOutputs(renderer.getContext()); this.r = renderer; this.motion = new Motion(renderer); this.painter = new Painter(renderer); this.size = new THREE.Vector2(); this.inner = new THREE.Vector4(); this.outer = new THREE.Vector4(); this.jit = new THREE.Vector2();
     this.ao = true; this.level = 2; this.look = LOOK; this.warm = true; /** Pictures are laid over one another (steady.js). Without it, as in the film and on every stage of its own, each picture stands alone and its edges are smoothed by samples. */ this.remembers = false; this.sliver = 0; /** Whether fast things leave a streak. */ this.streaks = true; /** The photo camera is up: only what it is focused on is sharp. */ this.camera = false;
     this.mZ = pass({ tD: v(null), nf: v2() }, 'uniform highp sampler2D tD; uniform vec2 nf; void main() { float d = texelFetch(tD, ivec2(gl_FragCoord.xy) * 2, 0).r * 2. - 1.; gl_FragColor = vec4(2. * nf.x * nf.y / (nf.y + nf.x - d * (nf.y - nf.x)), 0., 0., 1.); }');
-    this.indirect = true; this.mBounce = indirect();
+    this.indirect = true; this.mBounce = indirect(); this.lightBudget = new LightBudget(renderer.getContext());
     this.mirrored = 110; this.mAO = openness(); this.mBlur = calm(); this.mMir = follow(); this.mStreak = spread(); this.mAir = shafts(); this.mSoft = soften(); this.mJoin = compose(); this.mSteady = steady(); this.mWays = ways(); this.mLong = longest(); this.mReach = reach(); this.mSmear = smear(); this.mFocus = focus(); this.mLens = lens(); this.mOut = develop();
     // glow: the light scattered inside a lens and an eye. Shrink six times, then grow back, adding as it goes
     // one pixel far below nought, or no number at all, would become a black square here, so it is left out; asked by its bits, because isnan() may be optimised away
@@ -94,6 +95,7 @@ export class Finish {
   /** w, h: the size the world is drawn in. W, H: the size of the finished picture; larger only while it remembers. Then the glow has the same heights whatever H is, so that it is as wide on every screen, and U.uTall is h; the film goes by its finished picture. */
   resize(w, h, samples, W = w, H = h) {
     U.uTall.value = this.remembers ? h : this.r.domElement.height;
+    this.lightBudget.reset();
     for (const t of this.all || []) t.dispose(); const a = this.all = [], T = (w, h, o) => { const t = new THREE.WebGLRenderTarget(Math.max(1, w), Math.max(1, h), { depthBuffer: false, type: HF, ...o }); a.push(t); return t; }, x = w >> 1, y = h >> 1;
     a.push(this.rt = this.alike(w, h, this.remembers ? 0 : samples)); this.z = T(x, y, { ...NEAREST, type: THREE.FloatType, format: THREE.RedFormat }); this.a = T(x, y, NEAREST); this.a2 = T(x, y, NEAREST); this.mir = T(x, y); this.str = T(x, y); this.air = T(x, y); this.air2 = T(x, y); this.join = T(w, h);
     this.old = this.remembers ? [T(W, H), T(W, H)] : null; this.far = T(Math.ceil(x / TILE), Math.ceil(y / TILE), NEAREST); this.far2 = T(this.far.width, this.far.height, NEAREST); this.glass = this.remembers ? T(W, H) : null; this.out = T(W, H, { type: THREE.UnsignedByteType });
@@ -117,7 +119,7 @@ export class Finish {
   }
   /** Draws the world with the eye shaken by part of a dot, and notes how everything has moved. */
   world(scene, camera) {
-    this.placeShadows?.();
+    this.contactKind = this.placeShadows?.() ?? 0;
     const r = this.r, P = camera.projectionMatrix, e = P.elements, x = e[8], y = e[9]; this.motion.begin(camera, scene);
     if (this.remembers) { shake(this.motion.frame, this.jit); e[8] = x - 2 * this.jit.x * this.inner.z; e[9] = y - 2 * this.jit.y * this.inner.w; camera.projectionMatrixInverse.copy(P).invert(); L.lTick.value = 5.588238 * (1 + this.motion.frame % 32); } else this.jit.set(0, 0);
     r.setRenderTarget(this.rt); r.clear(); try { if (this.paint) this.paint(r, scene, camera); else r.render(scene, camera); /* src/transit/below.js draws two worlds into one picture */ } finally { e[8] = x; e[9] = y; camera.projectionMatrixInverse.copy(P).invert(); L.lTick.value = 0; this.motion.end(); }
@@ -143,10 +145,15 @@ export class Finish {
     }
     // The raw shade target is free from here until motion blur. Reuse its
     // half-float storage instead of allocating another screen-sized surface.
-    if (bounce) this.draw(this.mBounce, this.a, {
-      tC: color, tF: face, tZ: this.z.texture, P, tick,
-      shade: nice ? .42 : 1.65, taps: this.level === 0 ? 6 : this.level === 1 ? 10 : 16,
-    });
+    if (bounce) {
+      const timing = this.lightBudget.begin();
+      try {
+        this.draw(this.mBounce, this.a, {
+          tC: color, tF: face, tZ: this.z.texture, P, tick,
+          shade: nice ? .42 : 1.65, taps: this.lightBudget.samples(this.level),
+        });
+      } finally { if (timing) this.lightBudget.end(); }
+    }
     this.draw(this.mJoin, this.join, { indirectOn: bounce ? 1 : 0, tBounce: this.a.texture, tC: color, tF: face, tA: this.a2.texture, tM: this.str.texture, tS: this.air2.texture, tD: depth, res: half, nf, ao: nice ? 1 : 0, gloss: gloss ? 1 : 0, air: air ? 1 : 0, wet: U.uWet.value, kept: this.old ? 1 : 0 }); let light = this.join;
     if (this.old) {
       this.draw(this.mSteady, this.old[1], { tC: light.texture, tF: face, tH: this.old[0].texture, tGo: go, tD: depth, was: motion.was, inner, outer, jit: this.jit, fresh: this.blank || motion.jump ? 1 : 0 }); this.old.reverse(); this.blank = false; light = this.old[0];

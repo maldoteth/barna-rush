@@ -6,6 +6,8 @@ Three.js owns the WebGL2 context, scene graph, draw submission and resource life
 
 After the depth prepass and ambient shade filter, the original half-resolution shade target is available until motion blur. Use those four half-floats for the change in RGB radiance and eye-space depth. A rotating disc of 6, 10 or 16 samples follows the projection and a radius measured in metres. Only surfaces facing each other contribute colour. Cap the contribution from a bright sign. Reduce contact shade when the longer-range shade pass is already running.
 
+Where supported, a [WebGL2 timer](https://registry.khronos.org/webgl/extensions/EXT_disjoint_timer_query_webgl2/) samples just the indirect draw. Two measurements above 2.2 ms reduce the count by two taps. Five below 1.1 ms restore a pair. It never waits on the current frame and keeps no more than one query outstanding. The default counts remain in effect on devices without the extension.
+
 At full resolution, gather four taps with depth rejection before reflections and air. If they all miss, preserve the original colour. The ordinary temporal pass integrates different directions over successive frames. Film and split underground cameras bypass this pass. It sees only the surfaces visible to the camera. It cannot infer a building behind the viewer or replace a sun shadow map.
 
 [Contact shadows](../src/light/contact.js) supply the missing footprint below the player on street materials. Shoes use the two ankle-to-toe segments, with reduced weight while airborne. Cars use the current wheel loads, track, wheelbase and chassis dimensions. The coordinates match the road before the city elevation is applied.

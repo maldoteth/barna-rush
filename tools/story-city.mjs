@@ -48,13 +48,15 @@ try {
   const failure = await world.locator('.err').allTextContents();
   assert.deepEqual(failure, []);
   const opening = await world.evaluate(() => {
-    const { sky, waiting, renderer } = window.LDN;
+    const { sky, waiting, renderer, traffic } = window.LDN;
+    const people = traffic.people.crowd;
     return { visible:sky.dome.visible && sky.dome.material.visible,
       queued:waiting.has(sky.dome.material), remaining:waiting.size,
+      crowdReady:people.material.visible && !waiting.has(people.material) && !waiting.has(people.under.material),
       startupMs:Math.round(performance.now()), lost:renderer.getContext().isContextLost() };
   });
   console.log('Opening sky',JSON.stringify(opening));
-  assert.ok(opening.visible && !opening.queued && !opening.lost);
+  assert.ok(opening.visible && opening.crowdReady && !opening.queued && !opening.lost);
   console.log('The compiled light city rendered its mission panel.');
   await world.locator('.barca-story[open]').waitFor();
   console.log('The first desktop session opened One-way ticket automatically.');
