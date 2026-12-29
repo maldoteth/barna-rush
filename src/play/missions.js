@@ -60,11 +60,13 @@ export class Missions {
     this.panel.prepend(button);
     button.onclick = () => this.journal();
     addEventListener('keydown', e => {
-      if (e.code !== 'Digit0' || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, textarea, [contenteditable]')) return;
+      if (e.key !== '0' && e.code !== 'Digit0' && e.code !== 'Numpad0') return;
+      if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.target.isContentEditable || e.target.closest?.('input, textarea, select')) return;
       if (this.story?.dialog.open || !this.available()) return;
       e.preventDefault();
+      e.stopImmediatePropagation();
       this.journal();
-    });
+    }, true);
     heading.onclick = () => {
       list.hidden = !list.hidden;
       heading.setAttribute('aria-expanded', String(!list.hidden));

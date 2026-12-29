@@ -45,7 +45,7 @@ export class Story {
       if (!this.dialog.open || e.ctrlKey || e.metaKey || e.altKey) return;
       e.stopImmediatePropagation();
       if (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ') return;
-      if (e.key === 'Escape' || e.code === 'Digit0') {
+      if (e.key === 'Escape' || e.key === '0' || e.code === 'Digit0' || e.code === 'Numpad0') {
         e.preventDefault();
         if (!e.repeat) this.close();
       } else if (/^[1-9]$/.test(e.key) && !e.repeat) this.buttons[Number(e.key) - 1]?.click();

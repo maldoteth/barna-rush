@@ -77,7 +77,8 @@ try {
   await press(/whole story/);
   await press(/Talk again/);
   await press(/One signature/);
-  await close();
+  await page.keyboard.press('Numpad0');
+  await frame.locator('dialog').waitFor({ state: 'hidden' });
   await frame.locator('#exit').click();
   await page.locator('iframe').waitFor({ state: 'detached' });
   await page.reload();

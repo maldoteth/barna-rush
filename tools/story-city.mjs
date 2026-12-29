@@ -85,7 +85,17 @@ try {
   assert.ok(movement.held && movement.metres > .6);
   assert.equal(movement.mode, 'foot');
   assert.equal(movement.state, '');
-  await page.keyboard.press('0');
+  await world.waitForFunction(() => window.LDN.play.missions.available() && !window.LDN.play.missions.story.street.status);
+  await world.evaluate(() => window.LDN.walk.canvas.focus());
+  await page.keyboard.press('Digit0');
+  const checkIn = await world.evaluate(() => {
+    const m = window.LDN.play.missions;
+    return { available: m.available(), open: m.story.dialog.open, mode: window.LDN.play.mode(),
+      intro: m.story.s.intro, title: m.story.dialog.querySelector('h2')?.textContent,
+      status: m.story.street.step && m.story.street.status, target: document.activeElement.tagName };
+  });
+  console.log('Journal after 0', checkIn);
+  assert.ok(checkIn.open && checkIn.intro === 3);
   await pick(/Crema Alta/);
   await pick(/Take the job/);
   await page.keyboard.press('Escape');
