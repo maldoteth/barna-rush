@@ -1,3 +1,5 @@
+import { activeRun, atFinish, destination } from './courier.js';
+import { approach, cityRuns, cue, onRun } from './dispatch.js';
 import { icon } from './icons.js';
 import { places, outfit, leadNames as leads, revenue } from './district.js';
 import { cityGuide, enterShop, enterDoor } from './shops.js';
@@ -51,6 +53,7 @@ export class Story {
         e.preventDefault();
         if (!e.repeat) this.close();
       } else if (e.key === '-' && !e.repeat) this.buttons[9]?.click();
+      else if (e.key === '=' && !e.repeat) this.buttons[10]?.click();
       else if (/^[1-9]$/.test(e.key) && !e.repeat) this.buttons[Number(e.key) - 1]?.click();
     }, true);
     on('gotaway', () => this.pursuit(false));
@@ -62,6 +65,8 @@ export class Story {
   get job() { return this.track?.job; }
   get step() {
     if (this.s.intro === 2) return hostel;
+    const run = activeRun(this.s);
+    if (run) return atFinish(run) ? null : destination(run);
     if (this.s.shop) {
       const [name, place] = places[this.s.shop];
       return { name, place, shop: this.s.shop, mode: 'foot' };
@@ -136,6 +141,13 @@ export class Story {
     this.street.update(dt);
     this.rememberIn -= dt;
     if (this.rememberIn <= 0) { this.remember(); this.rememberIn = 2; }
+    const run = activeRun(this.s);
+    if (run) {
+      approach(this,dt);
+      this.elapsed += dt;
+      if (this.elapsed >= .1) { this.elapsed = 0; this.label(); }
+      return;
+    }
     if (this.job?.seconds != null) {
       this.job.seconds -= dt / (this.s.actor ? 1.2 : 1);
       if (this.job.seconds <= 0) {
@@ -161,6 +173,16 @@ export class Story {
   }
   label() {
     const { s, button, job } = this;
+    const run = activeRun(s);
+    if (run) {
+      const [name,detail] = button.lastChild.children;
+      const lead = leads[s.actor]+'  ·  €'+s.euros;
+      if (name.textContent!==lead) name.textContent = lead;
+      const line = cue(this,run);
+      if (detail.textContent!==line) detail.textContent = line;
+      button.classList.toggle('ready',atFinish(run) || !!this.meter?.hold);
+      return;
+    }
     const ready = this.street.step && !this.street.status;
     const headline = s.active ? leads[s.actor] + '  ·  €' + s.euros : 'Story · Karl & Jinny';
     let line = s.intro < 2 ? 'One-way ticket' : 'Story journal';
@@ -223,13 +245,13 @@ export class Story {
     if (copy) el(body, 'p', copy);
     this.choices = el(body, 'div', '', 'story-choices');
     this.buttons = [];
-    el(page, 'footer', '1 to 9 or −   Choose     /     Esc   ' + (this.room ? 'Back' : 'City'));
+    el(page, 'footer', '1 to 9, − or =   Choose     /     Esc   ' + (this.room ? 'Back' : 'City'));
     d.scrollTop = 0;
   }
   action(title, run, note = '') {
     const b = el(this.choices, 'button');
     this.buttons.push(b);
-    el(b, 'kbd', this.buttons.length === 10 ? '−' : this.buttons.length.toString().padStart(2, '0'));
+    el(b, 'kbd', this.buttons.length === 11 ? '=' : this.buttons.length === 10 ? '−' : this.buttons.length.toString().padStart(2, '0'));
     const label = el(b, 'span');
     el(label, 'b', title);
     if (note) el(label, 'small', note);
@@ -253,6 +275,7 @@ export class Story {
     if (s.intro < 2) return this.arrival();
     if (s.cell) return this.home();
     if (this.job?.heat) return this.close();
+    if (activeRun(s)) return onRun(this);
     if (this.street.step && !this.street.status) {
       if (s.intro === 2) {
         s.intro = 3;
@@ -323,6 +346,8 @@ export class Story {
       if (step.dress) this.dress();
       if (s.shop) this.action('Cancel directions', () => { s.shop = null; this.sync(); this.board(); });
     }
+    if (s.intro === 3) this.action('City runs',()=>cityRuns(this),
+      s.courier.run ? 'Resume your deliveries' : 'Three stops · Earn cash around Barcelona');
     if (s.intro === 3) this.action('Shops & training', () => cityGuide(this),
       revenue(s) ? '+€' + revenue(s) + ' per job' : 'Clothes, hair & property', '#96e0cb');
     if (s.intro === 3) for (const [id, [title, trade, person, , tone]] of Object.entries(contacts)) {

@@ -312,6 +312,33 @@ try {
     await walkIn(id,photo,title);
     await pick(/Notebook/);
   }
+  // Start far from the first address. Place the player on the actual first
+  // street, then leave the controls to the running game for the complete hold.
+  await pick(/City runs/);
+  await snapshot(page,'Dispatch');
+  await pick(/Old town.*€8/);
+  await snapshot(page,'Route');
+  await pick(/Start run/);
+  await world.waitForFunction(()=>window.LDN.play.missions.story.meter?.armed);
+  const oldCash = await world.evaluate(async () => {
+    const {walk,play} = window.LDN, b=play.missions.story;
+    const {x,z}=b.street.target, before=b.s.euros;
+    await walk.set(x,z,0);
+    walk.foot.land(null,x,z,undefined,0);
+    walk.foot.stand();
+    return before;
+  });
+  await world.waitForFunction(()=>window.LDN.play.missions.story.s.courier.run?.index===1,null,{timeout:160000});
+  const firstDrop = await world.evaluate(()=>{
+    const b=window.LDN.play.missions.story;
+    return { euros:b.s.euros, clean:b.s.courier.run.clean, next:b.street.step.id };
+  });
+  console.log('City delivery',JSON.stringify(firstDrop));
+  assert.deepEqual(firstDrop,{euros:oldCash+12,clean:1,next:'soles'});
+  await snapshot(page,'Delivery');
+  await reopen();
+  await pick(/Pause run/);
+  await world.locator('.barca-story[open]').waitFor();
   await driveThrough(page, world);
   assert.deepEqual(await world.evaluate(() => {
     const {renderer} = window.LDN, gl = renderer.getContext();

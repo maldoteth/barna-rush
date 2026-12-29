@@ -46,6 +46,10 @@ export class Street {
     if (this.gps.target?.kind === 'story') this.gps.clear();
     this.gps.remove('story-contact');
     if (this.person) this.person.gone = 1;
+    if (this.step?.delivery) {
+      this.pin.style.removeProperty('--hold');
+      this.pin.classList.remove('delivery');
+    }
     this.person = this.target = this.step = null;
     this.pin.hidden = true;
     this.tail = 0;
@@ -120,6 +124,7 @@ export class Street {
     this.clear();
     if (!step) return;
     this.step = step;
+    if (step.delivery) this.pin.classList.add('delivery');
     this.target = step.shop ? this.door(step.shop) : position(this.play.streets, step.place, !!step.age);
     const q = this.target;
     this.gps.add({ id: 'story-contact', x: q.x, z: q.z, label: step.name, icon: 'goal', edge: true,

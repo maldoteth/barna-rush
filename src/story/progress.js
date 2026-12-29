@@ -1,3 +1,4 @@
+import { readCourier } from './courier.js';
 import { district, revenue } from './district.js';
 // Save only choices and checkpoints. Scripts, characters and city geometry stay out of storage.
 export const contacts = {
@@ -16,7 +17,7 @@ const clip = (n, max, fallback = 0) => Number.isFinite(n) ? Math.min(max, Math.m
 const fresh = () => ({ done: 0, trust: 0, shifts: 0, job: null });
 export function read(raw) {
   const s = {
-    ...district(raw),
+    ...district(raw), courier:readCourier(raw?.courier),
     intro: clip(raw?.intro, 3), active: !!raw?.active, actor: raw?.actor === 1 ? 1 : 0,
     euros: clip(raw?.euros, 99999999, 28), home: clip(raw?.home, 2), tracks: {},
     focus: Object.hasOwn(contacts, raw?.focus) ? raw.focus : null,
@@ -42,6 +43,7 @@ export function read(raw) {
   if (!s.tracks[s.focus]?.job || s.intro !== 3) s.focus = null;
   if (s.focus || s.intro !== 3) s.visiting = false;
   if (s.focus || s.visiting || s.intro !== 3 || s.cell) s.shop = null;
+  if (s.courier.run && (s.focus || s.visiting || s.shop || s.intro!==3 || s.cell)) s.courier.run.paused = true;
   return s;
 }
 export function chapter(track, route) {

@@ -404,3 +404,99 @@ test('Crema Alta is a story partnership and has no free deed', () => {
   assert.equal(restore(s).shop,'club');
   assert.equal(Object.keys(places).filter(id => deedPrice(s,id)>0).length,10);
 });
+
+import { startRun, resumeRun, activeRun, tickRun, destination, openLine, equip, express, atFinish } from '../src/story/courier.js';
+
+function delivery(s,mode='ride',distance=2) {
+  const meter = {};
+  tickRun(s,meter,{distance:24,mode,speed:5},.1);
+  let result;
+  for (let i=0;i<6 && !result;i++) result = tickRun(s,meter,{distance,mode,speed:0},.1);
+  return result;
+}
+
+test('approach, release, brake and hold before a single clean payout', () => {
+  const s=start(), meter={};
+  s.deeds.tall = 1;
+  assert.ok(startRun(s,0));
+  const frame=(distance,speed,mode='ride')=>tickRun(s,meter,{mode,distance,speed},.1);
+  for(let i=0;i<9;i++) assert.equal(frame(0,0),null);
+  assert.equal(frame(27,8),null);
+  assert.equal(frame(6,6),null);
+  for(let i=0;i<4;i++) assert.equal(frame(2,0),null);
+  assert.equal(frame(2,2),null);
+  for(let i=0;i<4;i++) assert.equal(frame(2,0),null);
+  const event=frame(2,0);
+  assert.equal(event.paid,15);
+  assert.equal(s.euros,43);
+  const copy=restore(s);
+  assert.equal(destination(activeRun(copy)).id,'soles');
+  for(let i=0;i<15;i++) assert.equal(tickRun(copy,meter,{distance:0,mode:'ride',speed:0},.1),null);
+  assert.equal(copy.euros,43);
+});
+
+test('three deliveries unlock transport choices, equipment is paid once, express protects earlier fees', () => {
+  let s=start();
+  assert.ok(!openLine(s.courier,1) && !startRun(s,1) && !equip(s,'book'));
+  assert.ok(startRun(s,0));
+  assert.equal(delivery(s,'foot',9).paid,8);
+  assert.equal(delivery(s).paid,12);
+  assert.equal(delivery(s).choice,true);
+  s=restore(s);
+  assert.ok(atFinish(activeRun(s)) && openLine(s.courier,1));
+  assert.equal(s.courier.records[0].clean,2);
+  assert.ok(s.courier.records[0].best>0);
+  assert.equal(delivery(s),null);
+  assert.ok(express(s,100) && !express(s,200));
+  const bank=s.euros;
+  s=restore(s);
+  assert.ok(tickRun(s,{}, {distance:100,mode:'ride',speed:0},200).missed);
+  assert.equal(s.euros,bank);
+  assert.ok(!activeRun(s));
+  assert.ok(equip(s,'book') && !equip(s,'book') && !equip(s,'constructor'));
+  assert.equal(s.euros,bank-32);
+  assert.ok(startRun(s,1,true));
+  assert.equal(destination(activeRun(s)).id,'gel');
+  assert.equal(delivery(s,'drive'),null);
+  assert.equal(delivery(s,'ride'),null);
+  assert.ok(delivery(s,'foot') && delivery(s) && delivery(s).choice);
+  assert.ok(openLine(s.courier,2));
+  assert.ok(express(s,100));
+  assert.equal(delivery(s).paid,24);
+  assert.equal(delivery(s),null);
+  assert.ok(equip(s,'bag') && !equip(s,'bag'));
+  assert.ok(startRun(s,2));
+  assert.ok(delivery(s,'ride') && delivery(s,'ride'));
+  assert.ok(delivery(s).choice);
+});
+
+test('practice is repeatable without accumulating money, unlocks or times', () => {
+  const s=start();
+  assert.ok(startRun(s,0,false,true));
+  const initial=JSON.stringify(s.courier.records);
+  for(let i=0;i<30;i++) assert.equal(delivery(s).paid,0);
+  assert.equal(s.euros,28);
+  assert.equal(s.courier.run.index,0);
+  assert.equal(JSON.stringify(s.courier.records),initial);
+  assert.ok(!openLine(s.courier,1));
+});
+
+test('a chapter and a paused run survive the same save without sharing a marker', () => {
+  let s=start();
+  launch(s,'crema',routes.crema);
+  const old=JSON.stringify(s.tracks.crema.job);
+  assert.ok(startRun(s,0));
+  assert.equal(s.focus,null);
+  assert.ok(delivery(s));
+  s.courier.run.paused=true;
+  launch(s,'crema',routes.crema);
+  s=restore(s);
+  assert.equal(s.focus,'crema');
+  assert.equal(activeRun(s),null);
+  assert.ok(resumeRun(s));
+  assert.equal(s.focus,null);
+  assert.equal(activeRun(s).index,1);
+  assert.equal(JSON.stringify(s.tracks.crema.job),old);
+  assert.equal(read({courier:{run:{line:902,index:0}}}).courier.run,null);
+  assert.equal(read({courier:{run:{line:0,index:-1}}}).courier.run,null);
+});
