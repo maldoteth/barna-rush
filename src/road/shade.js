@@ -2,6 +2,7 @@
 // three.js's standard material, so sun, shadow, sky and fog work as on every other thing in town.
 import * as THREE from 'three';
 import { R, SN, SM, WN, WM, REACH, KR, FIELD, PANOT_TONE } from './map.js';
+import { CONTACT, contactUniforms } from '../light/contact.js';
 import { STONE } from './kerb.js';
 import { HASH, LAYER, PANOT, TILE } from './stone.js';
 import { lies } from '../land.js';
@@ -38,10 +39,10 @@ const RAINLIGHT = `#include <lights_fragment_maps>
 /** Patches a standard material. head: declarations; colour: sets diffuseColor, gRough, gN (the surface normal, world space); */
 export function patch(m, key, { head = '', vary = '', vhead = '', vert = '', colour, uniforms = {}, rough = 'gRough', light = RAINLIGHT, level = false }) { // level: the colour code has worked in the slope of the ground by itself
   lies(m);
-  m.onBeforeCompile = s => { Object.assign(s.uniforms, R, uniforms);
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, R, uniforms, contactUniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vP; ${vary} ${vhead}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${vert}\nvP = (modelMatrix * vec4(transformed, 1.)).xyz;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nprecision highp sampler2DArray; uniform sampler2DArray tStone, tStoneN; float gRough, gGloss = 0., gShut = 1.; vec3 gN = vec3(0., 1., 0.); ${vary}\n${WHERE}\n${RAIN}\n${head}`)
-      .replace('#include <map_fragment>', '').replace('#include <color_fragment>', `{ ${colour} }`).replace('#include <roughnessmap_fragment>', `float roughnessFactor = ${rough};`).replace('#include <normal_fragment_maps>', `${level ? '' : '{ vec3 gU = (vec4(normalize(vNormal), 0.) * viewMatrix).xyz; if (gU.y > .5) gN = normalize(vec3(gN.xz + gU.xz / gU.y * gN.y, gN.y).xzy); }'} normal = normalize((viewMatrix * vec4(gN, 0.)).xyz);`).replace('#include <lights_fragment_maps>', light); };
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nprecision highp sampler2DArray; uniform sampler2DArray tStone, tStoneN; float gRough, gGloss = 0., gShut = 1.; vec3 gN = vec3(0., 1., 0.); ${vary}\n${WHERE}\n${RAIN}\n${CONTACT}\n${head}`)
+      .replace('#include <map_fragment>', '').replace('#include <color_fragment>', `{ ${colour} diffuseColor.rgb *= groundShade(vP); }`).replace('#include <roughnessmap_fragment>', `float roughnessFactor = ${rough};`).replace('#include <normal_fragment_maps>', `${level ? '' : '{ vec3 gU = (vec4(normalize(vNormal), 0.) * viewMatrix).xyz; if (gU.y > .5) gN = normalize(vec3(gN.xz + gU.xz / gU.y * gN.y, gN.y).xzy); }'} normal = normalize((viewMatrix * vec4(gN, 0.)).xyz);`).replace('#include <lights_fragment_maps>', light); };
   m.customProgramCacheKey = () => 'road:' + key; return m;
 }
 /** Rain on a flat surface: colour goes dark, the relief drowns, and pools appear. `soak` is how much a dry stone darkens. */

@@ -1,3 +1,6 @@
+import { LightBudget } from '../src/light/budget.js';
+import { contactUniforms, groundContact } from '../src/light/contact.js';
+import { groomField } from '../src/hero/groom.js';
 import { stepInside, service } from '../src/story/floor.js';
 import { places, stock, price, deedPrice, directions, transact, revenue, change, outfit } from '../src/story/district.js';
 import { wearable } from '../src/together/people.js';
@@ -499,4 +502,80 @@ test('a chapter and a paused run survive the same save without sharing a marker'
   assert.equal(JSON.stringify(s.tracks.crema.job),old);
   assert.equal(read({courier:{run:{line:902,index:0}}}).courier.run,null);
   assert.equal(read({courier:{run:{line:0,index:-1}}}).courier.run,null);
+});
+
+test('loose hair trails a stride and rests when the lead stops',()=>{
+  const pose=(actor,cycle,v=1.6)=>gait({actor,cycle,v,t:.5}).face.locks;
+  const front=pose(1,.31), back=pose(1,.81);
+  assert.ok(front[0]*back[0]<0);
+  assert.ok(Math.abs(pose(0,.31)[0])<Math.abs(front[0]));
+  for(const x of [...front,...back]) assert.ok(Number.isFinite(x) && Math.abs(x)<.012);
+  assert.ok(pose(1,.12,0).every(x=>Math.abs(x)<1e-6));
+});
+
+test('light quality handles missing timers, isolated spikes and sustained pressure',()=>{
+  const cost=new LightBudget({getExtension:()=>null});
+  assert.equal(cost.begin(),false);
+  assert.deepEqual([0,1,2].map(level=>cost.samples(level)),[6,10,16]);
+  cost.record(9);
+  cost.record(1.7);
+  assert.equal(cost.samples(2),16);
+  for(let i=0;i<10;i++) cost.record(3);
+  assert.equal(cost.samples(0),4);
+  assert.equal(cost.samples(2),10);
+  for(let i=0;i<15;i++) cost.record(.8);
+  assert.equal(cost.samples(2),16);
+  cost.reset();
+  assert.equal(cost.ms,null);
+});
+
+test('a late timer never stalls a draw and a clock reset discards the sample',()=>{
+  let live=false, ready=false, disjoint=false, reads=0, deleted=0;
+  const gl={
+    getExtension:()=>({TIME_ELAPSED_EXT:1,GPU_DISJOINT_EXT:2}),
+    CURRENT_QUERY:3, QUERY_RESULT_AVAILABLE:4, QUERY_RESULT:5,
+    getParameter:()=>disjoint, isContextLost:()=>false, getQuery:()=>live,
+    createQuery:()=>({}), beginQuery:()=>{ assert.ok(!live); live=true; }, endQuery:()=>{live=false;},
+    getQueryParameter:(query,key)=>{ if(key===4)return ready; assert.ok(ready); reads++; return 1500000; },
+    deleteQuery:()=>{deleted++;},
+  };
+  const b=new LightBudget(gl);
+  const frame=()=>{b.wait=0; if(b.begin())b.end();};
+  frame(); frame();
+  assert.ok(b.query);
+  assert.equal(reads,0);
+  disjoint=ready=true;
+  frame();
+  assert.equal(b.ms,null);
+  assert.equal(deleted,1);
+  disjoint=false;
+  frame(); frame();
+  assert.equal(reads,1);
+  assert.equal(b.ms,1.5);
+  live=true;
+  frame();
+  assert.equal(b.query,null);
+});
+
+test('contact shade follows car loads and clears when leaving the car',()=>{
+  const wheels = [1,.2,0,.7].map((load,i)=>({a:i<2 ? 1.4 : -1.5,b:i%2 ? .8 : -.8,load}));
+  const body = {x:42,z:-13,ride:{y:.09},fx:0,fz:-1,hl:2.4,hw:.95,wheels};
+  groundContact('drive',null,null,{on:true,body});
+  assert.deepEqual(contactUniforms.groundActor.value.toArray(),[42,-13,.09,2]);
+  assert.deepEqual(contactUniforms.groundLoad.value.toArray(),[1,.2,0,.7]);
+  assert.deepEqual(contactUniforms.groundBack.value.toArray(),[-1.5,-.8,-1.5,.8]);
+  groundContact('ride');
+  assert.equal(contactUniforms.groundActor.value.w,0);
+});
+
+test('a curl shades its roots and leaves distant skin uncovered',()=>{
+  const rest = new Float32Array([-.035,.045,.085, .035,.045,.085, 0,.103,.085,
+    0,.06,.085, 0,-.115,-.047]);
+  const triangles = [0,1,2];
+  const field = groomField(rest,triangles);
+  assert.equal(field.length,20);
+  assert.ok(field[12]>0 && field[13]>0);
+  assert.deepEqual([...field.slice(16)],[0,0,128,128]);
+  assert.ok(groomField(rest,[...triangles,...triangles])[12]>field[12]);
+  assert.deepEqual([...groomField(rest,[0,0,1]).slice(12,16)],[0,0,128,128]);
 });

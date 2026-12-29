@@ -157,6 +157,15 @@ export function finish(D, { actor, cycle = 0, spin = 0, turn = 0, puff = 0, push
     P.face.smile = lerp((j ? .29 : .17) + .075 * settle, .045, Math.max(fast, puff));
     P.face.brow = .04 + .085 * Math.max(0, settle) + .04 * Math.abs(eyes);
     P.face.squint = .065 + .18 * fast + .05 * puff;
+    // The tips carry the previous shoulder swing and vertical footfall.
+    // Use stride phase so a replay and a slow frame settle at the same pose.
+    const tip = cycle*2*Math.PI-.83, travel = D.k*air;
+    const length = j ? 1 : .24;
+    P.face.locks = [
+      length*(.0047*Math.sin(tip)*travel - .006*clamp(spin/3,-1,1) - .009*focus),
+      length*(.0028*Math.sin(tip*2-.42)*travel+clamp(.19*D.bag,-.006,.006)),
+      length*clamp(.00085*push + .004*fast,-.008,.009),
+    ];
   }
   const drop = D.air ? S(0, .1, D.air) * clamp(-D.vy * .006, -.012, .018) : 0; P.bag = { y: clamp(D.bag * .5 + drop, -.018, .022), tilt: clamp(D.bag * 1.6 + drop * 2, -.06, .06) }; return P;
 }
