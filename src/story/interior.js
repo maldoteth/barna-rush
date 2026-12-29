@@ -4,6 +4,7 @@ import { U } from '../data.js';
 import { welcome } from './shopkeeper.js';
 import { asleep } from '../land.js';
 import { solve } from '../hero/acts.js';
+import { Attention } from '../play/attention.js';
 import { gait, strideOf } from '../play/gait.js';
 import { places } from './district.js';
 import { furnish } from './furnish.js';
@@ -24,6 +25,7 @@ export class Interior {
     this.finish = finish;
     this.hero = book.p.bike.hero;
     this.held = new Set();
+    this.attention = new Attention();
     this.x = this.yaw = this.time = this.cycle = this.speed = this.door = 0;
     this.z = 5.42;
     this.cam = new T.PerspectiveCamera(59,1,.04,48);
@@ -140,8 +142,11 @@ export class Interior {
     root.rotation.set(0,-this.yaw,0);
     root.updateMatrix();
     h.stir(dt,this.speed,0);
+    const spin = clamp(6*turn,-3,3);
+    const attention = this.attention.step(dt,this.b.s.actor,this.x,this.z,this.yaw,this.speed,spin,
+      this.staff ? [this.staff.root.position] : [],true);
     solve(h.body,gait({actor:this.b.s.actor,cut:this.b.p.walk.foot.cut,t:this.time,cycle:this.cycle,
-      short:length,v:this.speed,turn:clamp(turn,-1,1),spin:clamp(6*turn,-3,3)}));
+      short:length,v:this.speed,turn:clamp(turn,-1,1),spin,attention}));
   }
   render(lens) {
     const { r, cam, x, z } = this;

@@ -1,6 +1,6 @@
 // Exercise the compiled game in the same kind of closed frame as the Arcade.
 // The built files are served from memory by the browser fixture, never from a network.
-import { coverPair, streetPhotos, streetLight, driveThrough, snapshot } from './story-portraits.mjs';
+import { coverPair, streetPhotos, streetLight, driveThrough, snapshot, greeting } from './story-portraits.mjs';
 import { chromium } from 'playwright-core';
 import { resolve, sep } from 'node:path';
 import { existsSync, writeFileSync } from 'node:fs';
@@ -260,6 +260,7 @@ try {
       console.log('Mirrors',title,JSON.stringify(view));
       assert.ok(view.reflections>=2 && view.width >= 880 && view.height >= 600);
     }
+    if (id === 'club') await greeting(page,world);
     if (!['club','gel','hotel'].includes(id)) await moveInside('KeyA','side');
     const at = await moveInside('KeyW','use');
     assert.ok(at.service,JSON.stringify(at));

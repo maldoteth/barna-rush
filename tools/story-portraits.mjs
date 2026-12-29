@@ -371,4 +371,60 @@ export async function driveThrough(page, world) {
   assert.equal(meta.pages,8);
 }
 
+// Follow a real walk up to the counter with the game lens turned around.
+// The shop controls, movement, expression and local lights stay live.
+export async function greeting(page,world) {
+  const frames = [];
+  await world.evaluate(() => {
+    const room = window.LDN.play.missions.story.room;
+    room.pause();
+    room.hud.hidden = false;
+    window.LDN.walk.canvas.focus();
+  });
+  await page.keyboard.down('KeyW');
+  let caught = false, smile = 0;
+  try {
+    for (let i=0; i<16; i++) {
+      const pose = await world.evaluate(i => {
+        const { play } = window.LDN, room = play.missions.story.room;
+        if (!room.held.has('KeyW')) throw Error('Missing approach key');
+        for (let n=0;n<3;n++) room.move(1/30);
+        const lens = room.cam.clone(), actor = room.hero;
+        actor.root.updateMatrixWorld(true);
+        const centre = actor.face.h.middle();
+        lens.position.set(-.42,1.63,room.z-1.42);
+        lens.userData.studio = true;
+        lens.fov = 29;
+        lens.aspect = room.r.domElement.width/room.r.domElement.height;
+        lens.lookAt(0,1.555,centre.z);
+        lens.updateProjectionMatrix();
+        room.finish.blank = i===0;
+        room.render(lens);
+        return {
+          image:room.r.domElement.toDataURL('image/jpeg',.965).split(',')[1],
+          looking:room.attention.who === room.staff.root.position,
+          greet:room.attention.greet, z:room.z
+        };
+      },i);
+      if (i===10) writeFileSync(jpeg('At-the-counter').path,Buffer.from(pose.image,'base64'));
+      caught ||= pose.looking;
+      smile = Math.max(smile,pose.greet);
+      frames.push(await sharp(Buffer.from(pose.image,'base64')).resize(660,450).removeAlpha().raw().toBuffer());
+    }
+  } finally {
+    await page.keyboard.up('KeyW');
+    await world.evaluate(() => {
+      const room = window.LDN.play.missions.story.room;
+      room.finish.blank = true;
+      room.resume();
+    });
+  }
+  console.log('Counter greeting', JSON.stringify({caught,smile}));
+  assert.ok(caught && smile>.72);
+  const raw={width:660,height:450*frames.length,channels:3,pageHeight:450};
+  await sharp(Buffer.concat(frames),{raw}).webp({loop:0,quality:91,delay:frames.map(()=>100)}).toFile('story-views/Greeting.webp');
+  const meta=await sharp('story-views/Greeting.webp').metadata();
+  assert.equal(meta.pages,frames.length);
+}
+
 export const snapshot = (page, name) => page.screenshot(jpeg(name));

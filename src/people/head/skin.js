@@ -84,14 +84,31 @@ vec3 strandSky(vec3 lit, vec3 v, vec3 n, vec3 t, vec3 colour, float own) { vec3 
 /* a photograph shows dark hair nearly black, a room lets its colour out */
 uniform vec2 uDye; vec3 strandColour(vec3 c) { return c * uDye.x + uDye.y * vec3(1., .62, .42); }
 float strandOwn(vec3 here, vec3 round) { return clamp(dot(here, vec3(.3, .59, .11)) / max(.002, dot(round, vec3(.3, .59, .11))) * .5, 0., 1.); }`;
-export function skinLook(pic, meta, L) { const m = new THREE.MeshStandardMaterial({ map: pic.color, roughness: 1 }); m.name = 'headSkin'; if (L.airy) m.defines = { ...m.defines, AIRY: 1 }; m.shadowSide = THREE.FrontSide; const t = new THREE.Color().setRGB(...meta.tone.map(x => x / 255), THREE.SRGBColorSpace); m.uniforms = { tScatter: { value: scatter() }, tRelief: { value: pic.relief }, tMask: { value: pic.mask }, tPores: { value: flat([128, 128, 128, 190]) }, tFold: { value: flat([128, 128, 128, 128]) }, uFolds: { value: new THREE.Vector4() }, uDye: { value: new THREE.Vector2(...L.dye || [1, 0]) }, uFar: { value: 0 }, uBare: { value: L.bare ?? .35 }, uStrand: { value: meta.strand ?? .3 }, uThrough: { value: new THREE.Vector3(t.r, t.g, t.b) } }; m.customProgramCacheKey = () => 'headSkin11'; m.onBeforeCompile = s => { Object.assign(s.uniforms, m.uniforms);
+export function skinLook(pic, meta, L) { const m = new THREE.MeshStandardMaterial({ map: pic.color, roughness: 1 }); m.name = 'headSkin'; if (L.closeCut) m.defines = { ...m.defines, CLOSE_CUT: 1 }; if (L.airy) m.defines = { ...m.defines, AIRY: 1 }; m.shadowSide = THREE.FrontSide; const t = new THREE.Color().setRGB(...meta.tone.map(x => x / 255), THREE.SRGBColorSpace); m.uniforms = { tScatter: { value: scatter() }, tRelief: { value: pic.relief }, tMask: { value: pic.mask }, tPores: { value: flat([128, 128, 128, 190]) }, tFold: { value: flat([128, 128, 128, 128]) }, uFolds: { value: new THREE.Vector4() }, uDye: { value: new THREE.Vector2(...L.dye || [1, 0]) }, uFar: { value: 0 }, uBare: { value: L.bare ?? .35 }, uStrand: { value: meta.strand ?? .3 }, uThrough: { value: new THREE.Vector3(t.r, t.g, t.b) } }; m.customProgramCacheKey = () => 'headSkin11'; m.onBeforeCompile = s => { Object.assign(s.uniforms, m.uniforms);
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 shade; attribute vec3 canon; varying vec2 vShade; varying vec3 vCanon, vMidH;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvShade = shade; vCanon = canon; ' + ROUND).replace('#include <project_vertex>', TURNED).replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n#ifdef USE_SHADOWMAP\nworldPosition.xyz += inverseTransformDirection(normalize(transformedNormal), viewMatrix) * .0035; /* keeps the shadow of the skin on itself free of stripes */\n#endif');
   s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vShade; varying vec3 vCanon, vMidH; uniform sampler2D tScatter, tRelief, tMask, tPores, tFold; uniform vec4 uFolds; uniform float uFar, uBare, uStrand; uniform vec3 uThrough; vec3 gGeo; vec4 gRel; float gThin, gOpen, gHair, gHem = 0., gOwn = .5; vec3 gRun = vec3(0., -1., 0.); ${softShadow} ${TILT} ${STRANDS}\nvec3 hairFace(vec3 n, vec3 plain) {\n#ifdef AIRY\nreturn normalize(normalize(vMidH) + n * .25);\n#else\nreturn plain;\n#endif\n}`)
     .replace('#include <roughnessmap_fragment>', `vec4 mk = texture2D(tMask, vMapUv); { const vec3 grey = vec3(.3, .59, .11); mk = mix(mk, vec4(0., 1., 0., .6275), step(.2, vCanon.x) * smoothstep(.45, .2, dot(diffuseColor.rgb, grey) / dot(uThrough, grey))); } { /* round the eyes: the painted make-up of the picture gives way to the person's own skin colour, light and dark stay */ vec2 e = (vec2(abs(vCanon.x), vCanon.y) * 100. - vec2(3.05, 3.45)) * vec2(.8, 1.); float k = uBare * smoothstep(2.3, 1.5, length(e)) * step(vCanon.z, -.05), y = dot(diffuseColor.rgb, vec3(.3, .59, .11)); vec3 own = uThrough * y / dot(uThrough, vec3(.3, .59, .11)); diffuseColor.rgb = mix(diffuseColor.rgb, own * 1.08, k); float low = dot(textureLod(map, vMapUv, 5.5).rgb, vec3(.3, .59, .11)); diffuseColor.rgb *= mix(1., clamp(.85 * dot(uThrough, vec3(.3, .59, .11)) / low, 1., 1.7), k * .7); } gRel = texture2D(tPores, vMapUv); { float at = dot(diffuseColor.rgb, vec3(.3, .59, .11)) / dot(uThrough, vec3(.3, .59, .11)), dark = min(1., uStrand + .12), inside = smoothstep(.93, 1., textureLod(tMask, vMapUv, 3.).g); gHair = mk.g * max(inside, smoothstep(mix(dark, 1., .72), mix(dark, 1., .30), at)); /* skin that shows between the first hairs stays skin */ }
 #ifdef AIRY
 gHair = mk.g;
 #endif
- gHem = smoothstep(.02, .35, textureLod(tMask, vMapUv, 4.5).g); if (gHair > .01) { gOwn = strandOwn(diffuseColor.rgb, textureLod(map, vMapUv, 6.).rgb); diffuseColor.rgb = mix(diffuseColor.rgb, strandColour(diffuseColor.rgb), gHair); } float beard = smoothstep(.62, .30, dot(diffuseColor.rgb, vec3(.3, .59, .11)) / dot(uThrough, vec3(.3, .59, .11))) * (1. - gHair); gHem = max(gHem, beard); float roughnessFactor = mix(mix(.59, .43, smoothstep(.0, .55, mk.r)), .62, gHair);
+ float rootMask = textureLod(tMask, vMapUv, 4.5).g;
+ gHem = smoothstep(.02, .35, rootMask);
+#ifdef CLOSE_CUT
+ // The coarse mask extends a few millimetres beyond the cut. Let the
+ // skin show through the shortest roots, including at the temples.
+ {
+   float crown = smoothstep(.045,.076,vCanon.y) + smoothstep(.053,.072,abs(vCanon.x))*smoothstep(.017,.042,vCanon.y);
+   float band = clamp(crown,0.,1.)*(1.-smoothstep(.38,.93,gHair));
+   float tips = textureLod(tMask,vMapUv,2.4).g;
+   float taper = smoothstep(.012,.43,mix(rootMask,tips,.27));
+   float shortHair = band*taper*mix(.52,1.,smoothstep(.16,.78,mk.g));
+   float grain = clamp(.5+(gRel.b-.5)*2.8,0.,1.);
+   vec3 baseRoot = min(diffuseColor.rgb,uThrough*vec3(.21,.22,.25));
+   diffuseColor.rgb = mix(diffuseColor.rgb,baseRoot,shortHair*(.65+.33*grain));
+   gHair = max(gHair,shortHair*.62);
+ }
+#endif
+ if (gHair > .01) { gOwn = strandOwn(diffuseColor.rgb, textureLod(map, vMapUv, 6.).rgb); diffuseColor.rgb = mix(diffuseColor.rgb, strandColour(diffuseColor.rgb), gHair); } float beard = smoothstep(.62, .30, dot(diffuseColor.rgb, vec3(.3, .59, .11)) / dot(uThrough, vec3(.3, .59, .11))) * (1. - gHair); gHem = max(gHem, beard); float roughnessFactor = mix(mix(.59, .43, smoothstep(.0, .55, mk.r)), .62, gHair);
       // Soft variations at the cheeks, lips and brow follow the face in its neutral pose.
       vec3 cm = vCanon * 100.;
       vec2 cheek = (vec2(abs(cm.x),cm.y)-vec2(3.65,1.12))*vec2(.42,.58);
@@ -100,12 +117,18 @@ gHair = mk.g;
       float blush = bareSkin * (1.-smoothstep(.06,1.55,dot(cheek,cheek)));
       float lips = bareSkin * (1.-smoothstep(.5,1.26,dot(lip,lip)));
       diffuseColor.rgb *= vec3(1.) + vec3(.115,-.032,-.018)*blush + vec3(.07,-.12,-.085)*lips;
-      vec2 orbit = (vec2(abs(cm.x),cm.y)-vec2(3.04,1.66))*vec2(.48,.84);
+      vec2 orbit = (vec2(abs(cm.x),cm.y)-vec2(3.12,2.92))*vec2(.52,1.12);
       float lids = (1.-smoothstep(.06,1.3,dot(orbit,orbit))) * bareSkin;
-      float nose = (1.-smoothstep(.2,2.1,abs(cm.x))) * bareSkin;
+      float nose = (1.-smoothstep(.2,2.1,abs(cm.x))) * bareSkin * (1.-smoothstep(.3,2.8,abs(cm.y-.5)));
       float pores = clamp((gRel.a-.74)*2.,-.36,.36);
       diffuseColor.rgb *= 1. + bareSkin * pores*.11 - vec3(.068,.102,.084)*lids;
-      roughnessFactor = clamp(roughnessFactor + .052*pores - lips*.13 - nose*.06,.23,.96);
+      // A moist inner lip and a softer vermilion border. Leave the corner
+      // folds intact so the highlights split as the mouth opens.
+      float seam = lips * (1.-smoothstep(.12,.48,abs(lip.y+.12*lip.x*lip.x)));
+      float underEye = bareSkin * (1.-smoothstep(.12,1.,abs(orbit.y+.57-.45*orbit.x*orbit.x)))
+                        * (1.-smoothstep(.48,1.,abs(orbit.x)));
+      diffuseColor.rgb *= 1. + vec3(.05,.037,.024)*underEye - vec3(.065,.092,.075)*seam;
+      roughnessFactor = clamp(roughnessFactor + .045*pores - lips*.085 - seam*.085 - nose*.056,.25,.96);
        roughnessFactor = mix(roughnessFactor, .66, smoothstep(2.6, 1.4, length((vec2(abs(vCanon.x), vCanon.y) * 100. - vec2(2.7, 2.4)) * vec2(.8, 1.))) * step(vCanon.z, -.05)); /* thin skin round the eye is dull, or it seems to weep */ { vec3 c = vCanon * 100.; float x = abs(c.x); gThin = (1. - gHair) * (smoothstep(6.6, 7.8, x) * smoothstep(5., 3.8, c.y) * smoothstep(-4., -2.4, c.y) * smoothstep(-5., -3.4, c.z) + .45 * exp(-pow(length(vec2(x - 1.5, c.y + .5)) / .7, 2.)) * smoothstep(-9.8, -10.6, c.z)); gOpen = pow(clamp(vShade.x, .001, 1.), .7); gThin *= smoothstep(.3, .65, gOpen) * (1. - gHem) * .8; }`)
     .replace('#include <normal_fragment_maps>', `gGeo = normal; { vec3 T, B; frame(normal, vMapUv, vViewPosition, T, B); if (gHair > .01) gRun = strandWay(vec2(mk.b - .502, (mk.a - .6275) * 1.342), T, B, normal); vec3 pn = texture2D(tRelief, vMapUv).xyz * 2. - 1.; vec2 big = vec2(pn.x, -pn.y) / max(pn.z, .3), fine = (gRel.xy - .50196) * (1. - gHair) * 1.5;
       if (uFar < .5 && dot(uFolds, vec4(1.)) > .01) { const float e = 1.5 / 1024.; vec4 l = texture2D(tFold, vMapUv - vec2(e, 0.)), r = texture2D(tFold, vMapUv + vec2(e, 0.)), d = texture2D(tFold, vMapUv - vec2(0., e)), t = texture2D(tFold, vMapUv + vec2(0., e)); fine += vec2(dot(r - l, uFolds * vec4(1., .7, .8, .8)), dot(t - d, uFolds * vec4(1., .7, .8, .8))) * 1.0 * (1. - gHair); }
