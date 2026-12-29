@@ -106,3 +106,8 @@
 @media (prefers-reduced-motion: reduce) {
   .barca-story.dawn article, .barca-story.dawn::backdrop { animation-duration: .35s }
 }
+
+.story-ticket { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 5px; margin: 0 0 16px; padding: 0; list-style: none; counter-reset: seat }
+.story-ticket li { padding: 10px; background: #faefd7; color: #24292c; font-size: 15px; font-weight: 720; border-bottom: 3px dashed #c3ad80 }
+.story-ticket li::before { display: block; counter-increment: seat; content: 'SEAT  0' counter(seat); font: 800 11px/1.6 monospace; color: #726452 }
+.story-ticket .served { background: #93dfb8 }

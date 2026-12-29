@@ -18,7 +18,8 @@ export function read(raw) {
     intro: clip(raw?.intro, 3), active: !!raw?.active, actor: raw?.actor === 1 ? 1 : 0,
     euros: clip(raw?.euros, 99999999, 28), home: clip(raw?.home, 2), tracks: {},
     focus: Object.hasOwn(contacts, raw?.focus) ? raw.focus : null,
-    night: !!raw?.night, cell: !!raw?.cell, last: clip(raw?.last, 24),
+    cell: !!raw?.cell, visiting: !!raw?.visiting, rested: !!raw?.rested,
+    meals: clip(raw?.meals, 99999),
   };
   for (const id of Object.keys(contacts)) {
     const t = raw?.tracks?.[id], r = s.tracks[id] = fresh();
@@ -28,13 +29,14 @@ export function read(raw) {
     r.trust = clip(t.trust, 100);
     const j = t.job;
     if (j) r.job = {
-      step: clip(j.step, 20), shift: !!j.shift, tip: clip(j.tip, 5000),
+      restBonus: !!j.restBonus, step: clip(j.step, 20), shift: !!j.shift, tip: clip(j.tip, 5000),
       seconds: Number.isFinite(j.seconds) ? Math.max(0, Math.min(j.seconds, 1200)) : null,
       style: clip(j.style, 2), heat: clip(j.heat, 3), misses: clip(j.misses, 50),
       path: clip(j.path, 2), extra: clip(j.extra, 180), cargo: !!j.cargo,
     };
   }
   if (!s.tracks[s.focus]?.job || s.intro !== 3) s.focus = null;
+  if (s.focus || s.intro !== 3) s.visiting = false;
   return s;
 }
 export function chapter(track, route) {
@@ -43,10 +45,18 @@ export function chapter(track, route) {
 export function launch(s, id, route, shift = false) {
   const t = s.tracks[id];
   if (!t.job) t.job = {
-    step: 0, shift: shift || t.done === 5, tip: 0, seconds: null, style: 0,
+    restBonus: false, step: 0, shift: shift || t.done === 5, tip: 0, seconds: null, style: 0,
     heat: 0, misses: 0, path: 0, extra: 0, cargo: false,
   };
   s.focus = id;
+  s.visiting = false;
+  if (s.rested && !t.job.restBonus && chapter(t, route).steps.slice(t.job.step).some(step => step.limit || step.variants?.some(v => v.limit))) {
+    const bonus = 30 * (s.home + 1);
+    if (t.job.seconds != null) t.job.seconds += bonus;
+    else t.job.extra = Math.max(t.job.extra, bonus);
+    t.job.restBonus = true;
+    s.rested = false;
+  }
   const job = chapter(t, route);
   if (!job.steps[t.job.step]) t.job.step = 0;
   startTimer(t.job, current(t, route));
@@ -70,9 +80,10 @@ export function miss(t, route) {
   startTimer(j, current(t, route));
 }
 export function advance(s, route, choice) {
+  if (!s.tracks[s.focus]?.job) return null;
   const id = s.focus, t = s.tracks[id], j = t.job, book = chapter(t, route);
   const step = current(t, route);
-  if (j.heat || !step.options.includes(choice)) return null;
+  if (j.heat || (step.needsCargo && !j.cargo) || !step.options.includes(choice)) return null;
   if (choice.retry || (step.dress && j.style !== step.dress)) {
     miss(t, route);
     return { retry: true, text: choice.retry || 'The dress code changed. Check your booking and change in the journal.' };
@@ -85,13 +96,14 @@ export function advance(s, route, choice) {
   j.extra += choice.extra || 0;
   j.path = choice.path ?? j.path;
   j.cargo = choice.cargo ?? j.cargo;
-  s.last = step.place;
+  // Pay street reps when the membership is sold, including before a mid-job save.
+  s.euros = Math.min(99999999, s.euros + (choice.sale || 0));
   j.step++;
   j.seconds = null;
   j.misses = 0;
   if (j.step < book.steps.length) {
     startTimer(j, current(t, route));
-    return { text: choice.after, heat: j.heat };
+    return { text: choice.after, heat: j.heat, sale: choice.sale };
   }
   const ending = !j.shift && t.done === 4;
   if (j.shift) t.shifts++;
@@ -102,15 +114,15 @@ export function advance(s, route, choice) {
   const paid = book.pay + j.tip + dividend + (t.trust >= 60 && !j.shift ? 15 : 0);
   s.euros = Math.min(99999999, s.euros + paid);
   if (id === 'vuelta' && ending) s.cell = true;
-  if (id === 'alba') s.night = true;
   t.job = null;
   s.focus = null;
-  return { complete: true, ending, paid, dividend, text: ending ? route.ending : book.outro };
+  return { complete: true, ending, paid: paid + (choice.sale || 0), dividend, text: ending ? route.ending : book.outro };
 }
 export function buyHome(s) {
   const next = homes[s.home + 1];
   if (!next || next[1] > s.euros || s.cell) return false;
   s.euros -= next[1];
   s.home++;
+  s.visiting = false;
   return true;
 }

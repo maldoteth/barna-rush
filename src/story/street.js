@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { project } from '../data.js';
 import { STARTS } from '../places.js';
+import { homes, contacts } from './progress.js';
 
 const gap = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
 const modes = { foot: 'On foot · Z', ride: 'By bike · Z', drive: 'By car · N' };
@@ -41,6 +42,18 @@ export class Street {
     this.person = this.target = this.step = null;
     this.pin.hidden = true;
     this.tail = 0;
+    this.previous = null;
+  }
+  properties(state, home) {
+    const mark = (id, place, label, icon, visible) => {
+      if (!visible) return this.gps.remove(id);
+      const [, lat, lon] = STARTS[place], [x, z] = project(lat, lon);
+      this.gps.add({ id, x, z, label, icon });
+    };
+    mark('story-home', home, state && homes[state.home][0], 'house', !!state);
+    for (const [id, place] of Object.entries({ crema: 16, mesa: 5, vuelta: 15, sal: 10, alba: 3 })) {
+      mark('story-' + id, place, contacts[id][0], 'company', state?.tracks[id].done >= 3);
+    }
   }
   point(step) {
     this.clear();
@@ -68,11 +81,17 @@ export class Street {
     const p = this.person || q, d = gap(this.pos, p);
     if (step.tail && this.play.mode() === 'foot' && d < 14 && this.tail < 4) {
       if (this.person) this.person.mode = 'walk';
-      this.tail += dt;
+      const moved = this.previous ? gap(this.pos, this.previous) : 0;
+      if (moved > dt * .35 && moved < 2) this.tail += dt;
+      this.previous = { x: this.pos.x, z: this.pos.z };
       if (this.tail >= 4 && this.person) {
         this.person.mode = 'stand';
         this.person.home = [p.x, p.z, p.yaw];
       }
+    }
+    if (step.tail && this.person && d >= 14 && this.person.mode === 'walk') {
+      this.person.mode = 'stand';
+      this.person.home = [p.x, p.z, p.yaw];
     }
     const v = this.screen.set(p.x, (p.y || 0) + 2.75, p.z).project(this.play.camera);
     const visible = d < 100 && v.z > -1 && v.z < 1 && Math.abs(v.x) < .96 && Math.abs(v.y) < .96;

@@ -2,18 +2,18 @@ import { say, again, meet, stop, chapter } from './script.js';
 
 const first = meet(0, 'Eli', 36, '“My train leaves at eleven. How long is this going to take?”', [
   again('Let me tell you our whole story.', 'Eli checks the departures board. Try the short version.'),
-  say('One signature. Coffee to go. €10.', 'Eli signs on the back of a folded timetable.', { tip: 10 }),
+  say('One signature. Coffee to go. €10.', 'Eli signs on the back of a folded timetable.', { sale: 10 }),
   again('Come back for a tasting this evening.', 'She will be in another city by then.'),
 ], { model: 'tourist_woman' });
 const regular = meet(20, 'Rui', 44, '“I moved here yesterday. Is there anywhere people actually talk to each other?”', [
-  say('Meet us at the long table on Sundays.', 'Rui buys a membership and asks for two chairs.', { tip: 10 }),
+  say('Meet us at the long table on Sundays.', 'Rui buys a membership and asks for two chairs.', { sale: 10 }),
   again('The corner booth is always empty.', 'Rui wants company.'),
   again('Order ahead and skip the line.', 'He has all the time in the world.'),
 ]);
 const late = meet(15, 'Maia', 28, '“I work nights. Everyone locks up before I finish.”', [
   again('Breakfast at eight?', 'By eight she is asleep.'),
   again('You could always try Saturday.', 'That won’t help tonight.'),
-  say('Our night window stays open until dawn.', 'Maia takes a card for her lanyard.', { tip: 10 }),
+  say('Our night window stays open until dawn.', 'Maia takes a card for her lanyard.', { sale: 10 }),
 ], { model: 'tourist_woman' });
 
 export default {

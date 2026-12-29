@@ -1,5 +1,8 @@
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import assert from 'node:assert/strict';
+import { tickets } from '../src/story/service.js';
 import { STARTS } from '../src/places.js';
 import { contacts, read, chapter, launch, current, miss, advance, buyHome } from '../src/story/progress.js';
 
@@ -73,7 +76,9 @@ test('wrong pitch, timeout and changing contacts cannot duplicate payment or era
   assert.equal(c.job.step, 0);
   assert.equal(s.euros, 28);
   advance(s, a, first.options[1]);
-  assert.equal(c.job.tip, 10);
+  assert.equal(s.euros, 38);
+  assert.equal(advance(s, a, first.options[1]), null);
+  assert.equal(s.euros, 38);
   launch(s, 'mesa', b);
   const m = s.tracks.mesa;
   advance(s, b, current(m, b).options[1]);
@@ -86,7 +91,8 @@ test('wrong pitch, timeout and changing contacts cannot duplicate payment or era
   launch(r, 'crema', a);
   assert.equal(r.tracks.crema.job.step, 1);
   const paid = advance(r, a, current(r.tracks.crema, a).options[0]);
-  assert.equal(paid.paid, 20);
+  assert.equal(paid.paid, 10);
+  assert.equal(r.euros, 48);
   launch(r, 'mesa', b);
   assert.equal(r.tracks.mesa.job.seconds, 8.5);
   assert.equal(r.tracks.mesa.job.tip, 8);
@@ -115,4 +121,65 @@ test('zero cash, a legacy save, housing and mixed business income', () => {
   assert.equal(s.euros, 0);
   assert.equal(restore(s).home, 2);
   assert.equal(buyHome(s), false);
+});
+
+test('rest survives free roam and applies once on a timed route', () => {
+  const s = start();
+  s.home = 1;
+  s.rested = true;
+  launch(s, 'crema', routes.crema);
+  assert.ok(s.rested);
+  launch(s, 'mesa', routes.mesa);
+  assert.ok(!s.rested);
+  let t = s.tracks.mesa;
+  advance(s, routes.mesa, current(t, routes.mesa).options[1]);
+  assert.equal(t.job.seconds, current(t, routes.mesa).limit + 60);
+  s.visiting = true;
+  s.focus = null;
+  const r = restore(s);
+  assert.ok(r.visiting);
+  r.rested = true;
+  launch(r, 'mesa', routes.mesa);
+  t = r.tracks.mesa;
+  assert.equal(t.job.seconds, current(t, routes.mesa).limit + 60);
+  assert.ok(r.rested);
+  assert.ok(!r.visiting);
+});
+
+test('the ticket rail varies between shifts and caps out at six covers', () => {
+  assert.equal(tickets(0).length, 3);
+  assert.notDeepEqual(tickets(0), tickets(1));
+  assert.equal(tickets(500).length, 6);
+});
+
+test('closed Arcade saves before exit, strips oversized photos and reloads the same checkpoint', async () => {
+  const script = readFileSync(new URL('../src/arcade/boot.js', import.meta.url), 'utf8');
+  function frame(saved) {
+    const events = {}, out = [];
+    const parent = { postMessage(m) { out.push(m); } };
+    const w = {
+      parent, document: { addEventListener() {} }, Worker: class {}, Image: class {},
+      addEventListener(type, fn) { events[type] = fn; }, removeEventListener() {},
+      setTimeout() { return 1; }, clearTimeout() {},
+    };
+    w.self = w;
+    runInNewContext(script, w);
+    events.message({ source: parent, data: { source: 'arcade-save', data: saved } });
+    return { w, out };
+  }
+  const { w, out } = frame('');
+  await w.BOOT;
+  const s = start();
+  for (const [id, route] of Object.entries(routes)) launch(s, id, route);
+  const state = JSON.stringify({ play: { story: s } });
+  w.localStorage.setItem('city', state);
+  w.localStorage.setItem('city-shots', 'x'.repeat(199999));
+  w.ARCADE.exit();
+  assert.deepEqual(out.map(e => e.type), ['load', 'save', 'exit']);
+  assert.ok(out.every(e => e.source === 'barca'));
+  assert.ok(out[1].data.length < 190000);
+  const again = frame(out[1].data).w;
+  await again.BOOT;
+  assert.equal(again.localStorage.getItem('city'), state);
+  assert.equal(again.localStorage.getItem('city-shots'), null);
 });

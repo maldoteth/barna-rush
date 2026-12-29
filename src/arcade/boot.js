@@ -9,6 +9,8 @@
   const LIMIT = 190000, kept = new Map(); let due = 0;
   const pack = () => { let s = JSON.stringify([...kept]); if (s.length > LIMIT) s = JSON.stringify([...kept].filter(([k]) => !k.endsWith('-shots'))); /* the pictures of the album go first */ return s.length > LIMIT ? '' : s; };
   const push = () => { clearTimeout(due); due = 0; const data = pack(); if (data) tell({ type: 'save', data }); }, soon = () => { due ||= setTimeout(push, 1500); };
+  // Deliver the last checkpoint before the Arcade removes this frame.
+  self.ARCADE.exit = () => { if (due) push(); tell({ type: 'exit' }); };
   const make = (map, changed) => ({ getItem: k => map.has(String(k)) ? map.get(String(k)) : null, setItem(k, v) { map.set(String(k), String(v)); changed(); }, removeItem(k) { map.delete(String(k)); changed(); }, clear() { map.clear(); changed(); }, key: i => [...map.keys()][i] ?? null, get length() { return map.size; } });
   Object.defineProperty(self, 'localStorage', { configurable: true, value: make(kept, soon) }); Object.defineProperty(self, 'sessionStorage', { configurable: true, value: make(new Map(), () => {}) });
   addEventListener('pagehide', () => { if (due) push(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && due) push(); });

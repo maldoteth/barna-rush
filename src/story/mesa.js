@@ -7,12 +7,12 @@ const pair = meet(7, 'Alba', 31, '“Our first evening out since the wedding. Ca
 const party = meet(5, 'Ot', 54, '“There are six of us, but my sister can’t manage the stairs.”', [
   say('Two tables together at street level.', 'Six more covers. The room is full.', { tip: 12 }),
   again('Our balcony overlooks the square.', 'Only the stairs lead up there.'),
-], { limit: 195 });
+], { limit: 195, service: true });
 const box = meet(6, 'Oriol', 43, '“The couriers never showed. Which bag are you taking?”', [
   say('The insulated one.', 'That buys another minute.', { extra: 60 }),
   say('The big one. Take both orders.', 'Twice the plates, twice the tip.', { tip: 25 }),
 ], { model: 'waiter' });
-const delivery = stop(3, 'Terrace tables', 'The soup is still warm. The last guests take their seats.', 'Serve the order', { mode: 'ride', limit: 180 });
+const delivery = stop(3, 'Terrace tables', 'The soup is still warm. The last guests take their seats.', 'Serve the order', { mode: 'ride', limit: 180, service: true });
 export default {
   chapters: [
     chapter('The empty terrace', 'Oriol pays by the table. Bring in a couple, then a party of six before service ends.', 10,
@@ -28,7 +28,7 @@ export default {
     ], 'Mesa Nueve is yours. Other work now brings in a share of the takings.'),
     chapter('Across the tracks', 'The second kitchen opens tonight in Poblenou. Collect a spare oven and get it there by car.', 155, [
       stop(11, 'The loading bay', 'The oven just fits. Jinny has to hold the door shut.', 'Load the oven', { mode: 'drive' }),
-      stop(10, 'Mesa Nueve East', 'There is a queue around the corner.', 'Light the ovens', { mode: 'drive', limit: 235 }),
+      stop(10, 'Mesa Nueve East', 'There is a queue around the corner.', 'Light the ovens', { mode: 'drive', limit: 235, service: true }),
     ], 'Two kitchens. One hand-written menu. A third landlord calls.'),
     chapter('Sunday, nine o’clock', 'Open the final restaurant and keep a promise to your family.', 295, [
       meet(4, 'Oriol', 43, '“Seven dining rooms. Which one do you want to run?”', [

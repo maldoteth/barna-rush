@@ -11,6 +11,12 @@ const scripts = {
 const leads = ['Karl', 'Jinny'];
 const outfits = ['', 'Evening jacket', 'Casual stripes'];
 const travel = { foot: 'Walk up to the marker with Z', ride: 'Use Z to get on a bike', drive: 'Press N for your car' };
+const homePlaces = [20, 14, 9];
+const conversations = [
+  ['“Do you think we’ll ever unpack?”', '“I already have. That chair is my wardrobe.”'],
+  ['“Someone rang our buzzer.”', '“Ours. I like how that sounds.”'],
+  ['“Can we see the hostel from here?”', '“Third window over the bakery. They still need to fix that lift.”'],
+];
 const hostel = { name: 'Hostal Duna', place: 20, mode: 'foot', age: 39, model: 'boss_woman' };
 const clock = seconds => Math.floor(Math.ceil(seconds) / 60) + '∶' + String(Math.ceil(seconds) % 60).padStart(2, '0');
 const el = (parent, tag, text, cls) => {
@@ -51,6 +57,7 @@ export class Story {
   get job() { return this.track?.job; }
   get step() {
     if (this.s.intro === 2) return hostel;
+    if (this.s.visiting) return { name: homes[this.s.home][0], place: homePlaces[this.s.home], mode: 'foot' };
     return this.job && this.route && !this.job.heat ? current(this.track, this.route) : null;
   }
   save() { this.p.ui.save(); }
@@ -76,13 +83,17 @@ export class Story {
   }
   sync() {
     this.street.point(this.s.active ? this.step : null);
+    this.street.properties(this.s.active && this.s.intro === 3 ? this.s : null, homePlaces[this.s.home]);
     this.label();
     this.save();
   }
   pursuit(caught) {
     if (!this.job?.heat) return;
     this.job.heat = 0;
-    if (!caught && !this.s.actor) this.job.tip += 10;
+    if (!caught && !this.s.actor) {
+      this.job.tip += 10;
+      this.p.ui.toast('Clean getaway', 'Karl earns an extra €10 at the next hand-off.', '', 3000);
+    }
     if (caught) {
       this.track.trust = Math.max(0, this.track.trust - 5);
       this.s.euros = Math.max(0, this.s.euros - 15);
@@ -127,6 +138,7 @@ export class Story {
       if (this.step.dress && job.style !== this.step.dress) line += ' · Change outfit';
     }
     if (job?.heat) line = 'Lose the police';
+    if (job?.cargo) line += ' · Carrying';
     const [title, detail] = button.lastChild.children;
     if (title.textContent !== headline) title.textContent = headline;
     if (detail.textContent !== line) detail.textContent = line;
@@ -136,6 +148,7 @@ export class Story {
     if (!this.dialog.open) return;
     this.serial++;
     this.dialog.close();
+    this.dialog.replaceChildren();
     this.p.A.sleep(false);
     this.p.walk.canvas.focus();
     this.save();
@@ -203,10 +216,10 @@ export class Story {
     if (this.street.step && !this.street.status) {
       if (s.intro === 2) {
         s.intro = 3;
-        s.last = hostel.place;
         this.sync();
         return this.board(true);
       }
+      if (s.visiting) return this.rest();
       return this.talk();
     }
     this.board();
@@ -246,7 +259,7 @@ export class Story {
   }
   board(first = false) {
     const { s, job } = this;
-    const copy = first ? 'At the hostel Mara deals five business cards across the breakfast table. Oriol needs a full terrace. Teo and Inés speak in whispers. Fatima circles a number in red. Pick a contact. You can come back to the others.'
+    const copy = s.visiting ? 'Come home on foot. Press 0 at the door to rest together before the next job.' : first ? 'At the hostel Mara deals five business cards across the breakfast table. Oriol needs a full terrace. Teo and Inés speak in whispers. Fatima circles a number in red. Pick a contact. You can come back to the others.'
       : s.intro === 2 ? 'Follow the gold flag west. Stop at the hostel on foot and press 0 to meet the neighbours.'
       : job ? 'Switch streets whenever you like. Your other jobs wait exactly where you left them.'
       : 'Choose a contact. Every street has five chapters and a regular shift. Your wallet belongs to both of you.';
@@ -267,7 +280,7 @@ export class Story {
         status + '     ' + t.done + '/5     Trust ' + t.trust + (t.done >= 3 ? '     Owned' : ''), tone);
     }
     this.swap();
-    this.action('Home & free roam', () => this.home(), homes[s.home][0]);
+    this.action('Home & free roam', () => this.home(), homes[s.home][0] + (s.rested ? ' · Rested' : ''));
   }
   async preview(id) {
     const [title, trade, name] = contacts[id], t = this.s.tracks[id];
@@ -318,7 +331,17 @@ export class Story {
     this.view(locationName(step.place) + '    /    ' + (job.step + 1) + ' of ' + book.steps.length, step.name + (step.age ? ', ' + step.age : ''), step.line, s.focus);
     if (step.dress && job.style !== step.dress) this.dress();
     else for (const choice of step.options) {
-      const b = this.action(choice.line, () => this.choose(choice));
+      const b = this.action(choice.line, () => {
+        if (!step.service || choice.retry) return this.choose(choice);
+        const serial = this.serial;
+        import('./service.js').then(({ service }) => {
+          if (serial !== this.serial) return;
+          service(this, bonus => {
+            this.job.tip += bonus;
+            this.choose(choice);
+          });
+        }).catch(() => { if (serial === this.serial) this.choose(choice); });
+      });
       if (choice.cost > s.euros) b.disabled = true;
     }
     this.action('Back to the notebook', () => this.board());
@@ -348,12 +371,22 @@ export class Story {
         () => s.cell ? this.home() : this.board(), 'Trust ' + track.trust + dividend);
       if (!s.cell && !result.ending && book !== route.shift) this.action('Next chapter', () => this.preview(id));
     } else {
-      this.view(contacts[id][0] + '    /    ' + book.title, this.step.name, result.text || 'The next stop is marked on your map.', id);
+      this.view(contacts[id][0] + '    /    ' + book.title, this.step.name,
+        (result.sale ? '+€' + result.sale + '    ' : '') + (result.text || 'The next stop is marked on your map.'), id);
       if (this.step.dress) this.dress();
       this.action('Head to ' + locationName(this.step.place), () => this.close(), (travel[this.step.mode] || 'Take any route') + ' · 0 on arrival');
       this.action('Notebook', () => this.board());
     }
     if (choice.dawn || result.complete && id === 'alba') this.dialog.classList.add('dawn');
+  }
+  rest() {
+    const s = this.s, lines = conversations[s.home];
+    s.visiting = false;
+    s.rested = true;
+    this.sync();
+    this.view('Home   /   ' + homes[s.home][0], 'Bags by the door',
+      leads[s.actor] + '  ' + lines[0] + '   ' + leads[1 - s.actor] + '  ' + lines[1], null, ['rambla', 'born', 'vila'][s.home]);
+    this.action('Head out together', () => this.board(), '+' + 30 * (s.home + 1) + ' seconds on the next timed leg. Rest bonuses do not stack.');
   }
   home() {
     const s = this.s;
@@ -362,15 +395,21 @@ export class Story {
       return this.action('Walk out together', () => { s.cell = false; this.save(); this.board(); });
     }
     this.view('Home   /   €' + s.euros, homes[s.home][0], homes[s.home][2], null, ['rambla', 'born', 'vila'][s.home]);
+    if (s.intro === 3 && !s.rested) this.action('Head home · ' + locationName(homePlaces[s.home]), () => {
+      s.focus = null;
+      s.visiting = true;
+      this.wear();
+      this.sync();
+      this.close();
+    }, 'Pause the current job. Rest together to get more time on your next route.');
     const next = homes[s.home + 1];
     if (next) this.action('Move to ' + next[0] + '   ·   €' + next[1], () => {
       if (buyHome(s)) { this.sync(); this.home(); }
     }, next[2]).disabled = next[1] > s.euros;
     this.action('Explore as my own character', () => {
       s.active = false;
-      this.street.clear();
       this.wear();
-      this.label();
+      this.sync();
       this.close();
     }, 'Saves each chapter. Press 0 to come back.');
     this.action('Notebook', () => this.board());
