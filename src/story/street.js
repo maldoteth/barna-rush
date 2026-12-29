@@ -60,26 +60,34 @@ export class Street {
     if (!this.doors.has(id)) this.doors.set(id, position(this.play.streets,places[id][1],true,true));
     return this.doors.get(id);
   }
+  // Distant cells do not have a surface raster yet. Keep the map destination
+  // stable and choose a spot within interaction range once its cell arrives.
   frontage() {
     const streets = this.play.streets;
     let nearest, range = 60;
     for (const [id,q] of this.doors) {
       const d = gap(this.pos,q);
-      if (q.e != null && d < range) { nearest = id; range = d; }
+      if (d < range) { nearest = id; range = d; }
     }
     if (nearest === this.board?.id) return;
     this.board?.dispose();
     this.board = null;
     if (!nearest) return;
-    // Leave the waypoint clear. Avoid placing a sign through a wall or in traffic.
     const q = this.door(nearest);
-    for (const metres of [1.5,-1.5,2.4,-2.4,.95,-.95]) {
-      const x = q.x + metres*q.dx, z = q.z + metres*q.dz;
-      if (streets.surface(x,z) < 1 || streets.resolve({ x,z },.55) || streets.bumpPosts({ x,z },.55)) continue;
-      this.board = sign(this.play,nearest,this.state,{ x,z, dx:q.dx, dz:q.dz });
-      this.level = this.state.deeds[nearest];
-      break;
+    if (streets.surface(q.x,q.z) < 0) return;
+    const road = streets.nearest(q.x,q.z,90,9);
+    const dx = road?.dx ?? 1, dz = road?.dz ?? 0;
+    for (const distance of [1.7,2.7,4,5.5,7,9,10.5]) {
+      for (let k=0;k<16;k++) {
+        const a = k*Math.PI/8, side = Math.cos(a)*distance, along = Math.sin(a)*distance;
+        const x = q.x-dz*side+dx*along, z = q.z+dx*side+dz*along;
+        if (streets.surface(x,z) < 1 || streets.resolve({ x,z },.55) || streets.bumpPosts({ x,z },.55)) continue;
+        this.board = sign(this.play,nearest,this.state,{ x,z,dx,dz });
+        this.level = this.state.deeds[nearest];
+        return;
+      }
     }
+    this.nextBoard = 3;
   }
   properties(state, home) {
     this.state = state;

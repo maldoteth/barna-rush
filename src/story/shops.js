@@ -1,3 +1,4 @@
+import { icon } from './icons.js';
 import { places, leadNames, slots, training, stock, price, deedPrice, nextClass, directions, transact, revenue, change } from './district.js';
 import { locationName } from './street.js';
 
@@ -118,13 +119,13 @@ async function mirror(b, close, key) {
       wait.textContent = 'Mirror unavailable';
     }
   }
-  button('‹','Rotate left',() => { angle -= Math.PI/4; show(); });
+  icon(button('','Rotate left',() => { angle -= Math.PI/4; show(); }),'left');
   const zoom = button(close ? 'Full outfit' : 'Close up','Change mirror zoom',() => {
     close = !close;
     zoom.textContent = close ? 'Full outfit' : 'Close up';
     show();
   });
-  button('›','Rotate right',() => { angle += Math.PI/4; show(); });
+  icon(button('','Rotate right',() => { angle += Math.PI/4; show(); }),'right');
   show();
 }
 function fitting(b,key) {

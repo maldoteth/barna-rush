@@ -1,3 +1,4 @@
+import { icon } from './icons.js';
 import { places, outfit, leadNames as leads, revenue } from './district.js';
 import { cityGuide, counter, enterShop } from './shops.js';
 import { on } from '../play/bus.js';
@@ -210,7 +211,8 @@ export class Story {
     const strip = el(banner, 'div', '', 'story-strip');
     el(strip, 'strong', 'BARCA  /  BCN');
     el(strip, 'span', s.intro ? leads[s.actor] + '  +  ' + leads[1 - s.actor] + '     €' + s.euros : 'KARL  +  JINNY');
-    const exit = el(strip, 'button', '×');
+    const exit = el(strip, 'button');
+    icon(exit,'close',24);
     exit.setAttribute('aria-label', 'Back to the street');
     exit.onclick = () => this.close();
     el(banner, 'small', tag);
@@ -229,7 +231,7 @@ export class Story {
     const label = el(b, 'span');
     el(label, 'b', title);
     if (note) el(label, 'small', note);
-    el(b, 'i', '›');
+    icon(el(b,'i'),'right',16);
     b.onclick = run;
     if (this.buttons.length === 1) b.focus({ preventScroll: true });
     return b;

@@ -213,12 +213,18 @@ export class Foot {
   // ---- drawing
   // A fitting can open in the middle of a stride. Leave the play pose intact.
   fittingPose() {
-    const hero = this.bike.hero, old = this.drawn?.P;
+    const hero = this.bike.hero, old = this.drawn?.P, prev = hero.root.position.y;
+    if (!this.away) hero.root.position.y = this.s.height(this.pos.x,this.pos.z);
+    hero.root.updateMatrix();
     const pose = gait({ t:1.55, actor:this.condition?.actor, cut:this.cut });
     pose.face.look = [.045,.024];
     pose.face.smile = .27;
     solve(hero.body,pose);
-    return () => { if (old) solve(hero.body,old); };
+    return () => {
+      hero.root.position.y = prev;
+      hero.root.updateMatrix();
+      if (old) solve(hero.body,old);
+    };
   }
   draw(P, atBike) { const H = this.bike.hero, L = this.left, r = H.root; if (atBike) { r.position.set(L.x, L.y, L.z); r.rotation.set(0, -L.yaw, 0); this.pos.set(L.x, 0, L.z); this.yaw = L.yaw; } else { r.position.set(this.pos.x, this.y - this.lift, this.pos.z); r.rotation.set(0, -this.yaw, 0); } H.film = 'foot'; r.updateMatrix(); if (!this.act) H.kit?.relax?.(P, this.v); P = this.joined(P, r.matrix); solve(H.body, H.rude ? H.rude(P) : P); H.far(); }
   /** From one thing she does into the next without a jump: a fifth of a second from her last pose. */

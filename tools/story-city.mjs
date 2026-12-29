@@ -3,7 +3,7 @@
 import { coverPair, streetPhotos, snapshot } from './story-portraits.mjs';
 import { chromium } from 'playwright-core';
 import { resolve, sep } from 'node:path';
-import { existsSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { strict as assert } from 'node:assert';
 
 const root = resolve('dist');
@@ -130,10 +130,29 @@ try {
     const street = play.missions.story.street;
     const target = street.target;
     await walk.set(target.x,target.z,0);
+    walk.foot.land(null,walk.foot.pos.x,walk.foot.pos.z,undefined,0);
+    walk.foot.stand();
     street.frontage();
-    return { pavement:target.e != null, sign:street.board?.id };
+    return { ground:play.streets.surface(target.x,target.z), sign:street.board?.id };
   });
   console.log('Gema Studio entrance', entrance);
+  await world.waitForFunction(() => window.LDN.play.missions.story.street.board?.id === 'gema',null,{timeout:65000});
+  const board = await world.evaluate(() => {
+    const { play, finish, camera, scene, sky, renderer } = window.LDN;
+    const root = play.missions.story.street.board.root, p = root.position;
+    const a = root.rotation.y + .14, lens = camera.clone();
+    lens.fov = 34;
+    lens.near = 1.77;
+    lens.position.set(p.x + Math.sin(a)*2.65,p.y+1.12,p.z + Math.cos(a)*2.65);
+    lens.lookAt(p.x,p.y+.64,p.z);
+    lens.updateProjectionMatrix();
+    lens.updateMatrixWorld();
+    finish.blank = true;
+    finish.render(scene,lens,sky.exposure);
+    finish.blank = true;
+    return renderer.domElement.toDataURL('image/jpeg',.95).split(',')[1];
+  });
+  writeFileSync('story-views/Sign.jpg',Buffer.from(board,'base64'));
   await world.waitForFunction(() => window.LDN.play.missions.available() && !window.LDN.play.missions.story.street.status);
   await world.locator('.story-entry').click();
   await world.locator('dialog h2').filter({ hasText:'Gema Studio' }).waitFor();
