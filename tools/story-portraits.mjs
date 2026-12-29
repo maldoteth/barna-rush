@@ -49,6 +49,73 @@ export async function coverPair(browser, people) {
   await page.close();
 }
 
+// Same pavement and lens, using the shipping day clock, rain, city and player.
+// SwiftShader readback times include the GPU fence. They are not a desktop FPS estimate.
+export async function streetLight(world) {
+  const prior = await world.evaluate(() => {
+    const { hold, walk, step, camera, sky, ui, play } = window.LDN;
+    hold(true);
+    const prev = { view:walk.foot.view, clock:ui.saved.clock, rain:ui.saved.rain, key:sky.key };
+    walk.foot.view = true;
+    step(.4);
+    camera.updateMatrixWorld();
+    return { ...prev, street:play.mode() };
+  });
+  const samples = [];
+  try {
+    assert.equal(prior.street,'foot');
+    for (const [label,hour,rain] of [['Midday','noon',0],['Evening','golden',0],['Night','night',0],['Rain','night',1]]) {
+      const result = await world.evaluate(({hour,rain}) => {
+        const { renderer:r, finish, camera, scene, sky, step, ui, play } = window.LDN;
+        ui.saved.rain = rain;
+        play.day.choose(hour);
+        play.day.look(true);
+        sky.set(hour,rain);
+        step(.33);
+        const lens = camera.clone();
+        lens.rotation.x += .145;
+        lens.updateMatrixWorld();
+        const gl = r.getContext(), pixel = new Uint8Array(4);
+        finish.blank = finish.fresh = true;
+        finish.render(scene,lens,sky.exposure);
+        gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+        r.info.reset();
+        const t = performance.now();
+        finish.render(scene,lens,sky.exposure);
+        gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+        const ms = Math.round(performance.now()-t);
+        return { ms, calls:r.info.render.calls, triangles:r.info.render.triangles,
+          programs:r.info.programs.length, waiting:window.LDN.waiting.size, wet:sky.wet,
+          sky:sky.dome.material.visible && sky.dome.visible, lost:gl.isContextLost(),
+          photo:r.domElement.toDataURL('image/jpeg',.965).split(',')[1] };
+      },{hour,rain});
+      const { photo, ...stats } = result;
+      const frame = Buffer.from(photo,'base64');
+      writeFileSync(jpeg('Gran-Via-'+label).path,frame);
+      const { data } = await sharp(frame).resize(1,1,{ fit:'fill' }).removeAlpha().raw().toBuffer({resolveWithObject:true});
+      const mean = Array.from(data);
+      console.log('Gran Via',label,JSON.stringify({ ...stats,mean }));
+      assert.ok(stats.sky && !stats.lost && stats.calls && stats.triangles);
+      assert.equal(stats.wet,rain);
+      samples.push(mean);
+    }
+    assert.ok(samples[0].some((value,i) => Math.abs(value-samples[2][i])>14),'Day and night should look different');
+  } finally {
+    await world.evaluate(({ view, rain, clock, key }) => {
+      const { hold, walk, step, play, sky, ui, finish } = window.LDN;
+      try {
+        walk.foot.view = view;
+        ui.saved.rain = rain;
+        play.day.choose(clock);
+        play.day.look(true);
+        sky.set(key,+rain);
+        step(.25);
+        finish.blank = finish.fresh = true;
+      } finally { hold(false); }
+    },prior);
+  }
+}
+
 export async function streetPhotos(page, world, name, id) {
   const look = await world.evaluate(async () => {
     const { play, bike } = window.LDN;
