@@ -3,9 +3,14 @@
 //   brace()           somebody is in the air, on one wheel or about to jump: nothing is made until a moment after
 //   haste(scene)      behind a picture that covers everything: what this scene needs comes before all the rest, and without rests; haste(null) ends it
 //   the guard         what is new and has not come through ready() is left out of the picture and made ready, instead of holding it up
-import * as THREE from 'three'; import { sunMap } from './lean.js';
+import * as THREE from 'three'; import { sunMap } from './lean.js'; import { QUICK } from './lite.js';
 const LAYER = 7, KNOWN = Symbol('drawn before as'), sleep = ms => new Promise(ok => setTimeout(ok, ms)), frame = () => new Promise(ok => { let on = true; const go = () => { if (on) { on = false; ok(); } }; requestAnimationFrame(go); setTimeout(go, 80); });
 let hold = 0;
+// Windows works through each shader for a second or so before the page may go on, and with a few hundred of them at once the page stands still for minutes. So there never are more than a few on their way
+const LANES = QUICK ? 3 : Infinity, queue = []; let busy = 0;
+const lane = first => new Promise(ok => { if (busy < LANES) { busy++; ok(); } else if (first) queue.unshift(ok); else queue.push(ok); }), leave = () => { const next = queue.shift(); if (next) next(); else busy--; };
+/** Makes shaders for a list of objects, a few at a time. done(n): after each. */
+export async function inTurn(L, one, done) { let i = 0, n = 0; const work = async () => { while (i < L.length) { const o = L[i++]; await lane(false); try { await one(o); } finally { leave(); } done?.(++n); await frame(); } }; await Promise.all([work(), work(), work()]); }
 export const brace = (ms = 450) => { hold = Math.max(hold, performance.now() + ms); };
 export const tense = () => performance.now() < hold;
 /** Waits for a moment in which a short stop hurts nobody; never longer than `most` ms. */
@@ -44,7 +49,9 @@ export class Firsts {
   /** L: [object, the material it will wear], one for each new thing. */
   async make(L, scene, first = false) {
     if (!L.length) return; const { renderer: r, camera, finish } = this.G, wear = L.flatMap(([o, m]) => { const as = q => Object.create(o, { material: { value: q } }), d = o.castShadow && o.customDepthMaterial; if (d) { d.side = m.shadowSide ?? [THREE.BackSide, THREE.FrontSide, THREE.DoubleSide][m.side]; d.alphaTest = m.alphaTest; d.map = m.map ?? null; d.alphaMap = m.alphaMap ?? null; } return d ? [as(m), as(d)] : [as(m)]; });
-    await lull(); const t = r.getRenderTarget(); r.setRenderTarget(finish.rt); const p = r.compileAsync({ traverse: f => wear.forEach(f), traverseVisible() {} }, camera, scene); r.setRenderTarget(t); await p; if (!this.on) return; // behind the loading screen everything is drawn soon anyway
+    await lull(); const send = async W => { const t = r.getRenderTarget(); r.setRenderTarget(finish.rt); let p; try { p = r.compileAsync({ traverse: f => W.forEach(f), traverseVisible() {} }, camera, scene); } finally { r.setRenderTarget(t); } await p; };
+    if (QUICK) for (const o of wear) { await lane(first); try { await send([o]); } finally { leave(); } } else await send(wear);
+    if (!this.on) return; // behind the loading screen everything is drawn soon anyway
     await Promise.all(L.map(([o, m]) => new Promise(ok => { const job = () => { if (!seen(o.geometry, m, o)) this.once(o, m, scene); ok(); }; if (first || this.hasty === scene) this.jobs.unshift(job); else this.jobs.push(job); this.go(); })));
   }
   /** One secret drawing of o as it will be, wherever it is kept now. */
