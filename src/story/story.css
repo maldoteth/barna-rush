@@ -173,3 +173,54 @@ body:has(.barca-story[open]) :is(#ui, .story-pin) { visibility:hidden }
   .story-glass { order:0; height:42vh; min-height:0 }
   .story-mirror { object-fit:contain }
 }
+
+
+body.in-business #ui, body.in-business .story-pin { visibility: hidden !important }
+.story-interior[hidden] { display: none }
+.story-interior {
+  position: fixed;
+  inset: 0;
+  z-index: 81;
+  pointer-events: none;
+  color: #fff6e2;
+  font: 600 16px/1.3 var(--font-sans, system-ui);
+  background: linear-gradient(180deg, #090e166b, transparent 19%, transparent 80%, #090e1652);
+  --gutter: clamp(18px, 3.2vw, 52px);
+}
+.story-interior header {
+  position: absolute;
+  top: var(--gutter);
+  left: var(--gutter);
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  text-shadow: 0 2px 6px #000b;
+}
+.story-interior b { letter-spacing: -.04em; font-size: clamp(20px, 2.45vw, 34px) }
+.story-interior header span { font-variant-numeric: tabular-nums; color: #ffe0a2; font-size: 19px }
+.story-interior button {
+  position: absolute;
+  min-height: 46px;
+  padding: 11px 20px;
+  pointer-events: auto;
+  background: #10191ee8;
+  color: inherit;
+  font: inherit;
+  text-shadow: none;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.story-interior .room-exit { top: var(--gutter); right: var(--gutter) }
+.story-interior kbd { color: #ffcf84; margin-left: 9px; font-size: 14px }
+.story-interior .room-use {
+  bottom: var(--gutter);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: pre;
+}
+.story-interior .room-use:enabled { color: #121b22; background: #ffd083 }
+.story-interior button:disabled { opacity: 1; pointer-events: none }
+.story-interior button:enabled:hover { background: #fff3da; color: #121b22 }
+.story-interior button:enabled:hover kbd { color: inherit }
+.story-interior button:focus-visible { outline: 3px solid #fff; outline-offset: 3px }

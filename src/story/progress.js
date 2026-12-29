@@ -1,7 +1,7 @@
 import { district, revenue } from './district.js';
 // Save only choices and checkpoints. Scripts, characters and city geometry stay out of storage.
 export const contacts = {
-  crema: ['Crema Alta', 'Café memberships', 'Mara', 'gracia', '#ffbc77'],
+  crema: ['Crema Alta', 'Cannabis coffeeshop · 18+', 'Mara', 'gracia', '#ffbc77'],
   mesa: ['Mesa Nueve', 'Restaurant', 'Oriol', 'born', '#91e2ba'],
   vuelta: ['Vuelta', 'Street crime', 'Teo', 'rambla', '#ff8976'],
   sal: ['Sal Roja', 'Cocaine trade', 'Inés', 'platja', '#a8bbfe'],

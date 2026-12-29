@@ -9,6 +9,7 @@ export const places = {
   lens:   ['Llum Òptica',         3, 'Eyewear',       'arc',    240, 19, 'Try the frames by the window. Keep what suits you.'],
   ferro:  ['Ferro Yard',         10, 'Gym',           'vila',   410, 31, 'The old warehouse has a new floor and a patient coach.'],
   gel:    ['Lluna Gelat',        19, 'Ice cream bar', 'platja', 540, 42, 'On summer nights the queue stretches to the boats.'],
+  club:   ['Crema Alta',         16, 'Cannabis coffeeshop', 'born', 0, 0, 'Licensed members’ lounge · Adults only'],
   hotel:  ['Hotel Claror',        8, 'Hotel',         'espanya',980, 80, 'Twenty rooms. A little roof garden. The last coach stops outside.'],
 };
 export const slots = ['top', 'bottom', 'shoes', 'cut', 'dye', 'frames'];
@@ -51,7 +52,7 @@ export function district(raw) {
   const deeds = {};
   for (const id of Object.keys(places)) {
     const n = level(raw?.deeds?.[id], 2);
-    if (n) deeds[id] = n;
+    if (n && id !== 'club') deeds[id] = n;
   }
   const closets = leadNames.map((_, i) => {
     const r = raw?.closets?.[i];
@@ -85,7 +86,7 @@ export const price = (s, key) => {
   return s.closets[s.actor].owned.includes(key) ? 0 : Math.ceil(stock[key][2] * (s.deeds[id] ? .75 : 1));
 };
 export const nextClass = (s,id) => [15,35,75][s.closets[s.actor][id]];
-export const deedPrice = (s,id) => (s.deeds[id] || 0) >= 2 ? null : Math.ceil(places[id][4] * (s.deeds[id] ? .75 : 1));
+export const deedPrice = (s,id) => id === 'club' || (s.deeds[id] || 0) >= 2 ? null : Math.ceil(places[id][4] * (s.deeds[id] ? .75 : 1));
 export function transact(s, id, key, atDoor) {
   if (!atDoor || !s.active || s.intro !== 3 || s.cell || s.shop !== id || !valid(places,id)) return false;
   const c = s.closets[s.actor];

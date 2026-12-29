@@ -48,7 +48,8 @@ try {
   const failure = await world.locator('.err').allTextContents();
   assert.deepEqual(failure, []);
   console.log('The compiled light city rendered its mission panel.');
-  await world.locator('.story-entry').click();
+  await world.locator('.barca-story[open]').waitFor();
+  console.log('The first desktop session opened One-way ticket automatically.');
   const pick = name => world.getByRole('button', { name }).click();
   await world.locator('.barca-story[open] header img').evaluate(img => img.decode());
   const paint = () => world.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))));
@@ -155,7 +156,37 @@ try {
   writeFileSync('story-views/Sign.jpg',Buffer.from(board,'base64'));
   await world.waitForFunction(() => window.LDN.play.missions.available() && !window.LDN.play.missions.story.street.status);
   await world.locator('.story-entry').click();
-  await world.locator('dialog h2').filter({ hasText:'Gema Studio' }).waitFor();
+  // Deliver real keyboard events, then advance the game clock deterministically on software WebGL.
+  async function moveInside(key,goal) {
+    await page.keyboard.down(key);
+    const result = await world.evaluate(({key,goal}) => {
+      const room = window.LDN.play.missions.story.room;
+      if (!room?.held.has(key)) throw Error('Room missed ' + key);
+      for (let i=0;i<180 && !room.closed;i++) {
+        if (goal==='inside' && room.z<=2.4 || goal==='use' && room.near) break;
+        room.move(1/30);
+      }
+      room.held.clear();
+      if (!room.closed) { room.move(.025); room.render(); }
+      return { crossed:!!room.crossed, closed:!!room.closed, service:room.near, z:room.z };
+    },{key,goal});
+    await page.keyboard.up(key);
+    return result;
+  }
+  async function walkIn(id,photo,title) {
+    await world.locator('.story-interior[data-place="'+id+'"]').waitFor({timeout:50000});
+    await world.locator('canvas').first().evaluate(() => window.LDN.walk.canvas.focus());
+    const inside = await moveInside('KeyW','inside');
+    assert.ok(inside.crossed && inside.z < 2.5 && !inside.closed,JSON.stringify(inside));
+    await paint();
+    await snapshot(page,photo);
+    const at = await moveInside('KeyW','use');
+    assert.ok(at.service,JSON.stringify(at));
+    await page.keyboard.press('KeyE');
+    await world.locator('dialog h2').filter({hasText:title}).waitFor();
+    console.log('Entered',title,'and used',at.service);
+  }
+  await walkIn('gema','Gema-Studio','Gema Studio');
   await pick(/Copper/);
   await world.locator('dialog .story-mirror[data-ready]').waitFor();
   await paint();
@@ -179,6 +210,36 @@ try {
   });
   console.log('Salon',salon);
   assert.deepEqual(salon,{ euros:9, copper:'copper', tint:1.45, problems:[] });
+  const before = await world.evaluate(() => {
+    const {x,z} = window.LDN.walk.foot.pos;
+    return {x,z};
+  });
+  await page.keyboard.press('Escape');
+  await world.locator('.story-interior[data-place="gema"]').waitFor();
+  assert.ok((await moveInside('KeyS','exit')).closed);
+  const after = await world.evaluate(() => {
+    const {walk,play} = window.LDN, {x,z} = walk.foot.pos;
+    return {x,z,shop:play.missions.story.s.shop, room:!!play.missions.story.room };
+  });
+  assert.equal(after.shop,null);
+  assert.ok(!after.room && Math.hypot(after.x-before.x,after.z-before.z)<.1);
+  // Reuse the loaded pavement for the other thresholds. Each room uses its real geometry and controls.
+  await world.evaluate(() => window.LDN.play.missions.story.board());
+  for (const [id,photo,title] of [
+    ['fil','Clothes','Fil de Nit'],['ring','Gym','Club Llevant'],['tall','Barbers','Tall Barbers'],
+    ['club','Crema-Alta','Crema Alta'],
+  ]) {
+    await world.evaluate(id => {
+      const street = window.LDN.play.missions.story.street;
+      const {x,z} = street.pos;
+      street.doors.set(id,{x,z});
+    },id);
+    await pick(/Shops & training/);
+    if (id==='club') await pick(/More places/);
+    await pick(title);
+    await walkIn(id,photo,title);
+    await pick(/Notebook/);
+  }
   assert.deepEqual(errors, []);
   console.log('Verified the actual story button, walking keys, journal shortcut, hotel check-in, first contact, map and save bridge.');
 } finally { await browser.close(); }

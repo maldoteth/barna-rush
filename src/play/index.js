@@ -6,7 +6,7 @@ const AWAY = new Set(['foot', 'pigeon', 'drive', 'docked']), SPIN = { 180: 'spin
 export class Play {
   /** o: scene ui bike streets props traffic life game sound sky camera I K analog, and mode() act(name) pause() from src/main.js */
   constructor(o) {
-    Object.assign(this, o); const S = this.ui.saved; this.saved = S.play ||= { points: 0, gaps: [], runs: {}, done: [], best: 0 }; const motion = matchMedia('(prefers-reduced-motion: reduce)'); this.cost = 0; this.time = 0;
+    Object.assign(this, o); const S = this.ui.saved; this.firstStory = !S.play; this.saved = S.play ||= { points: 0, gaps: [], runs: {}, done: [], best: 0 }; const motion = matchMedia('(prefers-reduced-motion: reduce)'); this.cost = 0; this.time = 0;
     this.hud = new Hud(this.ui.root); this.cards = new Cards(this.ui.root); this.score = new Score(); this.score.total = this.saved.points; this.day = new Day(this.sky, S); this.fx = new Fx(this.scene, this.streets); this.course = new Course(this); this.course.build();
     this.keys = new Keys({ riding: () => this.mode() === 'ride', afoot: () => this.mode() === 'foot', driving: () => this.mode() === 'drive', act: k => this.press(k), pause: () => this.pause(), K: this.K, analog: this.analog, down: k => this.tricks.taps.add(k), look: (x, y) => { this.I.looking = !!(x || y); if (x || y) { this.bike.look += x * -.05; this.bike.camPitch = Math.max(-1, Math.min(1.1, this.bike.camPitch - y * .03)); } } });
     this.tricks = new Tricks({ B: this.bike, streets: this.streets, course: this.course, traffic: this.traffic, score: this.score, held: this.keys.held, fx: this.fx, calm: motion.matches });

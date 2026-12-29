@@ -62,7 +62,7 @@ export class Missions {
     addEventListener('keydown', e => {
       if (e.key !== '0' && e.code !== 'Digit0' && e.code !== 'Numpad0') return;
       if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.target.isContentEditable || e.target.closest?.('input, textarea, select')) return;
-      if (this.story?.dialog.open || !this.available()) return;
+      if (this.story?.dialog.open || this.story?.room || !this.available()) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       this.journal();
@@ -151,9 +151,11 @@ export class Missions {
   show(mode) {
     const rows = MISSIONS[mode];
     this.play.hud.show(this.panel, !!rows);
-    if (rows && this.play.saved.story?.active && !this.restored && this.available()) {
+    const fresh = this.play.firstStory && !this.play.saved.story;
+    if (rows && (fresh || this.play.saved.story?.active) && !this.restored && this.available() && !this.loading) {
       this.restored = true;
-      this.journal(true);
+      this.play.firstStory = false;
+      this.journal(!fresh);
     }
     if (!rows || this.mode === mode && !this.changed) return;
     const [, heading, list] = this.panel.children;

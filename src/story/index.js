@@ -1,6 +1,6 @@
 import { icon } from './icons.js';
 import { places, outfit, leadNames as leads, revenue } from './district.js';
-import { cityGuide, counter, enterShop } from './shops.js';
+import { cityGuide, enterShop, enterDoor } from './shops.js';
 import { on } from '../play/bus.js';
 import { PEOPLE } from '../together/people.js';
 import { contacts, homes, read, chapter, launch, current, miss, advance, buyHome } from './progress.js';
@@ -123,7 +123,7 @@ export class Story {
     this.sync();
   }
   frame(dt, seen) {
-    if (!this.s.active || this.dialog.open) return;
+    if (!this.s.active || this.dialog.open || this.room || this.entering) return;
     const p = this.p;
     if (!seen || document.hidden || !['ride', 'foot', 'drive'].includes(p.mode()) ||
         p.walk.foot.ask.open || p.walk.foot.away || p.drive.races.state || p.drive.taxi.on ||
@@ -185,13 +185,15 @@ export class Story {
     if (this.trying) { this.trying = false; this.wear(); }
     this.dialog.close();
     this.dialog.replaceChildren();
-    this.p.A.sleep(false);
+    if (this.room) this.room.resume();
+    else this.p.A.sleep(false);
     this.p.walk.canvas.focus();
     this.save();
   }
   view(tag, title, copy, id, photo = 'arc') {
     const { dialog: d, s, p } = this;
     this.serial++;
+    this.room?.pause();
     if (!d.open) {
       p.walk.unlock();
       p.A.release();
@@ -213,7 +215,7 @@ export class Story {
     el(strip, 'span', s.intro ? leads[s.actor] + '  +  ' + leads[1 - s.actor] + '     €' + s.euros : 'KARL  +  JINNY');
     const exit = el(strip, 'button');
     icon(exit,'close',24);
-    exit.setAttribute('aria-label', 'Back to the street');
+    exit.setAttribute('aria-label', this.room ? 'Back to the room' : 'Back to the street');
     exit.onclick = () => this.close();
     el(banner, 'small', tag);
     el(banner, 'h2', title).id = 'barca-scene';
@@ -237,6 +239,7 @@ export class Story {
     return b;
   }
   open() {
+    if (this.room || this.entering) return;
     const s = this.s;
     if (!s.active && s.intro >= 2) {
       this.view('Saved checkpoint', 'Back to Barcelona', 'Resume your story with your shared wallet, homes and contacts.');
@@ -256,7 +259,7 @@ export class Story {
         this.sync();
         return this.board(true);
       }
-      if (s.shop) return counter(this);
+      if (s.shop) return enterDoor(this);
       if (s.visiting) return this.rest();
       return this.talk();
     }
@@ -267,7 +270,7 @@ export class Story {
   arrival() {
     const s = this.s;
     if (!s.intro) {
-      this.view('BCN   /   Arrivals    22∶40', 'One-way ticket', 'Karl, 21, finds their two bags on the last carousel. Jinny, 19, finds €28 between them. Through the airport glass, a coach is pulling away. “Race you to the next one.”', null, 'espanya');
+      this.view('Barcelona   /   18+   /   Crime, cannabis and adult work', 'One-way ticket', 'Karl, 21, finds their two bags on the last carousel. Jinny, 19, finds €28 between them. Through the airport glass, a coach is pulling away. “Race you to the next one.”', null, 'espanya');
       for (const [actor, name] of leads.entries()) this.action('Start as ' + name, () => {
         s.actor = actor;
         s.intro = 1;
@@ -298,6 +301,7 @@ export class Story {
     }, 'Jinny gets 20% longer on timed legs. Karl earns €10 per escape.');
   }
   board(first = false) {
+    this.room?.exit();
     const { s, job } = this;
     const copy = s.shop ? 'Visit ' + places[s.shop][0] + ' on foot. Press 0 near the door to go in. Your other jobs are paused.' : s.visiting ? 'Come home on foot. Press 0 at the door to rest together before the next job.' : first ? 'At the hostel Mara deals five business cards across the breakfast table. Oriol needs a full terrace. Teo and Inés speak in whispers. Fatima circles a number in red. Pick a contact. You can come back to the others.'
       : s.intro === 2 ? 'Follow the gold flag west. Stop at the hostel on foot and press 0 to meet the neighbours.'

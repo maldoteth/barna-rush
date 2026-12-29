@@ -97,7 +97,7 @@ try {
   for (const [first, second] of [
     [/night window/, /Rotate it/],
     [/Measure the counter/, /Put the reps/],
-    [/guarantee your wage/, /Serve the hillside/],
+    [/guarantee your wage/, /Present the hillside/],
     [/original customers/, /Open the first flight/],
   ]) {
     await close();

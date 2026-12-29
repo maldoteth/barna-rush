@@ -1,4 +1,5 @@
-import { places, stock, price, directions, transact, revenue, change, outfit } from '../src/story/district.js';
+import { stepInside, service } from '../src/story/floor.js';
+import { places, stock, price, deedPrice, directions, transact, revenue, change, outfit } from '../src/story/district.js';
 import { wearable } from '../src/together/people.js';
 import { gait } from '../src/play/gait.js';
 import test from 'node:test';
@@ -359,4 +360,30 @@ test('lead motion remains finite at rest, in turns and across the sprint cycle',
     }
   }
   assert.notDeepEqual(gait({ actor: 0, t: 2 }).face,gait({ actor: 1, t: 2 }).face);
+});
+
+
+test('a shop has a walkable threshold and a solid counter even for a long frame', () => {
+  const room = { solids:[[0,-3.18,3.62,.96]], stops:[[0,-2.29,'Counter'],[2,1,'Chair']] };
+  const entry = stepInside(room,0,5.42,0,-3);
+  assert.ok(entry.z < 4 && entry.z > 2);
+  assert.equal(service(room,entry.x,entry.z),null);
+  const stopped = stepInside(room,0,entry.z,0,-12);
+  assert.ok(stopped.z > -2.47 && stopped.z < -2.35);
+  assert.equal(service(room,stopped.x,stopped.z),'Counter');
+  assert.equal(service(room,1.3,1.2),'Chair');
+  assert.ok(stepInside(room,2,2,0,6).z <= 4.02);
+  assert.ok(stepInside(room,0,2,0,4).z > 5.1);
+  assert.ok(stepInside(room,0,5,4,0).x < 1);
+});
+
+test('Crema Alta is a story partnership and has no free deed', () => {
+  const s = start();
+  assert.equal(Object.keys(places).length,11);
+  assert.equal(directions(s,'club'),true);
+  assert.equal(deedPrice(s,'club'),null);
+  assert.equal(transact(s,'club','property',true),false);
+  assert.equal(restore({...s,deeds:{club:1}}).deeds.club,undefined);
+  assert.equal(restore(s).shop,'club');
+  assert.equal(Object.keys(places).filter(id => deedPrice(s,id)>0).length,10);
 });

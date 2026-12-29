@@ -52,6 +52,7 @@ let waterMirror, port, firsts, cells, horizon, farGround, workingPort, press, mo
 const I = { steer: 0, go: false, brake: false, brakeHeld: 0, sprint: false, skid: false, hop: false, back: false, looking: false }, K = {}, analog = { steer: 0 };
 
 const A = {
+  indoorRenderer: () => renderer,
   // A single frame of the fitted player, using the current city and lighting.
   // Never start a second render loop or leave the play camera in portrait mode.
   portrait(out, close, angle) {

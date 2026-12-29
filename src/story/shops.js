@@ -14,18 +14,19 @@ const text = (node, tag, copy) => {
 };
 
 export function cityGuide(b, page = 0) {
+  b.room?.exit();
   const s = b.s, n = Object.keys(s.deeds).length, keys = Object.keys(places);
   b.view(n ? 'Barcelona   /   ' + n + (n === 1 ? ' deed' : ' deeds') + '   /   €' + revenue(s) + ' per job' : 'Barcelona',
     page ? 'Across the city' : 'Shops & training', '', null, page ? 'espanya' : 'born');
   b.choices.classList.add('shop-list');
-  for (const id of keys.slice(page * 5, page * 5 + 5)) {
+  for (const id of keys.slice(page * 5, page ? undefined : 5)) {
     const [name, place, type,,, rent] = places[id];
     const owned = s.deeds[id], here = b.street.nearShop() === id;
     b.action(name, () => {
       if (!directions(s,id)) return;
       b.wear();
       b.sync();
-      if (atDoor(b,id)) return counter(b);
+      if (atDoor(b,id)) return enterDoor(b);
       b.street.track();
       b.close();
     }, type + '   ·   ' + locationName(place) + (here ? '   ·   Enter' : '') + (owned ? '   ·   +€' + rent * owned : ''), owned ? '#98e5bd' : '#f1c376');
@@ -38,10 +39,36 @@ export function enterShop(b, id) {
   if (!directions(b.s, id)) return;
   b.wear();
   b.sync();
-  if (atDoor(b, id)) counter(b);
+  if (atDoor(b, id)) enterDoor(b);
   else b.board();
 }
+export async function enterDoor(b) {
+  if (!b.p.A.indoorRenderer || b.room) return counter(b);
+  if (b.entering) return;
+  const id = b.s.shop;
+  if (!atDoor(b,id)) return;
+  b.entering = true;
+  b.close();
+  b.p.walk.unlock();
+  b.p.A.release();
+  b.p.A.sleep(true);
+  try {
+    const { Interior } = await import('./interior.js');
+    await b.p.wardrobe.done;
+    if (!atDoor(b,id) || b.dialog.open) return;
+    b.room = new Interior(b,id,() => counter(b));
+    b.room.start();
+  } catch (error) {
+    b.room?.exit();
+    console.error('Shop entrance',error);
+    b.p.ui.toast('Couldn’t open the room','Press 0 to try again.', '', 3000);
+  } finally {
+    b.entering = false;
+    if (!b.room && !b.dialog.open) b.p.A.sleep(false);
+  }
+}
 function leave(b) {
+  b.room?.exit();
   b.s.shop = null;
   b.sync();
   b.close();
@@ -56,6 +83,18 @@ export function counter(b, message) {
     if (shop !== id) continue;
     const cost = price(s,key);
     b.action(label, () => fitting(b,key), c.worn[slot] === key ? 'Wearing' : cost ? 'Try on   ·   €' + cost : 'Owned   ·   Wear for free', face(slot) ? '#f0b5ac' : '#a6d9fc');
+  }
+  if (id === 'club') {
+    const t = s.tracks.crema;
+    b.action(t.done === 5 ? 'Work a shift' : t.job ? 'Resume with Mara' : 'Meet Mara', () => {
+      b.room?.exit();
+      s.shop = null;
+      b.sync();
+      b.preview('crema');
+    }, t.done >= 3 ? 'Co-owner' : 'Membership desk');
+    b.action('Leave Crema Alta', () => leave(b));
+    b.action('Notebook', () => b.board());
+    return;
   }
   if (training.includes(id)) {
     const cost = nextClass(s,id), skill = id === 'ring' ? 'Endurance' : 'Recovery';
@@ -110,7 +149,8 @@ async function mirror(b, close, key) {
   }
   function show() {
     try {
-      b.p.A.portrait(c,close,angle);
+      if (b.room) b.room.portrait(c,close,angle);
+      else b.p.A.portrait(c,close,angle);
       wait.hidden = true;
     } catch {
       row.remove();
