@@ -17,17 +17,19 @@ const boot = readFileSync('src/arcade/boot.js', 'utf8');
 function city() {
   const pos = { x: 0, z: 0 }, button = document.querySelector('#journal');
   const gps = { add() {}, remove() {}, set(g) { this.target = g; }, clear() { this.target = null; } };
+  let mode = 'foot';
   const play = {
-    saved: JSON.parse(localStorage.getItem('city') || '{}'), mode: () => 'foot',
+    saved: JSON.parse(localStorage.getItem('city') || '{}'), mode: () => mode, bike: { pos, v: 0, yaw: 0 },
     ui: { root: document.body, save() { localStorage.setItem('city', JSON.stringify(play.saved)); }, toast() {} },
     walk: { gps: () => gps, foot: { pos, yaw: 0 }, canvas: document.querySelector('canvas'), unlock() {} },
     wardrobe: { costume(person) { document.body.dataset.role = person?.person || ''; } },
-    drive: { taxi: {} }, game: {}, streets: { nearest: () => null }, sound: { found() {} },
+    drive: { taxi: {}, body: { speed: 0, yaw: 0 } }, game: {}, streets: { nearest: () => null }, sound: { found() {} },
     A: { release() {}, sleep(on) { document.body.dataset.paused = String(on); } }, K: {},
   };
   const story = new BarcaBook.Story(play, button);
   button.onclick = () => story.open();
   document.querySelector('#arrive').onclick = () => {
+    mode = story.step.mode || 'foot';
     Object.assign(pos, story.street.target);
     story.open();
   };
@@ -50,7 +52,8 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true });
 try {
   const page = await browser.newPage({ viewport: { width: 1100, height: 800 }, reducedMotion: 'reduce' });
   page.setDefaultTimeout(6000);
-  page.on('pageerror', e => console.error(e.message));
+  const errors = [];
+  page.on('pageerror', e => { errors.push(e.message); console.error(e.message); });
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.hostname !== 'barca.test' || !['/', '/city'].includes(url.pathname)) return route.abort();
@@ -84,9 +87,54 @@ try {
   await press(/Back to the notebook/);
   const title = await frame.locator('dialog header').innerText();
   assert.ok(title.includes('€48'), title);
+  await press(/Postcards for two/);
+  await press(/Barceloneta beach/);
+  await press(/All postcards/);
+  await press(/Notebook/);
+  await press(/Crema Alta/);
+  await press(/Take the job/);
+  for (const [first, second] of [
+    [/night window/, /Rotate it/],
+    [/Measure the counter/, /Put the reps/],
+    [/guarantee your wage/, /Serve the hillside/],
+    [/original customers/, /Open the first flight/],
+  ]) {
+    await close();
+    await arrive();
+    await press(first);
+    await close();
+    await arrive();
+    await press(second);
+    if (await frame.locator('dialog h2').innerText() === 'Flight CA 001') break;
+    await press(/Next chapter/);
+    await press(/Take the job/);
+  }
+  assert.match(await frame.locator('dialog section p').innerText(), /Crema Air takes off/);
+  await press(/Back to the notebook/);
+  await press(/Mesa Nueve/);
+  await press(/Take the job/);
+  await close();
+  await arrive();
+  await press(/garden table/);
+  await close();
+  await arrive();
+  await press(/street level/);
+  const ticket = frame.locator('.story-ticket li');
+  await ticket.first().waitFor();
+  const dishes = await ticket.allTextContents();
+  assert.equal(dishes.length, 3);
+  await press(/Turn the ticket/);
+  await press(dishes[1]);
+  await press(/Turn the ticket/);
+  for (const dish of dishes) await press(dish);
+  await press(/Back to the notebook/);
   await press(/Home & free roam/);
+  await press(/Move to The Raval flat/);
+  await press(/Move to The roof/);
+  assert.match(await frame.locator('dialog h2').innerText(), /Gràcia/);
   await press(/Explore as my own character/);
   assert.equal(await frame.locator('body').getAttribute('data-paused'), 'false');
   assert.equal(await frame.locator('body').getAttribute('data-role'), '');
-  console.log('Passed arrival, switching, first job, retry, exit, reload, second sale and free roam.');
+  assert.deepEqual(errors, []);
+  console.log('Passed arrival, switching, retry, exit, reload, all five Crema chapters, the airline ending, table service, both home upgrades and free roam.');
 } finally { await browser.close(); }

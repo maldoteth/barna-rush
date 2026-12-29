@@ -111,3 +111,20 @@
 .story-ticket li { padding: 10px; background: #faefd7; color: #24292c; font-size: 15px; font-weight: 720; border-bottom: 3px dashed #c3ad80 }
 .story-ticket li::before { display: block; counter-increment: seat; content: 'SEAT  0' counter(seat); font: 800 11px/1.6 monospace; color: #726452 }
 .story-ticket .served { background: #93dfb8 }
+
+.story-stamps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+.story-stamps button:not(:last-child) {
+  position: relative; isolation: isolate; overflow: hidden; min-height: 100px;
+  border: 1px dashed #fff8; align-items: end; padding: 14px; grid-template-columns: 26px 1fr;
+}
+.story-stamps img { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; filter: grayscale(1); opacity: .35 }
+.story-stamps .collected img { filter: none; opacity: .94 }
+.story-stamps .collected { border: 3px solid #fff3da }
+.story-stamps button:not(:last-child)::after {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(180deg, #0d111608, #0e171cf5 94%);
+}
+.story-stamps button:not(:last-child):is(:hover, :focus-visible) { color: #fff; outline: 2px solid #ffcc6d; outline-offset: 1px }
+.story-stamps button:not(:last-child) i { display: none }
+.story-stamps button:last-child { grid-column: 1 / -1 }
+@media (max-width: 520px) { .story-stamps { grid-template-columns: 1fr } }

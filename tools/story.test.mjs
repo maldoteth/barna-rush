@@ -2,6 +2,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import assert from 'node:assert/strict';
+import { cards, collected, discover } from '../src/story/postcards.js';
 import { tickets } from '../src/story/service.js';
 import { Street } from '../src/story/street.js';
 import { PerspectiveCamera } from 'three';
@@ -254,4 +255,21 @@ test('city markers respect other goals, distance, travel mode and braking at eve
     if (original === undefined) delete globalThis.document;
     else globalThis.document = original;
   }
+});
+
+
+test('postcard discoveries require a street visit and only pay once across reloads', () => {
+  let s = start();
+  s.active = false;
+  assert.equal(discover(s, cards[0]), undefined);
+  s.active = true;
+  assert.equal(discover(s, { x: 90000, z: 90000 }), undefined);
+  for (const [i, card] of cards.entries()) {
+    assert.ok(readFileSync(new URL('../public/data/spawn/' + card.photo + '.webp', import.meta.url)).length);
+    assert.equal(discover(s, card).full, i === cards.length - 1);
+    s = restore(s);
+    assert.equal(collected(s), i + 1);
+    assert.equal(discover(s, card), undefined);
+  }
+  assert.equal(s.euros, 103);
 });

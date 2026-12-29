@@ -20,7 +20,15 @@ try {
     addEventListener('message', e => {
       if (e.data.source !== 'barca') return;
       if (e.data.type === 'load') e.source.postMessage({ source: 'arcade-save', data: null }, '*');
-      if (e.data.type === 'save') document.body.dataset.saved = String(e.data.data.length);
+      if (e.data.type === 'save') {
+        document.body.dataset.saved = String(e.data.data.length);
+        for (const [, v] of JSON.parse(e.data.data)) {
+          try {
+            const story = JSON.parse(v)?.play?.story;
+            if (story) document.body.dataset.focus = story.focus || '';
+          } catch { /* Other keys can be plain text. */ }
+        }
+      }
     });
   </script><iframe width="880" height="600" sandbox="allow-scripts allow-pointer-lock" src="https://barca.test/index.html?light"></iframe>`;
   await page.route('**/*', route => {
@@ -43,20 +51,34 @@ try {
   const pick = name => world.getByRole('button', { name }).click();
   await pick(/Start as Karl/);
   await pick(/Find Hostal Duna/);
-  await world.evaluate(async () => {
-    const { walk, play } = window.LDN;
+  const start = await world.evaluate(async () => {
+    const { walk, play, streets } = window.LDN;
     const target = play.missions.story.street.target;
-    await walk.set(target.x, target.z, 0);
+    for (let i = 0; i < 12; i++) {
+      const yaw = i * Math.PI / 6;
+      const p = { x: target.x - Math.sin(yaw) * 4, z: target.z + Math.cos(yaw) * 4 };
+      if (streets.resolve({ ...p }, .5) || streets.bumpPosts({ ...p }, .5)) continue;
+      await walk.set(p.x, p.z, yaw);
+      return p;
+    }
   });
-  await world.waitForFunction(() => window.LDN.play.missions.available() && !window.LDN.play.missions.story.street.status);
-  await world.locator('.story-entry').click();
+  assert.ok(start);
+  await world.waitForFunction(() => window.LDN.play.missions.available() && window.LDN.play.mode() === 'foot');
+  await page.keyboard.down('w');
+  try {
+    await world.waitForFunction(({ x, z }) => {
+      const p = window.LDN.walk.foot.pos;
+      return Math.hypot(p.x - x, p.z - z) > .6 && !window.LDN.play.missions.story.street.status;
+    }, start);
+  } finally { await page.keyboard.up('w'); }
+  await page.keyboard.press('0');
   await pick(/Crema Alta/);
   await pick(/Take the job/);
   await page.keyboard.press('Escape');
   await world.waitForFunction(() => window.LDN.play.saved.story?.focus === 'crema' &&
     window.LDN.gps.blips.get('story-contact')?.label === 'Eli');
-  await page.waitForFunction(() => Number(document.body.dataset.saved) > 0);
+  await page.waitForFunction(() => document.body.dataset.focus === 'crema' && Number(document.body.dataset.saved) > 0);
   assert.ok(Number(await page.locator('body').getAttribute('data-saved')) < 200000);
   assert.deepEqual(errors, []);
-  console.log('Verified the actual story button, hotel check-in, first contact, map and save bridge.');
+  console.log('Verified the actual story button, walking keys, journal shortcut, hotel check-in, first contact, map and save bridge.');
 } finally { await browser.close(); }

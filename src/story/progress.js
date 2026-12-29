@@ -19,7 +19,7 @@ export function read(raw) {
     euros: clip(raw?.euros, 99999999, 28), home: clip(raw?.home, 2), tracks: {},
     focus: Object.hasOwn(contacts, raw?.focus) ? raw.focus : null,
     cell: !!raw?.cell, visiting: !!raw?.visiting, rested: !!raw?.rested,
-    meals: clip(raw?.meals, 99999),
+    meals: clip(raw?.meals, 99999), album: clip(raw?.album, 63),
     resume: [raw?.resume?.x, raw?.resume?.z, raw?.resume?.yaw].every(Number.isFinite)
       ? { x: raw.resume.x, z: raw.resume.z, yaw: raw.resume.yaw } : null,
   };

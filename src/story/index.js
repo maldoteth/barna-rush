@@ -2,6 +2,7 @@ import { on } from '../play/bus.js';
 import { PEOPLE } from '../together/people.js';
 import { contacts, homes, read, chapter, launch, current, miss, advance, buyHome } from './progress.js';
 import { Street, locationName } from './street.js';
+import { cards, collected, discover } from './postcards.js';
 import './story.css';
 
 const scripts = {
@@ -134,7 +135,19 @@ export class Story {
       }
     }
     this.elapsed += dt;
-    if (this.elapsed >= .2) { this.elapsed = 0; this.label(); }
+    if (this.elapsed >= .2) {
+      this.elapsed = 0;
+      this.label();
+      const found = discover(this.s, this.street.pos);
+      if (found) {
+        const { card, full } = found, gps = this.street.gps;
+        if (gps.target?.kind === 'postcard' && gps.target.id === card.photo) gps.clear();
+        this.save();
+        p.sound.found();
+        p.ui.toast(full ? 'Album complete  ·  +€75' : 'Postcard ' + collected(this.s) + '/' + cards.length,
+          card.title + '  ·  ' + card.name, 'Read it in the notebook under Home & free roam.', 4800);
+      }
+    }
   }
   label() {
     const { s, button, job } = this;
@@ -291,6 +304,7 @@ export class Story {
     }
     this.swap();
     this.action('Home & free roam', () => this.home(), homes[s.home][0] + (s.rested ? ' · Rested' : ''));
+    if (s.intro === 3 && !this.street.step) this.albumLink();
   }
   async preview(id) {
     const [title, trade, name] = contacts[id], t = this.s.tracks[id];
@@ -389,6 +403,35 @@ export class Story {
     }
     if (choice.dawn || result.complete && id === 'alba') this.dialog.classList.add('dawn');
   }
+  albumLink() {
+    this.action('Postcards for two', () => this.album(), collected(this.s) + '/' + cards.length + '   ·   Find new memories around Barcelona', '#92d5db');
+  }
+  album() {
+    const s = this.s, full = collected(s) === cards.length;
+    this.view('Karl + Jinny    /    ' + collected(s) + ' of ' + cards.length, 'Postcards for two',
+      full ? 'A local printer buys six little stories for €75. On the first copy, under the space for the address, Jinny writes one word. Home.'
+        : 'Visit each place in story mode to fill the album and earn €75. Pick a stamp to plan your next stop.', null, 'platja');
+    this.choices.classList.add('story-stamps');
+    for (const [i, card] of cards.entries()) {
+      const owned = s.album & (1 << i);
+      const b = this.action(card.name, () => {
+        this.view(card.name + '    /    BCN 0' + (i + 1), owned ? card.title : 'An empty page',
+          owned ? 'Karl   “' + card.karl + '”' : 'Get within 55 metres of ' + card.name + ' to unlock this postcard.', null, card.photo);
+        if (owned) el(this.choices, 'p', 'Jinny   “' + card.jinny + '”');
+        else this.action('Mark on the map', () => {
+          this.street.gps.set({ x: card.x, z: card.z, name: card.name, kind: 'postcard', id: card.photo, r: 45 });
+          this.close();
+        }, 'Replaces directions only. Active job timers keep running.');
+        this.action('All postcards', () => this.album());
+        this.action('Notebook', () => this.board());
+      }, owned ? card.title : 'Visit to collect');
+      b.classList.toggle('collected', !!owned);
+      const image = el(b, 'img');
+      image.alt = '';
+      image.src = './data/spawn/' + card.photo + '.webp';
+    }
+    this.action('Notebook', () => this.board());
+  }
   rest() {
     const s = this.s, lines = conversations[s.home];
     s.visiting = false;
@@ -412,11 +455,13 @@ export class Story {
       this.sync();
       this.close();
     }, 'Pause the current job. Rest together to get more time on your next route.');
+    if (s.intro === 3) this.albumLink();
     const next = homes[s.home + 1];
     if (next) this.action('Move to ' + next[0] + '   ·   €' + next[1], () => {
       if (buyHome(s)) { this.sync(); this.home(); }
     }, next[2]).disabled = next[1] > s.euros;
     this.action('Explore as my own character', () => {
+      if (this.street.gps.target?.kind === 'postcard') this.street.gps.clear();
       s.active = false;
       this.wear();
       this.sync();

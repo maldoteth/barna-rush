@@ -12,9 +12,11 @@ Choose a contact in the notebook. Each has five chapters and a repeatable shift.
 
 The story includes adult themes, fictional crime, drug dealing and off-screen escort work. Free roam remains available without starting the story.
 
+Explore the six locations in **Postcards for two** to read Karl and Jinny’s notes. Select a missing postcard to get directions. The collection stays in your notebook and earns €75 when complete.
+
 ## Checks
 
-The build checks chapter progression, earning, route switching, street markers and Arcade checkpoints. The separate browser check in `tools/story-frame.mjs` uses installed Chrome and a sandboxed frame with simulated street positions.
+The build checks chapter progression, earning, route switching, street markers and Arcade checkpoints. The separate browser check in `tools/story-frame.mjs` uses installed Chrome and a sandboxed frame with simulated street positions. It plays all five café chapters, reloads after a sale, runs a dinner service and buys both homes. The compiled game check in `tools/story-city.mjs` loads the light city, places the player by the hostel and tests movement, check-in, navigation and the save sent to the Arcade.
 
 ## Where it comes from
 
