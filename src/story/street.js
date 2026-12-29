@@ -11,14 +11,17 @@ const modes = { foot: 'On foot · Z', ride: 'By bike · Z', drive: 'By car · N'
 export const locationName = place => STARTS[place][0];
 
 // Stand an adult from the local cast on a clear pavement next to a known starting street.
-function position(streets, place, pavement) {
+function position(streets, place, pavement, shop = false) {
   const [, lat, lon] = STARTS[place], [x, z] = project(lat, lon);
   const road = streets.nearest(x, z, 55, 7);
   if (!road) return { x, z };
   const { e, s, dx, dz } = road;
-  if (pavement) for (const sd of [1, -1]) for (const width of [1.8, 2.8, 4]) {
+  // Many named locations sit in the middle of an intersection. Look either
+  // way along that block for a clear shop entrance before using the road.
+  const offsets = shop ? [0,5,-5,9,-9,14,-14,20,-20,26,-26] : [0];
+  if (pavement) for (const u of offsets) for (const sd of [1,-1]) for (const width of [1.8,2.8,4]) {
     const off = streets.w[e] / 2 + width;
-    const q = { x: road.x - dz * sd * off, z: road.z + dx * sd * off };
+    const q = { x: road.x + dx*u - dz*sd*off, z: road.z + dz*u + dx*sd*off };
     if (streets.surface(q.x, q.z) < 1 || streets.resolve({ ...q }, .45) || streets.bumpPosts({ ...q }, .35)) continue;
     return { ...q, e, s, sd, dx, dz, dir: 1, off: width, sp: 1.15 };
   }
@@ -54,7 +57,7 @@ export class Street {
     return null;
   }
   door(id) {
-    if (!this.doors.has(id)) this.doors.set(id, position(this.play.streets,places[id][1],true));
+    if (!this.doors.has(id)) this.doors.set(id, position(this.play.streets,places[id][1],true,true));
     return this.doors.get(id);
   }
   frontage() {

@@ -125,14 +125,15 @@ try {
   await snapshot(page, 'Shops');
   await pick(/Gema Studio/);
   await world.waitForFunction(() => window.LDN.play.missions.story.street.step?.shop === 'gema');
-  await world.evaluate(async () => {
+  const entrance = await world.evaluate(async () => {
     const { walk, play } = window.LDN;
     const street = play.missions.story.street;
     const target = street.target;
     await walk.set(target.x,target.z,0);
     street.frontage();
-    console.log('Salon pavement',target.e != null,street.board?.id);
+    return { pavement:target.e != null, sign:street.board?.id };
   });
+  console.log('Gema Studio entrance', entrance);
   await world.waitForFunction(() => window.LDN.play.missions.available() && !window.LDN.play.missions.story.street.status);
   await world.locator('.story-entry').click();
   await world.locator('dialog h2').filter({ hasText:'Gema Studio' }).waitFor();

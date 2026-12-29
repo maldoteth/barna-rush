@@ -58,9 +58,11 @@ const A = {
     const hero = bike.hero, p = hero.root.position, lens = camera.clone();
     const a = walk.foot.yaw + angle, dist = close ? 1.3 : 3.52;
     const was = hero.on, first = !!hero.fabric.stir.uEyes.value;
+    let restore;
     try {
       hero.eyes(false);
       hero.show(true);
+      restore = walk.foot.fittingPose();
       hero.face.follow(0);
       lens.position.set(p.x + Math.sin(a) * dist, p.y + (close ? 1.57 : 1.08), p.z - Math.cos(a) * dist);
       lens.fov = close ? 27 : 35;
@@ -77,6 +79,7 @@ const A = {
       out.dataset.ready = 'true';
     } finally {
       finish.blank = true;
+      restore?.();
       hero.eyes(first);
       hero.show(was);
     }

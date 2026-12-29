@@ -14,9 +14,8 @@ const text = (node, tag, copy) => {
 
 export function cityGuide(b, page = 0) {
   const s = b.s, n = Object.keys(s.deeds).length, keys = Object.keys(places);
-  b.view('Barcelona   /   ' + n + ' deeds   /   €' + revenue(s) + ' per job',
-    page ? 'Across the city' : 'Shops & training',
-    'Walk up to a door and press 0. Choosing directions pauses your current job. Both partners share the takings.', null, page ? 'espanya' : 'born');
+  b.view(n ? 'Barcelona   /   ' + n + (n === 1 ? ' deed' : ' deeds') + '   /   €' + revenue(s) + ' per job' : 'Barcelona',
+    page ? 'Across the city' : 'Shops & training', '', null, page ? 'espanya' : 'born');
   b.choices.classList.add('shop-list');
   for (const id of keys.slice(page * 5, page * 5 + 5)) {
     const [name, place, type,,, rent] = places[id];
@@ -30,8 +29,8 @@ export function cityGuide(b, page = 0) {
       b.close();
     }, type + '   ·   ' + locationName(place) + (here ? '   ·   Enter' : '') + (owned ? '   ·   +€' + rent * owned : ''), owned ? '#98e5bd' : '#f1c376');
   }
-  b.action(page ? 'Barber, clothes, salon, shoes & gym' : 'Tailor, glasses, gym, gelato & hotel', () => cityGuide(b,1-page), page ? '1 / 2' : '2 / 2');
-  b.action('My wardrobe', () => closet(b), leadNames[s.actor] + '   ·   ' + s.closets[s.actor].owned.length + ' purchases');
+  b.action(page ? 'Previous places' : 'More places', () => cityGuide(b,1-page), page ? '1 / 2' : '2 / 2');
+  b.action('My wardrobe', () => closet(b), leadNames[s.actor]);
   b.action('Notebook', () => b.board());
 }
 export function enterShop(b, id) {
@@ -59,7 +58,7 @@ export function counter(b, message) {
   }
   if (training.includes(id)) {
     const cost = nextClass(s,id), skill = id === 'ring' ? 'Endurance' : 'Recovery';
-    b.action(skill + '   ·   ' + c[id] + '/3', () => exercise(b,id),
+    b.action(skill + (c[id] ? '   ·   ' + c[id] + '/3' : ''), () => exercise(b,id),
       (id === 'ring' ? 'Sprint for longer' : 'Regain stamina faster') + (cost ? '   ·   €' + cost + ' on completion' : '   ·   Free practice'), '#a6ebc6');
   }
   const cost = deedPrice(s,id);
@@ -131,14 +130,14 @@ async function mirror(b, close, key) {
 function fitting(b,key) {
   const { s } = b, [id,slot,,label] = stock[key], cost = price(s,key);
   b.view(places[id][0] + '   /   ' + leadNames[s.actor], label,
-    cost ? 'Try it here. Pay only if you decide to keep it.' : 'Yours to wear whenever you like.', null, places[id][3]);
+    '', null, places[id][3]);
   canBuy(b.action(cost ? 'Buy & wear   ·   €' + cost : 'Wear it', () => {
     if (!transact(s,id,key,atDoor(b,id))) return;
     b.trying = false;
     b.wear();
     b.save();
     counter(b, label + ' is now in ' + leadNames[s.actor] + '’s wardrobe.');
-  }, cost > s.euros ? 'Earn another €' + (cost - s.euros) : 'Balance afterwards   ·   €' + (s.euros - cost)),cost,s);
+  }, cost > s.euros ? 'Earn another €' + (cost - s.euros) : cost ? '€' + (s.euros - cost) + ' left' : ''),cost,s);
   b.action('Try something else', () => counter(b));
   b.action('Leave the shop', () => leave(b));
   mirror(b,face(slot),key);
@@ -174,7 +173,7 @@ function exercise(b,id) {
     requestAnimationFrame(move);
   }
   requestAnimationFrame(move);
-  const hit = b.action('Train   ·   0/3', () => {
+  const hit = b.action('Train', () => {
     const now = performance.now();
     if (now - last < speed * .55) return;
     last = now;

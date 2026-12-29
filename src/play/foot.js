@@ -211,6 +211,15 @@ export class Foot {
   duck(cam) { const q = cam.position, C = this.car, F = C ? C.floor : this.floor, a = C ? this.inside(C, q.x, q.z, this.y) : { x: q.x, y: this.y, z: q.z }, o = this.y - a.y, p = F.piece(a.x, a.z, a.y + 1.2) || F.piece(C ? this.at.x : this.pos.x, C ? this.at.z : this.pos.z, a.y); if (!p) return; const g = F.at + o; q.y = clamp(q.y, g + .45, g + p.top - .22); if (F.tall) F.spare(q, this.pos, g); }
 
   // ---- drawing
+  // A fitting can open in the middle of a stride. Leave the play pose intact.
+  fittingPose() {
+    const hero = this.bike.hero, old = this.drawn?.P;
+    const pose = gait({ t:1.55, actor:this.condition?.actor, cut:this.cut });
+    pose.face.look = [.045,.024];
+    pose.face.smile = .27;
+    solve(hero.body,pose);
+    return () => { if (old) solve(hero.body,old); };
+  }
   draw(P, atBike) { const H = this.bike.hero, L = this.left, r = H.root; if (atBike) { r.position.set(L.x, L.y, L.z); r.rotation.set(0, -L.yaw, 0); this.pos.set(L.x, 0, L.z); this.yaw = L.yaw; } else { r.position.set(this.pos.x, this.y - this.lift, this.pos.z); r.rotation.set(0, -this.yaw, 0); } H.film = 'foot'; r.updateMatrix(); if (!this.act) H.kit?.relax?.(P, this.v); P = this.joined(P, r.matrix); solve(H.body, H.rude ? H.rude(P) : P); H.far(); }
   /** From one thing she does into the next without a jump: a fifth of a second from her last pose. */
   joined(P, M) { const L = this.drawn, act = this.act?.name || ''; if (L && L.act !== act && this.t - L.t < .1) { const D = M.clone().invert().multiply(L.M), e = D.elements; this.join = Math.hypot(e[12], e[13], e[14]) < 1.2 ? { P: carry(L.P, D), t: this.t } : null; } const J = this.join, k = J ? (this.t - J.t) / .2 : 1; if (k < 1) { const bag = P.bag; P = mix(J.P, P, ease(k)); P.bag = bag; } else this.join = null; this.drawn = { P, M: M.clone(), act, t: this.t }; return P; }

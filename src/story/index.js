@@ -219,12 +219,11 @@ export class Story {
     if (copy) el(body, 'p', copy);
     this.choices = el(body, 'div', '', 'story-choices');
     this.buttons = [];
-    el(page, 'footer', '1–9 or −   Choose     /     0   Journal     /     Esc   City');
+    el(page, 'footer', '1 to 9 or −   Choose     /     Esc   City');
     d.scrollTop = 0;
   }
-  action(title, run, note = '', color) {
+  action(title, run, note = '') {
     const b = el(this.choices, 'button');
-    if (color) b.style.setProperty('--line', color);
     this.buttons.push(b);
     el(b, 'kbd', this.buttons.length === 10 ? '−' : this.buttons.length.toString().padStart(2, '0'));
     const label = el(b, 'span');
@@ -314,7 +313,7 @@ export class Story {
       if (s.shop) this.action('Cancel directions', () => { s.shop = null; this.sync(); this.board(); });
     }
     if (s.intro === 3) this.action('Shops & training', () => cityGuide(this),
-      'Clothes, hair, gyms & property   ·   +€' + revenue(s) + ' per job', '#96e0cb');
+      revenue(s) ? '+€' + revenue(s) + ' per job' : 'Clothes, hair & property', '#96e0cb');
     if (s.intro === 3) for (const [id, [title, trade, person, , tone]] of Object.entries(contacts)) {
       const t = s.tracks[id];
       const status = t.job ? (id === s.focus ? 'Active' : 'Resume') : t.done === 5 ? 'Complete' : person;
