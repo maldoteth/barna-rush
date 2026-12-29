@@ -79,6 +79,7 @@ export async function streetPhotos(page, world, name, id) {
         camera.position.set(p.x + Math.sin(a) * dist, p.y + (portrait ? 1.55 : 1.05), p.z - Math.cos(a) * dist);
         camera.near = dist - (portrait ? .41 : .67);
         camera.fov = portrait ? 28 : 35;
+        camera.userData.studio = true;
         camera.updateProjectionMatrix();
         camera.lookAt(p.x, p.y + (portrait ? 1.51 : .89), p.z);
         camera.updateMatrixWorld();
@@ -86,6 +87,7 @@ export async function streetPhotos(page, world, name, id) {
         finish.blank = true;
         finish.render(scene, camera, sky.exposure);
         if (portrait) finish.render(scene, camera, sky.exposure);
+        delete camera.userData.studio;
         return renderer.domElement.toDataURL('image/jpeg',.97).split(',')[1];
       }, portrait);
       writeFileSync(jpeg(name + (portrait ? '-close' : '-street')).path, Buffer.from(frame,'base64'));

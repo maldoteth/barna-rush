@@ -31,7 +31,7 @@
   background: #17252f;
   isolation: isolate;
 }
-.barca-story header img, .barca-story header::after {
+.barca-story header img, .barca-story .counter-photo canvas, .barca-story header::after {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -43,6 +43,10 @@
   content: '';
   z-index: -1;
   background: linear-gradient(180deg, #090e14c7, #10131722 30%, #12171cef 96%), linear-gradient(90deg, #15202780, transparent);
+}
+.barca-story .counter-photo::after {
+  background: linear-gradient(90deg, #0c1118ed, #0c1118a8 42%, transparent 64%),
+              linear-gradient(180deg, #0b1017bc, transparent 33%, transparent 76%, #12171ca1);
 }
 .barca-story header small, .barca-story footer, .story-strip {
   color: var(--tone);
@@ -184,7 +188,7 @@ body.in-business #ui, body.in-business .story-pin { visibility: hidden !importan
   pointer-events: none;
   color: #fff6e2;
   font: 600 16px/1.3 var(--font-sans, system-ui);
-  background: linear-gradient(180deg, #090e166b, transparent 19%, transparent 80%, #090e1652);
+  background: linear-gradient(180deg, #090e16ac, transparent 18%, transparent 80%, #090e166b);
   --gutter: clamp(18px, 3.2vw, 52px);
 }
 .story-interior header {

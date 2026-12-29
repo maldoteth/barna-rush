@@ -100,7 +100,12 @@ gHair = mk.g;
       float blush = bareSkin * (1.-smoothstep(.06,1.55,dot(cheek,cheek)));
       float lips = bareSkin * (1.-smoothstep(.5,1.26,dot(lip,lip)));
       diffuseColor.rgb *= vec3(1.) + vec3(.115,-.032,-.018)*blush + vec3(.07,-.12,-.085)*lips;
-      roughnessFactor -= lips*.09;
+      vec2 orbit = (vec2(abs(cm.x),cm.y)-vec2(3.04,1.66))*vec2(.48,.84);
+      float lids = (1.-smoothstep(.06,1.3,dot(orbit,orbit))) * bareSkin;
+      float nose = (1.-smoothstep(.2,2.1,abs(cm.x))) * bareSkin;
+      float pores = clamp((gRel.a-.74)*2.,-.36,.36);
+      diffuseColor.rgb *= 1. + bareSkin * pores*.11 - vec3(.068,.102,.084)*lids;
+      roughnessFactor = clamp(roughnessFactor + .052*pores - lips*.13 - nose*.06,.23,.96);
        roughnessFactor = mix(roughnessFactor, .66, smoothstep(2.6, 1.4, length((vec2(abs(vCanon.x), vCanon.y) * 100. - vec2(2.7, 2.4)) * vec2(.8, 1.))) * step(vCanon.z, -.05)); /* thin skin round the eye is dull, or it seems to weep */ { vec3 c = vCanon * 100.; float x = abs(c.x); gThin = (1. - gHair) * (smoothstep(6.6, 7.8, x) * smoothstep(5., 3.8, c.y) * smoothstep(-4., -2.4, c.y) * smoothstep(-5., -3.4, c.z) + .45 * exp(-pow(length(vec2(x - 1.5, c.y + .5)) / .7, 2.)) * smoothstep(-9.8, -10.6, c.z)); gOpen = pow(clamp(vShade.x, .001, 1.), .7); gThin *= smoothstep(.3, .65, gOpen) * (1. - gHem) * .8; }`)
     .replace('#include <normal_fragment_maps>', `gGeo = normal; { vec3 T, B; frame(normal, vMapUv, vViewPosition, T, B); if (gHair > .01) gRun = strandWay(vec2(mk.b - .502, (mk.a - .6275) * 1.342), T, B, normal); vec3 pn = texture2D(tRelief, vMapUv).xyz * 2. - 1.; vec2 big = vec2(pn.x, -pn.y) / max(pn.z, .3), fine = (gRel.xy - .50196) * (1. - gHair) * 1.5;
       if (uFar < .5 && dot(uFolds, vec4(1.)) > .01) { const float e = 1.5 / 1024.; vec4 l = texture2D(tFold, vMapUv - vec2(e, 0.)), r = texture2D(tFold, vMapUv + vec2(e, 0.)), d = texture2D(tFold, vMapUv - vec2(0., e)), t = texture2D(tFold, vMapUv + vec2(0., e)); fine += vec2(dot(r - l, uFolds * vec4(1., .7, .8, .8)), dot(t - d, uFolds * vec4(1., .7, .8, .8))) * 1.0 * (1. - gHair); }

@@ -52,11 +52,12 @@ let waterMirror, port, firsts, cells, horizon, farGround, workingPort, press, mo
 const I = { steer: 0, go: false, brake: false, brakeHeld: 0, sprint: false, skid: false, hop: false, back: false, looking: false }, K = {}, analog = { steer: 0 };
 
 const A = {
-  indoorRenderer: () => renderer,
+  indoorRenderer: () => ({renderer,finish}),
   // A single frame of the fitted player, using the current city and lighting.
   // Never start a second render loop or leave the play camera in portrait mode.
   portrait(out, close, angle) {
     const hero = bike.hero, p = hero.root.position, lens = camera.clone();
+    lens.userData.studio = true;
     const a = walk.foot.yaw + angle, dist = close ? 1.3 : 3.52;
     const was = hero.on, first = !!hero.fabric.stir.uEyes.value;
     let restore;
@@ -175,7 +176,7 @@ async function boot() {
     else location.reload();
   }, { once: true });
   ui = new UI(root, A); wake(ui.saved); { const L = ui.loadEl, q = v => L.querySelector(`input[value=${v}]`); if (ui.saved.way && L.querySelector('input:checked')?.defaultChecked) { const way = q(ui.saved.way) || q('bike'); way.checked = true; way.dispatchEvent(new Event('change')); } } if (window.MARK) { const f = ui.progress.bind(ui); let l; ui.progress = (k, n) => { f(k, n); if (n !== l || !n) MARK((l = n) + ' ' + k.toFixed(2)); }; } renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.autoClear = false; renderer.info.autoReset = false; renderer.debug.checkShaderErrors = !import.meta.env?.PROD; // asking every program for its errors makes the graphics card finish it first
-  scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(66, innerWidth / innerHeight, .08, 9000); finish = new Finish(renderer); finish.remembers = !FILM; let got = 0; const total = 1.5e6, on = n => { got += n; ui.progress(Math.min(.6, got / total * .6), 'Unfolding the map'); };
+  scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(66, innerWidth / innerHeight, .08, 9000); finish = new Finish(renderer); finish.inStory = () => !!ui?.saved?.play?.story?.active; finish.remembers = !FILM; let got = 0; const total = 1.5e6, on = n => { got += n; ui.progress(Math.min(.6, got / total * .6), 'Unfolding the map'); };
   const fronts = Promise.all([loadBrands(), loadFronts(), loadChains()]); /* on their way beside the map */ const T = makeTextures(); T.wall = wallSurface(); /* brick and stone are unpacked beside all the rest */ setNoise(T.noise); early(); // work that needs no map is done while the map is on its way
   await districtsReady; const berths = FILM ? null : harbourPlan(); const land = loadLand(), [sp, parked, zones] = await Promise.all([loadPack('./data/streets.json', on), fetch('./data/parked.json').then(r => r.json()), fetch('./data/zones.json').then(r => r.json()), loadArt()]); await land; mapHere(); ui.progress(.62, 'Mixing brick, stone and tarmac'); await wait(); sky = new Sky(renderer, scene, T.noise); await document.fonts?.ready; await fronts;
   scene.userData.berths = await berths;

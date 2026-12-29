@@ -22,6 +22,7 @@ export function furnish(scene,id) {
   const gym = id === 'ring' || id === 'ferro', salon = id === 'gema' || id === 'tall';
   const shop = ['fil','drap','lens','soles'].includes(id);
   const title = places[id][0];
+  const barber = id==='tall', lounge = id==='club';
   const solids = [], stops = [], batches = new Map(), textures = [], materials = new Map();
   const tau = Math.PI*2, black = 0x242528, ivory = 0xf3e7d0, walnut = 0x774531, chrome = 0x9ca5a5;
   let seed = 164;
@@ -62,7 +63,7 @@ export function furnish(scene,id) {
   const glass = new T.MeshStandardMaterial({color:0xb5ddd9,transparent:true,opacity:.18,roughness:.08,depthWrite:false,side:T.DoubleSide});
   const dark = new T.MeshStandardMaterial({ color:0x15181a, roughness:.36 });
   const timber = paint(512,512,(c,w,h) => {
-    c.fillStyle = '#795038'; c.fillRect(0,0,w,h);
+    c.fillStyle = barber ? '#593a27' : lounge ? '#64402d' : '#795038'; c.fillRect(0,0,w,h);
     for(let i=0;i<1900;i++) {
       const y = rand()*h;
       c.strokeStyle = rand()>.5 ? '#1c100c17' : '#f8c39315';
@@ -80,9 +81,24 @@ export function furnish(scene,id) {
       c.fillStyle = gym ? 'rgb('+g+','+(g+4)+','+(g+5)+')' : 'rgb('+g+','+(g*.77)+','+(g*.55)+')';
       c.fillRect(x+1,y+1,(gym?p:512)-2,p-2);
     }
+    if (barber || lounge || id==='hotel') {
+      c.fillStyle = '#605548'; c.fillRect(0,0,w,h);
+      const n = 64;
+      for(let y=0;y<h;y+=n) for(let x=0;x<w;x+=n) {
+        const dark = (x+y)%(2*n)===0;
+        c.fillStyle = lounge ? (dark?'#755446':'#805e52') : (dark?'#3a3b3e':'#c6bfac');
+        c.fillRect(x+1,y+1,n-2,n-2);
+        if (lounge) {
+          c.strokeStyle = '#d4ad7e88'; c.lineWidth=2;
+          c.strokeRect(x+5,y+5,n-10,n-10);
+          c.beginPath(); c.moveTo(x+32,y+6); c.lineTo(x+58,y+32);
+          c.lineTo(x+32,y+58); c.lineTo(x+6,y+32); c.closePath(); c.stroke();
+        }
+      }
+    }
     for (let i=0;i<10500;i++) {
       c.fillStyle = rand()>.52 ? '#1c100c17' : '#fff3d523';
-      c.fillRect(rand()*w,rand()*h,gym ? 1.5 : rand()*60,1);
+      c.fillRect(rand()*w,rand()*h,gym || lounge || barber ? 1.5 : rand()*60,1);
     }
     const fade = c.createRadialGradient(515,475,138,512,512,670);
     fade.addColorStop(0,'#0000'); fade.addColorStop(1,'#130d0bb0'); c.fillStyle=fade; c.fillRect(0,0,w,h);
@@ -108,7 +124,8 @@ export function furnish(scene,id) {
     return new T.MeshBasicMaterial({map,toneMapped:false});
   }
   const brand = panel(title,subtitle);
-  const floor = new T.MeshStandardMaterial({map:tile,roughness:gym ? .88 : .51});
+  const floor = new T.MeshStandardMaterial({map:tile,roughness:gym ? .88 : barber ? .31 : .48,
+    bumpMap:tile,bumpScale:gym ? .004 : .013});
   pane(floor,0,0,.8,9.6,11.4,0,-Math.PI/2);
   box(ink,0,2.1,-4.76,9.6,4.2,.18);
   box(0xe4d8c9,0,4.12,-.15,9.6,.15,9.6);
@@ -135,8 +152,13 @@ export function furnish(scene,id) {
     }
     box(glow,side*4.33,3.91,-.14,.074,.04,9.32);
   }
-  box(gold,0,2.49,-4.59,4.13,1.14,.07);
-  pane(brand,0,2.49,-4.54,4.05,1.06);
+  const indoorSign = new T.Group();
+  scene.add(indoorSign);
+  const plate = new T.Mesh(new T.BoxGeometry(4.13,1.14,.07),material(gold));
+  const lettering = new T.Mesh(new T.PlaneGeometry(4.05,1.06),brand);
+  plate.position.set(0,2.65,-4.59);
+  lettering.position.set(0,2.65,-4.54);
+  indoorSign.add(plate,lettering);
   // Brass rail, fluted oak, stone lip and a payment terminal.
   const desk = id==='club' ? -1.05 : 0;
   box(wood,desk,.52,-3.18,3.46,1.04,.84,.042);
@@ -163,6 +185,18 @@ export function furnish(scene,id) {
   }
   plant(-3.93,-3.88,1.14); plant(3.92,-3.92,1.34);
   plant(-3.96,3.36,.97); plant(3.85,3.27,1.16);
+  // Light falls off under the furniture even on the light city setting.
+  const penumbra = paint(128,128,c => {
+    const g = c.createRadialGradient(64,64,5,64,64,64);
+    g.addColorStop(0,'#1b1009a6'); g.addColorStop(.58,'#29170c58'); g.addColorStop(1,'#29170c00');
+    c.fillStyle=g; c.fillRect(0,0,128,128);
+  });
+  const contact = new T.MeshBasicMaterial({map:penumbra,transparent:true,depthWrite:false,toneMapped:false});
+  const shade = (x,z,w,d) => pane(contact,x,.006,z,w,d,0,-Math.PI/2);
+  shade(desk,-3.15,5.1,2.4);
+  const feet = new T.Mesh(new T.PlaneGeometry(1.13,.91),contact);
+  feet.rotation.x = -Math.PI/2;
+  scene.add(feet);
   function cabinet(x,z) {
     const side = Math.sign(x);
     box(wood,x,1.34,z,.33,2.68,1.9);
@@ -171,6 +205,7 @@ export function furnish(scene,id) {
       box(glow,x-side*.466,h-.04,z,.028,.018,1.8);
     }
     block(x,z,1,1.98);
+    shade(x,z,2.4,3.55);
   }
   function bottles(x,z) {
     cabinet(x,z);
@@ -187,6 +222,7 @@ export function furnish(scene,id) {
     tube(black,x,.29,z,.054,.48);
     tube(color,x,.57,z,.29,.12);
     block(x,z,.55,.55);
+    shade(x,z,1.2,1.2);
   }
   function chair(x,z) {
     tube(chrome,x,.052,z,.416,.104);
@@ -204,6 +240,7 @@ export function furnish(scene,id) {
     }
     box(black,x,.24,z+.64,.66,.05,.22,.02);
     block(x,z+.14,1.02,1.23);
+    shade(x,z+.13,2.15,2.35);
     stops.push([x-Math.sign(x)*.85,z+.64,id==='tall'?'Barber chair':'Colour chair']);
   }
   if (salon) {
@@ -227,6 +264,14 @@ export function furnish(scene,id) {
       }
       block(x,-1.29,1.87,.76);
       chair(x,.05);
+      // Upholstery buttons, brass piping and rolled towels.
+      for(const row of [0,1]) for(const u of [-1,0,1]) egg(ink,x+u*.205,.92+.194*row,-.178,.022,.022,.014);
+      for(const side of [-1,1]) tube(gold,x+side*.35,.706,.05,.009,.59,Math.PI/2);
+      for(let i=0;i<3;i++) {
+        const xx = x+.39+i*.126;
+        tube(ivory,xx,1.135,-1.03,.063,.247,Math.PI/2);
+        tube(accent,xx,1.135,-1.03,.065,.045,Math.PI/2);
+      }
       bottles(s*4.36,-.25);
       stool(s*3.48,2.18,accent);
     }
@@ -247,6 +292,7 @@ export function furnish(scene,id) {
         box(black,x,1.49,z-.76,.93,.49,.115,.04,0,-.31);
         pane(panel('00 : 00',id==='ring'?'ENDURANCE':'RECOVERY'),x,1.51,z-.68,.76,.252,0,-.31);
         block(x,z,1.04,2.18);
+        shade(x,z,1.9,3.65);
         stops.push([x,1.99,'Train']);
       }
       for(let j=0;j<2;j++) {
@@ -274,6 +320,7 @@ export function furnish(scene,id) {
       for(const row of [-1,1]) {
         const z = row > 0 ? 1.76 : -1.32;
         block(x,z,2.1,.77);
+        shade(x,z,3.5,1.65);
         stops.push([x-.85*dir,z+.78,id==='lens' ? 'Try frames' : id==='soles' ? 'Try shoes' : 'Browse the rail']);
         box(wood,x,.115,z,2.16,.22,.78,.024);
         for(const a of [-1,1]) tube(gold,x+a*.99,1.15,z,.032,2.03);
@@ -340,6 +387,7 @@ export function furnish(scene,id) {
         tube(ivory,side*2.28,.844,z,.079,.13);
         tube(0x355842,side*2.28,.97,z,.091,.13,0,0,.048);
         block(side*2.28,z,1.09,1.09);
+        shade(side*2.28,z,1.9,1.88);
         stops.push([side*1.66,z,id==='club' ? 'Members’ lounge' : 'Reception']);
       }
     }
@@ -363,6 +411,50 @@ export function furnish(scene,id) {
     }
   }
 
+  if (barber) {
+    const spiral = paint(256,512,(c,w,h) => {
+      c.fillStyle = '#fff6db'; c.fillRect(0,0,w,h);
+      c.lineWidth = 34;
+      for(let j=-4;j<11;j++) {
+        c.strokeStyle = j%2 ? '#c72f27' : '#1c3e6c';
+        c.beginPath(); c.moveTo(0,j*64); c.lineTo(w,j*64+128); c.stroke();
+      }
+    });
+    const candy = new T.MeshStandardMaterial({map:spiral,roughness:.27});
+    for(const s of [-1,1]) {
+      tube(candy,s*1.746,2.1,-1.37,.114,1.25);
+      for(const h of [1.46,2.74]) tube(chrome,s*1.746,h,-1.37,.143,.106);
+      egg(lamp,s*1.746,2.836,-1.37,.128,.126,.128);
+    }
+  }
+  if(lounge) {
+    const art = paint(512,704,(c,w,h) => {
+      c.fillStyle='#0c332b'; c.fillRect(0,0,w,h);
+      c.strokeStyle='#c9a66a'; c.lineWidth=3; c.strokeRect(16,16,w-32,h-32);
+      c.beginPath(); c.arc(256,295,184,0,tau); c.stroke();
+      c.save(); c.translate(256,365);
+      c.strokeStyle='#e3c697'; c.lineWidth=7;
+      c.beginPath(); c.moveTo(0,0); c.lineTo(-8,77); c.stroke();
+      for(let i=-3;i<=3;i++) {
+        c.save(); c.rotate(.58*i);
+        const length=242-44*Math.abs(i);
+        c.beginPath(); c.moveTo(0,0);
+        for(const s of [1,-1]) for(let j=0;j<=22;j++) {
+          const t = s===1 ? j/22 : 1-j/22;
+          c.lineTo(s*(17+j%2*4)*Math.sin(t*Math.PI),-length*t);
+        }
+        c.closePath(); c.fillStyle=i%2?'#8faf79':'#daca84'; c.fill(); c.restore();
+      }
+      c.restore(); c.textAlign='center'; c.fillStyle='#ede1c5';
+      c.font='bold 34px Georgia'; c.fillText('CREMA ALTA',256,565);
+      c.font='21px Arial'; c.fillText('S A N T   A N T O N I',256,613);
+    });
+    const poster = new T.MeshStandardMaterial({map:art,roughness:.62});
+    for(const s of [-1,1]) {
+      box(gold,s*3.1,2.51,-4.473,1.45,1.98,.085);
+      pane(poster,s*3.1,2.51,-4.413,1.39,1.92);
+    }
+  }
   // The door slides out of the camera path as the player crosses the sill.
   const front = new T.Group(), panels=[];
   const doorFrame = new T.MeshStandardMaterial({color:ink,roughness:.43});
@@ -401,10 +493,10 @@ export function furnish(scene,id) {
     scene.add(mesh);
     items.forEach(item=>item.dispose());
   }
-  const sky = new T.HemisphereLight(0xfff0da,0xceac91,1.42);
+  const sky = new T.HemisphereLight(gym?0xe9f3ff:0xfff4e3,0xc0ad9b,1.19);
   scene.add(sky);
-  const sun = new T.DirectionalLight(0xffe2b9,2.26);
-  sun.position.set(3.54,3.64,4.22);
+  const sun = new T.DirectionalLight(gym?0xffefde:0xffddb5,lounge ? 1.35 : 1.98);
+  sun.position.set(4.46,3.81,3.59);
   sun.target.position.set(-1.32,.28,-1.62);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024,1024);
@@ -414,18 +506,19 @@ export function furnish(scene,id) {
   sun.shadow.bias=-.0002;
   scene.add(sun,sun.target);
   for(const s of [-1,1]) {
-    const bulb = new T.PointLight(gym?0xd4f3ff:0xffc587,12.6,7,2);
+    const bulb = new T.PointLight(gym?0xd4f3ff:0xffcca2,8.5,6.6,2);
     bulb.position.set(s*2.12,2.977,-1.74);
     scene.add(bulb);
   }
-  const fill = new T.PointLight(0xffebcd,9,7,2);
-  fill.position.set(.56,2.84,2.51);
+  const fill = new T.PointLight(0xffebcd,5,7,2);
+  fill.position.set(-1.35,3.15,2.81);
   scene.add(fill);
-  return { solids,stops,front,destination,
-    update(open,z,time) {
+  return { solids,stops,front,destination,desk,indoorSign,
+    update(open,z,time,x) {
+      feet.position.set(x,.023,z);
       front.visible = z>4.01;
       for (const [half,s] of panels) half.position.x = s*(.66+open*1.35);
-      fill.intensity = 9+Math.sin(time*.7)*.09;
+      fill.intensity = 5+Math.sin(time*.7)*.03;
     },
     dispose() {
       const dispose = new Set(textures);

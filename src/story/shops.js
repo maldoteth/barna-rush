@@ -78,6 +78,7 @@ export function counter(b, message) {
   if (!atDoor(b,id)) return b.board();
   const [name,place,type,photo,,rent,copy] = places[id], owned = s.deeds[id] || 0;
   b.view(locationName(place) + '   /   ' + type, name, message || copy, null, photo);
+  b.room?.banner(b.dialog.querySelector('header'));
   const c = s.closets[s.actor];
   for (const [key,[shop,slot,,label]] of Object.entries(stock)) {
     if (shop !== id) continue;

@@ -1,4 +1,7 @@
 import * as T from 'three';
+import { L } from '../light/chunks.js';
+import { U } from '../data.js';
+import { welcome } from './shopkeeper.js';
 import { asleep } from '../land.js';
 import { solve } from '../hero/acts.js';
 import { gait, strideOf } from '../play/gait.js';
@@ -16,7 +19,9 @@ export class Interior {
     this.b = book;
     this.id = id;
     this.interact = interact;
-    this.r = book.p.A.indoorRenderer();
+    const { renderer, finish } = book.p.A.indoorRenderer();
+    this.r = renderer;
+    this.finish = finish;
     this.hero = book.p.bike.hero;
     this.held = new Set();
     this.x = this.yaw = this.time = this.cycle = this.speed = this.door = 0;
@@ -24,6 +29,7 @@ export class Interior {
     this.cam = new T.PerspectiveCamera(59,1,.04,48);
     this.scene = new T.Scene();
     this.scene.background = new T.Color(0x171e23);
+    this.scene.fog = new T.FogExp2(0x211d1a,0);
     this.room = furnish(this.scene,id);
     this.events = new AbortController();
     this.hud = document.createElement('div');
@@ -40,7 +46,8 @@ export class Interior {
     this.before = {
       parent:root.parent, pos:root.position.clone(), rot:root.quaternion.clone(),
       cam:h.cam, on:h.on, eyes:h.fabric.stir.uEyes.value, pose:foot.drawn?.P,
-      tone:r.toneMapping, exposure:r.toneMappingExposure, colour:r.outputColorSpace,
+      grade:this.finish.look, rain:U.uWet.value, haze:L.lAir.value.z, sun:L.lSun.value.w,
+      localLights:L.lSh.value.z, farShadow:L.lQ.value.y, auto:r.shadowMap.autoUpdate,
       clear:r.getClearColor(new T.Color()), alpha:r.getClearAlpha(), shadows:r.shadowMap.enabled,
     };
     document.body.classList.add('in-business');
@@ -50,10 +57,15 @@ export class Interior {
     h.cam = this.cam;
     h.eyes(false);
     h.show(true);
-    r.toneMapping = T.ACESFilmicToneMapping;
-    r.toneMappingExposure = 1.14;
-    r.outputColorSpace = T.SRGBColorSpace;
-    r.shadowMap.enabled = true;
+    // Keep the city's film curve, contact shadows and temporal antialiasing.
+    // Rain, distant shadows and sun shafts stay outside.
+    this.finish.look = { ...this.finish.look, con:1.55, sat:1.12, cool:.8, warm:.6,
+      key:.31, open:.54, air:0, mist:0, shutter:-1, bloom:.037, near:0 };
+    this.finish.blank = this.finish.fresh = true;
+    U.uWet.value = L.lAir.value.z = L.lSun.value.w = L.lQ.value.y = 0;
+    L.lSh.value.z = 3;
+    r.shadowMap.autoUpdate = r.shadowMap.enabled = true;
+    this.welcome = welcome(this);
     const listen = (event,fn) => addEventListener(event,fn,{ capture:true,signal:this.events.signal });
     listen('keydown',e => {
       if (b.dialog.open || e.ctrlKey || e.metaKey || e.altKey || e.key === 'Tab') return;
@@ -106,12 +118,14 @@ export class Interior {
     if (this.z < 4.05) this.crossed = true;
     if (this.z >= 6.12 || (this.crossed && this.z > 5.1)) return this.exit();
     this.near = service(this.room,this.x,this.z);
+    this.staff?.step(dt);
     const action = this.near ? 'E   ' + this.near : this.z > 3.8 && this.crossed ? 'E   Back to the street' : 'W A S D    Walk to the ' + this.room.destination;
     if (action !== this.prompt.textContent) this.prompt.textContent = action;
     this.prompt.disabled = !this.near && !(this.z > 3.8 && this.crossed);
     this.door = T.MathUtils.damp(this.door,this.z < 5.37 ? 1 : 0,11,dt);
-    this.room.update(this.door,this.z,this.time);
-    this.hud.querySelector('span').textContent = '€' + this.b.s.euros;
+    this.room.update(this.door,this.z,this.time,this.x);
+    const cash = this.hud.querySelector('span'), balance = '€' + this.b.s.euros;
+    if (cash.textContent !== balance) cash.textContent = balance;
     const h = this.hero, root = h.root;
     root.position.set(this.x,0,this.z);
     root.rotation.set(0,-this.yaw,0);
@@ -124,8 +138,11 @@ export class Interior {
     const { r, cam, x, z } = this;
     if (!lens) {
       cam.aspect = r.domElement.width/r.domElement.height;
-      cam.position.set(x*.85+.36,2.04,z+2.86);
-      cam.lookAt(x*.96,1.08,z-.84);
+      const sway = this.b.p.tricks.calm ? 0 : Math.min(1,this.speed*.5);
+      const side = .67 - x*.18;
+      cam.position.set(x+side+Math.sin(this.cycle*6.283)*sway*.029,
+        1.96 + sway*.023*Math.cos(this.cycle*12.566), z+2.86);
+      cam.lookAt(x*.84+side*.5,1.03,z-1.08);
       cam.updateProjectionMatrix();
       lens = cam;
     }
@@ -133,24 +150,55 @@ export class Interior {
     this.hero.cam = lens;
     this.hero.face.follow(0);
     r.info.reset();
-    r.setRenderTarget(null);
-    r.clear();
-    r.render(this.scene,lens);
+    this.finish.look.shutter = -1;
+    if (this.finish.blank) this.finish.focused = false;
+    this.finish.render(this.scene,lens,1.48);
+  }
+  // Photograph the person actually behind this counter, in the light of their shop.
+  banner(header) {
+    if (!this.staff) return;
+    const lens = this.cam.clone(), {h} = this.staff;
+    h.detail(0);
+    const p = h.middle();
+    const seen = this.hero.root.visible;
+    this.hero.root.visible = false;
+    try {
+      lens.position.set(p.x-.26,p.y+.065,p.z+1.84);
+      lens.fov = 33;
+      lens.lookAt(p.x-.38,p.y-.065,p.z);
+      lens.updateProjectionMatrix();
+      this.finish.blank = true;
+      this.render(lens);
+      const c = document.createElement('canvas'), screen = this.r.domElement;
+      c.width = screen.width;
+      c.height = screen.height;
+      c.getContext('2d').drawImage(screen,0,0);
+      header.querySelector('img')?.replaceWith(c);
+      header.classList.add('counter-photo');
+    } finally {
+      this.hero.root.visible = seen;
+      this.finish.blank = true;
+      this.hero.cam = this.cam;
+    }
   }
   portrait(canvas,close,a) {
     const { hero:h, x,z } = this, root = h.root, rot = root.quaternion.clone();
     const lens = this.cam.clone(), dist = close ? 1.39 : 3.45;
     const restore = this.b.p.walk.foot.fittingPose();
     try {
-      root.position.set(0,0,0);
+      root.position.set(.9,0,.28);
       root.rotation.set(0,Math.PI,0);
       root.updateMatrix();
+      lens.userData.studio = true;
       lens.fov = close ? 27 : 36;
       lens.near = dist - (close ? .55 : .8);
-      lens.position.set(Math.sin(a)*dist,close ? 1.54 : 1.14,Math.cos(a)*dist);
-      lens.lookAt(0,close ? 1.52 : .90,0);
+      lens.position.set(.9+Math.sin(a)*dist,close ? 1.54 : 1.14,.28+Math.cos(a)*dist);
+      lens.lookAt(.9,close ? 1.52 : .90,.28);
       lens.updateProjectionMatrix();
       this.room.front.visible = false;
+      this.room.indoorSign.visible = false;
+      this.finish.blank = true;
+      this.render(lens);
       this.render(lens);
       const source = this.r.domElement;
       canvas.width = source.width;
@@ -159,6 +207,8 @@ export class Interior {
       canvas.dataset.ready = 'true';
     } finally {
       restore();
+      this.room.indoorSign.visible = true;
+      this.finish.blank = true;
       root.position.set(x,0,z);
       root.quaternion.copy(rot);
       root.updateMatrix();
@@ -189,9 +239,16 @@ export class Interior {
     h.show(before.on);
     asleep(false);
     if (before.pose) solve(h.body,before.pose);
-    r.toneMapping = before.tone;
-    r.toneMappingExposure = before.exposure;
-    r.outputColorSpace = before.colour;
+    this.finish.look = before.grade;
+    this.finish.blank = this.finish.fresh = true;
+    U.uWet.value = before.rain;
+    L.lAir.value.z = before.haze;
+    L.lSun.value.w = before.sun;
+    L.lSh.value.z = before.localLights;
+    L.lQ.value.y = before.farShadow;
+    r.shadowMap.autoUpdate = before.auto;
+    r.shadowMap.needsUpdate = true;
+    this.staff?.remove();
     r.shadowMap.enabled = before.shadows;
     r.setClearColor(before.clear,before.alpha);
     this.room.dispose();

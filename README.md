@@ -28,7 +28,7 @@ Explore the six locations in **Postcards for two** to read Karl and Jinny’s no
 
 ## Checks
 
-The build checks chapter progression, earning, route switching, street markers and Arcade checkpoints. The separate browser check in `tools/story-frame.mjs` uses installed Chrome and a sandboxed frame with simulated street positions. It plays all five Crema Alta chapters, reloads after a membership sale, runs a dinner service and buys both homes. The compiled game check in `tools/story-city.mjs` loads the light city, places the player by the hostel and tests movement, check-in, navigation and the save sent to the Arcade. It visits Gema Studio, buys a hair colour and walks out. Four other rooms reuse the same pavement for the entrance test.
+The build checks chapter progression, earning, route switching, street markers and Arcade checkpoints. The separate browser check in `tools/story-frame.mjs` uses installed Chrome and a sandboxed frame with simulated street positions. It plays all five Crema Alta chapters, reloads after a membership sale, runs a dinner service and buys both homes. The compiled game check in `tools/story-city.mjs` loads the light city, places the player by the hostel and tests movement, check-in, navigation and the save sent to the Arcade. It visits Gema Studio, buys a hair colour and walks out. The other ten rooms reuse that pavement to check each entrance, animated shopkeeper and service menu.
 
 ## Where it comes from
 

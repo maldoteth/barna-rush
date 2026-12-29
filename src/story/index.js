@@ -223,7 +223,7 @@ export class Story {
     if (copy) el(body, 'p', copy);
     this.choices = el(body, 'div', '', 'story-choices');
     this.buttons = [];
-    el(page, 'footer', '1 to 9 or −   Choose     /     Esc   City');
+    el(page, 'footer', '1 to 9 or −   Choose     /     Esc   ' + (this.room ? 'Back' : 'City'));
     d.scrollTop = 0;
   }
   action(title, run, note = '') {
