@@ -1,5 +1,6 @@
 // Exercise the compiled game in the same kind of closed frame as the Arcade.
 // The built files are served from memory by the browser fixture, never from a network.
+import { coverPair, streetPhotos, snapshot } from './story-portraits.mjs';
 import { chromium } from 'playwright-core';
 import { resolve, sep } from 'node:path';
 import { existsSync } from 'node:fs';
@@ -49,6 +50,8 @@ try {
   console.log('The compiled light city rendered its mission panel.');
   await world.locator('.story-entry').click();
   const pick = name => world.getByRole('button', { name }).click();
+  await world.locator('.barca-story[open] header img').evaluate(img => img.decode());
+  await snapshot(page, 'Arrival');
   await pick(/Start as Karl/);
   await pick(/Find Hostal Duna/);
   const start = await world.evaluate(async () => {
@@ -103,6 +106,16 @@ try {
     window.LDN.gps.blips.get('story-contact')?.label === 'Eli');
   await page.waitForFunction(() => document.body.dataset.focus === 'crema' && Number(document.body.dataset.saved) > 0);
   assert.ok(Number(await page.locator('body').getAttribute('data-saved')) < 200000);
+  await snapshot(page, 'Barcelona');
+  const Karl = await streetPhotos(page, world, 'Karl', 'm12');
+  await world.waitForFunction(() => window.LDN.play.missions.available());
+  await world.locator('.story-entry').click();
+  await pick(/Switch to Jinny/);
+  await page.keyboard.press('Escape');
+  await world.waitForFunction(() => window.LDN.play.saved.story.actor === 1 && !window.LDN.play.missions.story.dialog.open);
+  const Jinny = await streetPhotos(page, world, 'Jinny', 'fp2');
+  await coverPair(browser, { Karl, Jinny });
+  console.log('Checked both story outfits on the street and on the game cover.');
   assert.deepEqual(errors, []);
   console.log('Verified the actual story button, walking keys, journal shortcut, hotel check-in, first contact, map and save bridge.');
 } finally { await browser.close(); }

@@ -35,5 +35,13 @@ jobs:
       - name: Play a story in a sandboxed browser frame
         run: node tools/story-frame.mjs
       - name: Check the compiled city in a closed frame
-        timeout-minutes: 7
+        timeout-minutes: 11
         run: node tools/story-city.mjs
+      - name: Save story screenshots for review
+        if: always() && hashFiles('story-views/*.jpg') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Barca-story-views
+          path: story-views/*.jpg
+          retention-days: 1
+          compression-level: 0
