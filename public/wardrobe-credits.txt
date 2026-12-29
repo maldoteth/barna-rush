@@ -1,0 +1,53 @@
+Volta · Street and beach clothing
+
+MakeHuman Community: https://static.makehumancommunity.org/assets/assetpacks/index.html
+Changes: fitted to new bodies, reweighted, remeshed, retextured and simplified for distance.
+CC0: https://creativecommons.org/publicdomain/zero/1.0/
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+https://static.makehumancommunity.org/assets/assetpacks/shirts01.html
+namuhekam_male_polo_shirt — namuhekam — CC0 — http://www.makehumancommunity.org/node/2909
+elvs_crude_t-shirt_male — Elvaerwyn — CC0 — http://www.makehumancommunity.org/node/1416
+toigo_camisole_top — MargaretToigo — CC0 — http://www.makehumancommunity.org/node/1726
+toigo_keyhole_tank_top — MargaretToigo — CC0 — http://www.makehumancommunity.org/node/1606
+toigo_turtleneck_halter_top — MargaretToigo — CC0 — http://www.makehumancommunity.org/node/1642
+toigo_fisherman_sweater — MargaretToigo — CC0 — http://www.makehumancommunity.org/node/1187
+
+https://static.makehumancommunity.org/assets/assetpacks/shirts02.html
+mindfront_knitted_sweater_02 — Mindfront — CC BY 4.0 — http://www.makehumancommunity.org/node/661
+
+https://static.makehumancommunity.org/assets/assetpacks/shirts03.html
+mindfront_tank_top_01 — Mindfront — CC BY 4.0 — http://www.makehumancommunity.org/node/341
+punkduck_high_neck_crop_top — punkduck — CC BY 4.0 — http://www.makehumancommunity.org/node/1088
+
+https://static.makehumancommunity.org/assets/assetpacks/suits01.html
+toigo_male_suit_tie_and_jacket — MargaretToigo — CC0 — http://www.makehumancommunity.org/node/1265
+toigo_male_double-breasted_suit — MargaretToigo — CC0 — http://www.makehumancommunity.org/node/1740
+toigo_female_double-breasted_suit — MargaretToigo — CC0 — http://www.makehumancommunity.org/node/1742
+toigo_female_suit_2 — MargaretToigo — CC0 — http://www.makehumancommunity.org/node/1739
+
+https://static.makehumancommunity.org/assets/assetpacks/dress01.html
+toigo_shift_dress — MargaretToigo — CC0 — http://www.makehumancommunity.org/node/1724
+toigo_camisole_dress_with_full_skirt — MargaretToigo — CC0 — http://www.makehumancommunity.org/node/1730
+toigo_halter_dress_midi — MargaretToigo — CC0 — http://www.makehumancommunity.org/node/1854
+toigo_halter_dress_knee_length — MargaretToigo — CC0 — http://www.makehumancommunity.org/node/1853
+
+https://static.makehumancommunity.org/assets/assetpacks/pants01.html
+toigo_wool_pants — MargaretToigo — CC0 — http://www.makehumancommunity.org/node/1194
+toigo_harem_pants — MargaretToigo — CC0 — http://www.makehumancommunity.org/node/1728
+
+https://static.makehumancommunity.org/assets/assetpacks/pants02.html
+punkduck_male_classic_jeans — punkduck — CC BY 4.0 — http://www.makehumancommunity.org/node/1655
+mindfront_male_trousers_2 — Mindfront — CC BY 4.0 — http://www.makehumancommunity.org/node/1497
+mindfront_male_trousers_1 — Mindfront — CC BY 4.0 — http://www.makehumancommunity.org/node/746
+mindfront_female_trousers_1 — Mindfront — CC BY 4.0 — http://www.makehumancommunity.org/node/790
+
+https://static.makehumancommunity.org/assets/assetpacks/pants03.html
+punkduck_female_short_jeans — punkduck — CC BY 4.0 — http://www.makehumancommunity.org/node/392
+mindfront_male_swimming_trunks_01 — Mindfront — CC BY 4.0 — http://www.makehumancommunity.org/node/329
+mindfront_male_swimming_trunks_02 — Mindfront — CC BY 4.0 — http://www.makehumancommunity.org/node/340
+mindfront_male_swimming_trunks_03 — Mindfront — CC BY 4.0 — http://www.makehumancommunity.org/node/851
+
+https://static.makehumancommunity.org/assets/assetpacks/underwear03.html
+mindfront_f_one-piece_swimsuit_01 — Mindfront — CC BY 4.0 — http://www.makehumancommunity.org/node/331
+punkduck_one_piece_bikini01 — punkduck — CC BY 4.0 — http://www.makehumancommunity.org/node/1483

@@ -1,0 +1,24 @@
+// Runs first of all, as a plain script in the page. In the Arcade the game sits in a closed frame: no storage of its own, no worker from an address, every file from "elsewhere". This makes up for all of it.
+// BOOT resolves once the saved game is here. ARCADE: { framed, exit() }.
+(() => {
+  const NAME = 'barna-rush', framed = parent !== self, tell = m => { try { parent.postMessage({ source: NAME, ...m }, '*'); } catch { /* nobody there */ } };
+  let own = true; try { localStorage.getItem('x'); } catch { own = false; }
+  self.ARCADE = { framed, exit: () => tell({ type: 'exit' }) };
+  if (own) { self.BOOT = Promise.resolve(); return; }
+  // storage, kept in memory and handed to the Arcade a moment after each change
+  const LIMIT = 190000, kept = new Map(); let due = 0;
+  const pack = () => { let s = JSON.stringify([...kept]); if (s.length > LIMIT) s = JSON.stringify([...kept].filter(([k]) => !k.endsWith('-shots'))); /* the pictures of the album go first */ return s.length > LIMIT ? '' : s; };
+  const push = () => { clearTimeout(due); due = 0; const data = pack(); if (data) tell({ type: 'save', data }); }, soon = () => { due ||= setTimeout(push, 1500); };
+  const make = (map, changed) => ({ getItem: k => map.has(String(k)) ? map.get(String(k)) : null, setItem(k, v) { map.set(String(k), String(v)); changed(); }, removeItem(k) { map.delete(String(k)); changed(); }, clear() { map.clear(); changed(); }, key: i => [...map.keys()][i] ?? null, get length() { return map.size; } });
+  Object.defineProperty(self, 'localStorage', { configurable: true, value: make(kept, soon) }); Object.defineProperty(self, 'sessionStorage', { configurable: true, value: make(new Map(), () => {}) });
+  addEventListener('pagehide', () => { if (due) push(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && due) push(); });
+  self.BOOT = !framed ? Promise.resolve() : new Promise(ok => {
+    const end = () => { removeEventListener('message', hear); clearTimeout(late); ok(); }, late = setTimeout(end, 1500);
+    const hear = e => { if (e.source !== parent || e.data?.source !== 'arcade-save') return; try { for (const [k, v] of JSON.parse(e.data.data || '[]')) if (!kept.has(k)) kept.set(String(k), String(v)); } catch { /* a new player */ } end(); };
+    addEventListener('message', hear); tell({ type: 'load' });
+  });
+  // a worker may only start from a blob here; the blob fetches the real file
+  const Real = self.Worker; self.Worker = class extends Real { constructor(url, o = {}) { const u = new URL(url, document.baseURI).href; if (u.startsWith('blob:') || u.startsWith('data:')) { super(url, o); return; } super(URL.createObjectURL(new Blob([`importScripts(${JSON.stringify(u)});`], { type: 'text/javascript' }))); /* the build makes plain scripts of them all */ } };
+  // pictures that are painted on a canvas must be asked for openly
+  const Pic = self.Image; self.Image = class extends Pic { constructor(...a) { super(...a); this.crossOrigin = 'anonymous'; } };
+})();

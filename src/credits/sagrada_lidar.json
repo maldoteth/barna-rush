@@ -1,0 +1,8 @@
+{
+ "id": "sagrada_lidar",
+ "name": "LiDAR Territorial, 3a cobertura (tiles 430583 and 431583)",
+ "by": "Institut Cartogràfic i Geològic de Catalunya (ICGC)",
+ "licence": "CC BY 4.0",
+ "url": "https://www.icgc.cat/en/Geoinformation-and-Maps/Data-and-products/Territorial-LiDAR",
+ "changed": "measured for the plan, heights and outlines of the Sagrada Família; no points of the scan are shipped"
+}

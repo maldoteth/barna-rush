@@ -1,0 +1,43 @@
+import { planing, upstairs, bathing, bowrail, openings, bars, ribbon, tier, skin, sunpad, seat, table, steps, mirror, rod, box, pad, pipe, name, BLACK, GLASS } from '../port/boats/maker_fly.js';
+import { plan } from '../port/boats/house.js';
+import { ensign, hatch } from '../port/boats/outfit.js';
+
+const L = 13.06, B = 4.1, FLOOR = .95, FLY = 2.98, CREAM = 0xd5d3cd;
+export const meta = {
+  id: 'yacht_fly_13', name: 'Flybridge boat, 13 m',
+  about: 'Two cabins, two engines and a second wheel on the roof: the family yacht of the motorboat piers.',
+  kind: 'boat', tints: ['#f3f3f0', '#1f2a3a', '#f3f3f0', '#8d949a', '#f3f3f0', '#2b3036'],
+  hull: { length: L, beam: B, draught: 1.05, height: 5.4, deck: 0.45, stern: [0, 0.45, 6.48], cleats: [[-1.72, 1.61, 4.83], [1.72, 1.61, 4.83], [-0.66, 1.6, -5.18], [0.66, 1.6, -5.18]], fenders: [[-2.01, 1.72, 3], [2.01, 1.72, 3], [-2.04, 1.73, 0.6], [2.04, 1.73, 0.6], [-2.03, 1.95, -2.2], [2.03, 1.95, -2.2]] },
+};
+const FORM = { z0: -6.53, z1: 5.5, beam: B, bow: [[-1, 2.8], [0, 1.88], [.47, 1.2], [1.32, .18], [1.6, 0]], aft: [[0, 0], [1.3, -.12], [1.7, -.4]], fore: .42, full: 1.75, deck: { widest: .46, entry: 2.2, blunt: 1.5, stern: .95 }, water: { widest: .68, entry: 1.5, stern: .95 }, flare: [[0, 1.6], [.35, 1.1], [.7, .7]], narrow: .9 };
+export function build(k, detail) {
+  return planing(detail, {
+    meta, length: L, white: 0xf4f4f1,
+    hull: { form: FORM, waist: 1.25, keep: [2, 4, 6, 8, 10], sheer: [[-6.53, 1.5], [-6, 1.64], [-5.04, 1.77], [-4.2, 1.86], [-2.78, 1.94], [-1.61, 1.87], [-.3, 1.71], [1.4, 1.71], [2.0, 1.72], [2.82, 1.69], [4.4, 1.64], [5.0, 1.55], [5.38, 1.3]], boot: [.0, .06], bootHex: BLACK, transom: .08, above: 0xf4f4f1, colour: [[-6.5, 1.38], [-4.24, 1.45], [-1.58, 1.46], [2.2, 1.4], [5.3, 1.3]], chrome: { line: [[-6.5, 1.39], [-4.24, 1.46], [-1.58, 1.47], [2.2, 1.41], [5.3, 1.31]], from: -6.45, to: 5.3, r: [.03, .035], hex: 0xc9cdd0 } },
+    decks: [{ to: 2.8, follow: .08, slot: 'gel' }, { from: 2.3, to: 5.2, y: FLOOR, thick: .22, slot: 'teak' }],
+    house: { side: [[-3.4, 1.25], [-1.5, 1.48], [1, 1.52], [3.1, 1.5]], base: 1.9, tumble: .13,
+      glass: { low: [[-2.44, 1.93], [-1.57, 1.88], [-.02, 1.72], [1.36, 1.72], [1.62, 1.78], [3.1, 1.93]], high: [[-2.44, 1.95], [-1.25, 2.6], [.28, 2.65], [1.49, 2.63], [2.57, 2.47], [2.84, 2.34], [3.1, 1.95]] },
+      plates: [{ low: [[-3.3, 1.85], [-1.6, 1.7], [0, 1.6], [3.4, 1.55]], high: [[-3.3, 1.98], [-2.44, 1.95], [-1.57, 1.9], [-.02, 1.74], [1.36, 1.74], [1.62, 1.8], [3.1, 1.96], [3.4, 1.96]], off: .012, far: 5 }] },
+    screen: { foot: { front: -2.98, back: 1, half: 1.36, nose: .7, square: 2.8 }, head: { front: -1.32, back: 1, half: 1.34, nose: .5, square: 2.8 }, y0: 1.98, y1: 2.63, end: .5 },
+    extras(b, { h, side, W }) {
+      bars(b, side, [.35], 1.74, 2.63, { wide: .03, hex: 0x3a3f44 }); ribbon(b, side, { z0: -2.6, z1: -1.1, low: [[-2.6, 1.93], [-2.44, 1.93], [-1.1, 2.56]], high: [[-2.6, 1.96], [-1.35, 2.61], [-1.1, 2.62]], thick: .06, hex: BLACK, off: .02, n: b.far ? 2 : 8 });
+      tier(b, { front: -5.35, back: 1, half: 1.42, nose: 2.2, square: 2.3 }, [[0, 1.6], [.04, [[-5.35, 1.78], [-4, 1.96], [-2.6, 2.03]]], [.12, [[-5.35, 1.82], [-4, 2.0], [-2.6, 2.06]]]], { hex: W, top: { hex: W }, under: false }); sunpad(b, [0, 1.98, -4.5], 1.75, 1.6, { hex: CREAM, high: .12, parts: 3, head: false }); hatch(b, [0, 1.76, -5.55], .4, .4, .12);
+      // flybridge: a hull of its own over the saloon, pointed aft
+      const LOW = [[-1.55, 2.61], [-.8, 2.61], [1.4, 2.63], [2.65, 2.47], [3.58, 2.68], [4.7, 2.89], [5.3, 2.95]], TOP = [[-1.55, 2.68], [-1.25, 2.8], [-.8, 2.98], [-.3, 3.08], [1.8, 3.16], [4.0, 3.2], [4.7, 3.02], [5.3, 2.97]], shape = { front: -1.55, back: 5.3, half: 1.62, aft: 1.6, nose: 1.0, square: 2.8, corner: .4, tail: .3 };
+      tier(b, shape, [[.4, LOW], [[[-2, .03], [2.4, .03], [3.2, .05]], LOW, true], [0, LOW.map(([z, y]) => [z, y + (z > 4.6 ? .02 : .12)])], [.08, TOP], [.2, TOP], [.22, [[-1.55, 2.66], [-.8, FLY]]]], { hex: W, top: false, under: { hex: 0xdedcd6 }, lights: .9 }); tier(b, { front: -1.5, back: -.3, half: 1.5, nose: .95, square: 2.8, corner: .05 }, [[.03, TOP]], { hex: W, top: { hex: W }, under: false }); ribbon(b, skin(1.63), { z0: 1.0, z1: 4.6, low: [[1, 2.86], [3, 2.78], [4.6, 2.9]], high: [[1, 2.87], [3, 2.8], [4.6, 2.92]], inside: false, off: .01, hex: 0xc9cbca, n: b.far ? 1 : 8 });
+      upstairs(b, { y: FLY, floor: { front: -.7, back: 4.75, half: 1.36, aft: 1.36, nose: .5, square: 3, corner: .3 }, screen: { shape: { front: -.85, back: .9, half: 1.45, nose: .7, square: 2.8, corner: .05 }, low: [[-.85, 3.0], [.9, 3.12]], high: [[-1.1, 3.52], [.9, 3.42]], lean: [[-.85, -.28], [.9, -.03]], end: .9 }, consoleAt: [.62, -.1], seats: [[-.95, 2.7, 1.8, .6, -Math.PI / 2], [-.2, 4.3, 2.2, .62]], tables: [[-.1, 3.1, .7, 1.1]], pads: [[-.75, .2, 1.15, 1.6]], cushion: CREAM }); b.near('gel', () => pad(.62, .8, 1.0, W, -1.02, FLY, 1.35, { soft: .05 }));
+      const p = plan({ ...shape, half: 1.52, aft: 1.5, back: 4.75 }), n = b.far ? 4 : 18, path = Array.from({ length: n + 1 }, (_, i) => { const [x, z] = p(.4 + .6 * i / n); return [x, z > 1.6 ? 3.62 : 3.54, z]; }); b.add('chrome', mirror(pipe(path, .016, 0xd3d7da, b.far ? 3 : 6))); b.near('chrome', () => mirror(path.filter((_, i) => i % 3 === 0).map(([x, y, z]) => rod([x, 3.1, z], [x, y, z], .013, 0xd3d7da, .013, 5))));
+      // folded bimini on its frame, radar post, aerial
+      b.near('chrome', () => mirror([rod([1.45, 3.15, 2.2], [1.42, 4.46, 4.0], .016, 0xd3d7da, .016, 5), rod([1.45, 3.15, .5], [1.42, 4.22, 2.0], .016, 0xd3d7da, .016, 5), rod([1.45, 3.2, 4.4], [1.42, 4.46, 4.0], .013, 0xd3d7da, .013, 5)])); tier(b, { front: 1.95, back: 4.05, half: 1.44, nose: .1, square: 20, corner: .12 }, [[.03, [[1.95, 4.16], [2.7, 4.36], [3.5, 4.46], [4.05, 4.4]]], [0, [[1.95, 4.2], [2.7, 4.42], [3.5, 4.54], [4.05, 4.48]]]], { slot: b.far ? 'gel' : 'cloth', hex: 0x55585c, top: { slot: b.far ? 'gel' : 'cloth', hex: 0x55585c }, under: { slot: b.far ? 'gel' : 'cloth', hex: 0x55585c } });
+      b.add('gel', rod([.35, 3.1, 4.75], [.35, 3.95, 4.95], .05, W, .04, b.far ? 3 : 7), b.far ? box(.45, .16, .45, W, .35, 4.0, 4.95) : pad(.5, .18, .5, W, .35, 3.95, 4.95, { soft: .07 }), rod([-.9, 3.1, 5.0], [-.95, 5.4, 5.25], .01, W, .005, 4));
+      // cockpit
+      b.add('pane', box(2.7, 1.75, .04, GLASS, 0, FLOOR + .9, 2.95)); b.near('gel', () => [-1.35, -.45, .45, 1.35].map(x => box(.05, 1.75, .06, 0xd9dbdc, x, FLOOR + .9, 2.97))); seat(b, [0, FLOOR, 4.95], 2.3, .6, { hex: CREAM }); table(b, [-.2, FLOOR, 4.2], 1.0, .6); steps(b, [1.05, FLOOR, 4.6], .5, 1.4, FLY - FLOOR, { open: true });
+      // hull: white foot, long window with its porthole, intake
+      ribbon(b, h, { z0: -5.72, z1: 5.44, low: .05, high: [[-5.72, .52], [-4.26, .27], [-3.47, .21], [-1.14, .13], [1.83, .18], [2.73, .28], [4.13, .42], [5.44, .46]], inside: false, off: .012, hex: W, n: b.far ? 6 : 26 }); ribbon(b, h, { z0: -5.45, z1: 1.48, low: [[-5.45, 1.13], [-4.82, .9], [-3.84, .84], [-1.62, .74], [-.73, .55], [.95, .53], [1.48, .64]], high: [[-5.45, 1.15], [-3.83, 1.13], [-.73, 1.12], [.61, 1.07], [1.48, .66]], inside: false, off: .018, slot: 'pane', hex: 0x101316, n: b.far ? 5 : 22 }); openings(b, h, [[-.3, .92, .3, .3]], { slot: 'pane', hex: 0x2b3036, frame: .045, small: .9, off: .03 }); bars(b, h, [-.75], .56, 1.11, { wide: .025, hex: 0x2a2d30 });
+      ribbon(b, h, { z0: 3.5, z1: 4.95, low: [[3.5, .92], [4.95, .88]], high: [[3.5, 1.24], [4.8, 1.2], [4.95, .92]], inside: false, off: .015, hex: BLACK, n: b.far ? 2 : 6 }); ribbon(b, h, { z0: 3.6, z1: 4.82, low: [[3.6, 1.0], [4.82, .97]], high: [[3.6, 1.2], [4.82, 1.16]], inside: false, off: .025, slot: 'hull', hex: 0xffffff, n: b.far ? 1 : 5 });
+      bowrail(b, h, [[-7.0, 2.14], [-5.6, 2.2], [-4.09, 2.33], [-1.81, 2.36], [1.61, 2.24], [3.5, 2.08], [3.85, 1.75]], { mid: -3 }); b.add('gel', rod([0, 1.52, -6.4], [0, 1.42, -6.85], .045, 0xc9cdd0, .025, b.far ? 3 : 6)); b.near('metal', () => mirror(rod([0, 1.33, -6.84], [.15, 1.36, -6.6], .03, 0xb4b8ba, .01, 5)));
+      bathing(b, h, { platform: { front: 5.35, back: 6.53, half: 1.85, aft: 1.72, nose: .1, square: 20, corner: .3 }, y: .45, thick: .18, teak: 0xa56a3c, step: FLOOR, gateAt: { half: 1.2, z0: 5.76, y1: 1.42, z1: 5.6, bow: .04 }, title: 'FARIGOLA', font: '500 78px Cabin, sans-serif', size: .8 }); ensign(b, [-1.2, 1.5, 5.4], { kind: 'france', long: .6, staff: .9, lean: .25 });
+      for (const s of [-1, 1]) name(b, [s * 2.0, 1.55, 3.95], 'FARIGOLA', { w: .8, h: .1, turn: s * Math.PI / 2, colour: '#9a9ea1' });
+    },
+  });
+}

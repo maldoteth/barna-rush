@@ -1,0 +1,23 @@
+// Written by tools/catalogue.mjs. Do not edit.
+import * as s0 from './alpargatera.js';
+import * as s3 from './beethoven.js';
+import * as s4 from './bolos.js';
+import * as s7 from './culleretes.js';
+import * as s9 from './escriba.js';
+import * as s10 from './escriba_side.js';
+import * as s11 from './estanc.js';
+import * as s12 from './eulalia.js';
+import * as s15 from './gispert.js';
+import * as s21 from './marsella.js';
+import * as s24 from './mostra.js';
+import * as s25 from './murria.js';
+import * as s26 from './nadal.js';
+import * as s27 from './opera.js';
+import * as s29 from './quatregats.js';
+import * as s30 from './quilez.js';
+import * as s31 from './quimet.js';
+import * as s32 from './subira.js';
+import * as s35 from './viader.js';
+import * as s37 from './xampanyet.js';
+import * as s38 from './xurreria.js';
+export const STORES = { alpargatera: s0, beethoven: s3, bolos: s4, culleretes: s7, escriba: s9, escriba_side: s10, estanc: s11, eulalia: s12, gispert: s15, marsella: s21, mostra: s24, murria: s25, nadal: s26, opera: s27, quatregats: s29, quilez: s30, quimet: s31, subira: s32, viader: s35, xampanyet: s37, xurreria: s38 };

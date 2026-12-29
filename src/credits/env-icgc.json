@@ -1,0 +1,8 @@
+{
+ "id": "env-icgc",
+ "name": "LiDAR Territorial (laser scan of Catalonia, 2021 to 2023)",
+ "by": "Institut Cartogràfic i Geològic de Catalunya (ICGC)",
+ "licence": "CC BY 4.0",
+ "url": "https://datacloud.icgc.cat/datacloud/lidar-territorial/",
+ "changed": "used to measure monuments and fit the roofs of Mercat de la Concepció and Estació del Nord; no scan points are shipped"
+}

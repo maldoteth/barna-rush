@@ -1,0 +1,42 @@
+// Bicycles that somebody owns: at a bike stand with a lock on it, or against a wall. No two alike.
+import { bicycle, gather, slots, move, join } from './lib.js';
+const Q = Math.PI / 2;
+/** Small wheels, long seat post: the bicycle that comes up in the lift. */
+function folder(k, far, hex) {
+  const p = slots(), { rod, put } = k, n = far ? 3 : 7, R = .2, ring = (r, t, h, a, b) => k.paint(new k.THREE.TorusGeometry(r, t, a, b), h, 0, 0, 0, 0, Q, 0), F = [0, R, -.52], B = [0, R, .5]; for (const at of [F, B]) { p.rubber(put(ring(R, .019, 0x161718, far ? 3 : 6, far ? 15 : 22), { at })); if (far) continue; p.metal(put(ring(R - .026, .009, 0xa9adb0, 4, 22), { at }), put(k.cyl(.02, .02, .09, 0xa9adb0, 8, 0, 0, 0, 0, 0, Q), { at })); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; p.metal(rod(at, [0, at[1] + Math.sin(a) * .175, at[2] + Math.cos(a) * .175], .0016, 0xb9bcbe, .0016, 3)); } p.paint(put(put(k.paint(new k.THREE.TorusGeometry(R + .03, .021, 4, 10, 2.1), 0x1a1b1d), { rot: [0, Q, 0] }), { at, rot: [at === F ? 0 : .5, 0, 0] })); }
+  p.paint(rod([0, .36, -.36], [0, .3, .1], .021, hex, .024, n), rod([0, .3, .1], [0, .27, .14], .03, hex, .03, n), rod([0, .28, .12], [0, .6, .2], .017, hex, .017, n), rod([0, .46, -.37], [0, .33, -.42], .019, hex, .019, n)); for (const s of [-1, 1]) p.paint(rod([s * .05, R, -.52], [s * .045, .36, -.42], .011, hex, .012, n), rod([s * .02, .29, .14], [s * .055, R, .5], .01, hex, .008, n));
+  p.metal(rod([0, .58, .19], [0, .95, .26], .0155, 0xa3a7aa, .0155, n), rod([0, .46, -.37], [0, .95, -.31], .015, 0x26282b, .017, n)); p.matte(far ? k.box(.14, .05, .25, 0x17181a, 0, .97, .26) : k.body([{ at: [0, .97, .12], r: [.018, .016] }, { at: [0, .975, .2], r: [.026, .02] }, { at: [0, .98, .28], r: [.058, .025] }, { at: [0, .99, .36], r: [.075, .028] }, { at: [0, .985, .39], r: [.05, .018] }], 0x17181a, 8));
+  p.metal(rod([-.27, .99, -.3], [.27, .99, -.3], .011, 0x26282b, .011, n), rod([0, .95, -.31], [0, .99, -.3], .014, 0x26282b, .014, n)); for (const s of [-1, 1]) p.rubber(rod([s * .16, .99, -.3], [s * .275, .99, -.3], .016, 0x1a1a1c, .016, n)); if (!far) { p.metal(put(ring(.07, .006, 0x6f7478, 4, 18), { at: [.05, .28, .12] })); for (const s of [-1, 1]) { p.metal(rod([s * .06, .28, .12], [s * .07, .28 + s * .11, .12 + s * .1], .008, 0x55595d, .007, 5)); p.rubber(k.box(.08, .02, .06, 0x202123, s * .11, .28 + s * .11, .12 + s * .1)); } p.rubber(k.tube([[.03, .97, -.3], [.09, .85, -.45], [.03, .4, -.42]], .003, 0x101113, 9, 4), k.tube([[-.05, .97, -.3], [-.1, .8, -.42], [-.03, .35, -.2]], .003, 0x101113, 9, 4)); }
+  return p.out();
+}
+const MIX = [
+  { frame: 0x20242a, bars: 'drop', chain: 0x1d1e20, crank: .7 }, { frame: 0x7a2420, bars: 'town', guards: true, basket: true, brown: true, chain: 0x3a3d42, crank: 1.4 }, { frame: 0x9aa09f, bars: 'flat', guards: true, chain: 0xb8631a, crank: 2.6 },
+  { frame: 0x274a6a, bars: 'flat', noWheel: true, chain: 0x1d1e20, crank: 1.9 }, 'fold', { frame: 0xb9ad86, bars: 'drop', guards: true, brown: true, chain: 0x57221f, crank: .2 }, { frame: 0x2d5545, bars: 'town', guards: true, chain: 0x1d1e20, crank: 3.6 }, { frame: 0x15171a, bars: 'flat', noSaddle: true, chain: 0x8a7a2a, crank: .9 }, { frame: 0xa05a24, bars: 'flat', guards: true, chain: 0x1d1e20, crank: 5 }];
+/** One of nine bicycles, with whatever its owner has done to it. */
+export function some(k, far, i) {
+  const o = MIX[(i % 9 + 9) % 9]; if (o === 'fold') return folder(k, far, [0x7f2c27, 0x5c6f3f, 0x23262a][i % 3]); const b = bicycle(k, far, o), p = slots(), { rod } = k; if (far) { // the big things its owner added stay on from far away, or the bicycle changes shape as you come up to it
+    const j = i % 9; if (j === 2 || j === 8) p.cloth(k.box(.11, .34, .3, 0x23262b, .14, .54, .54), k.box(.115, .1, .31, j === 2 ? 0xa5631c : 0x3a4a34, .145, .67, .54)); if (j === 0) p.cloth(k.box(.16, .07, .26, 0x8d9088, 0, .97, .2)); if (j === 6) p.matte(k.box(.36, .24, .3, 0x4a5054, 0, .87, .6));
+    if (o.guards) for (const [z, a, l] of [[-.585, .35, 1.9], [.44, .55, 2.2]]) p.paint(k.put(k.put(k.paint(new k.THREE.TorusGeometry(.363, .02, 3, 7, l), 0x1d1f22), { rot: [0, Q, 0] }), { at: [0, .34, z], rot: [a, 0, 0] })); return join(b, p.out()); }
+  if (i % 9 === 2 || i % 9 === 8) { p.metal(rod([-.05, .73, .22], [-.06, .7, .72], .006, 0x2a2c2e, .006, 5), rod([.05, .73, .22], [.06, .7, .72], .006, 0x2a2c2e, .006, 5), rod([-.06, .7, .68], [-.062, .35, .45], .006, 0x2a2c2e, .006, 5), rod([.06, .7, .68], [.062, .35, .45], .006, 0x2a2c2e, .006, 5)); p.cloth(k.rbox(.11, .34, .3, .03, 0x23262b, .14, .54, .54), k.rbox(.115, .1, .31, .03, i % 9 === 2 ? 0xa5631c : 0x3a4a34, .145, .67, .54)); }
+  if (i % 9 === 0) p.cloth(k.put(k.body([{ at: [0, 0, -.12], r: [.02, .02] }, { at: [0, .02, -.02], r: [.085, .035] }, { at: [0, .01, .1], r: [.09, .04] }, { at: [0, -.01, .16], r: [.03, .015] }], 0x8d9088, 9), { at: [0, .965, .2] })); // a carrier bag over the saddle
+  if (i % 9 === 6) p.matte(k.box(.36, .24, .3, 0x4a5054, 0, .87, .6), k.box(.34, .02, .28, 0x24282a, 0, .985, .6), rod([-.05, .73, .22], [-.06, .74, .74], .008, 0x2a2c2e, .008, 5), rod([.05, .73, .22], [.06, .74, .74], .008, 0x2a2c2e, .008, 5));
+  return join(b, p.out());
+}
+export const wall_bike = { id: 'wall_bike', n: 9, place: { at: 'wall', chance: .068, order: 64, max: 12000, streets: ['high', 'side', 'lane'], size: [1.75, .5], tall: 1.05, walk: 1.05, face: 'along', turn: .06, apart: 4, near: 15, far: 85 }, build(k, far, v) { return { parts: gather(k, [[some(k, far, v * 2 + 1), [0, 0, 0], [0, 0, v % 2 ? .1 : -.1]]]) }; } };
+/** What it is locked with, round the seat tube and the steel beside it on the right: a shackle, a cable or a chain. */
+function lock(k, v) {
+  const p = slots(), z = .15, x = .135, loop = (w, h, r, hex, n = 26) => p.matte(k.tube(Array.from({ length: 13 }, (_, i) => { const a = i / 12 * 6.2832; return [x + Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** .7 * w, .755 + Math.sin(a) * h, z + Math.sin(a * 2) * .012]; }), r, hex, n, 6)), body = (hex, w = .11) => p.matte(k.rbox(w, .034, .038, .012, hex, x, .755 - .066, z));
+  if (v % 3 === 0) { loop(.192, .062, .0085, 0x2a2d31); body([0xc8a02a, 0x1b1d20, 0x8d1f1c][v / 3 % 3 | 0], .2); } else if (v % 3 === 1) { loop(.2, .075, .0085, [0x2a5f9a, 0x26282b, 0xb03a28][v / 3 % 3 | 0], 34); body(0x1c1e20, .07); } else { for (let i = 0; i < 22; i++) { const a = i / 22 * 6.2832; p.metal(k.put(k.paint(new k.THREE.TorusGeometry(.0125, .0042, 4, 8), 0x8a8e91), { at: [x + Math.cos(a) * .19, .752 + Math.sin(a) * .07, z], rot: [i % 2 ? 1.2 : -.3, a, 0] })); } body(0xb08d2e, .05); }
+  return p.out();
+}
+/** What is left when the frame has gone: one wheel, still locked very well. */
+function lone(k, far) {
+  const p = slots(), ring = (r, t, hex, a, b) => k.put(k.paint(new k.THREE.TorusGeometry(r, t, a, b), hex), { rot: [0, Q, -.12], at: [.10, .335, -.28] }); p.rubber(ring(.335, .0165, 0x141517, far ? 3 : 6, far ? 14 : 26)); if (far) return p.out(); p.metal(ring(.31, .01, 0x8a8d8f, 4, 26)); for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283; p.metal(k.put(k.rod([0, 0, 0], [0, Math.sin(a) * .3, Math.cos(a) * .3], .0015, 0xb9bcbe, .0015, 3), { rot: [0, 0, -.12], at: [.10, .335, -.28] })); }
+  p.matte(k.put(k.paint(new k.THREE.TorusGeometry(.12, .012, 6, 20), 0x1d1e20), { at: [.19, .60, -.28], rot: [.1, .3, 0] })); return p.out();
+}
+/** A bicycle at a stand, whose steel is on its right. Who stands where is up to src/hire/racks.js, so no street places it by itself. */
+export const rack_bike = { id: 'rack_bike', n: 10, place: { at: 'set', of: 'racks', size: [.5, 1.8], tall: 1.05, solid: false, maxLean: 0, near: 17, far: 105 },
+  build(k, far, v) { const b = v < 9 ? move(k, some(k, far, v), [0, 0, 0], [0, 0, -.055]) : lone(k, far); return { parts: far || v > 8 ? b : join(b, lock(k, v)) }; } };
+/** The cable of a shared bike: from under its saddle round the steel and back. */
+export const cable_lock = { id: 'cable_lock', n: 1, place: { at: 'set', of: 'racks', size: [.4, .2], tall: .85, solid: false, maxLean: 0, near: 14, far: 40 },
+  build(k, far) { const p = slots(); p.rubber(k.tube([[-.050, .725, .300], [-.030, .775, .306], [.060, .800, .318], [.200, .828, .322], [.312, .812, .318], [.336, .766, .312], [.290, .722, .304], [.180, .700, .300], [.060, .688, .296], [-.030, .690, .296], [-.050, .725, .300]], .0072, 0x141518, far ? 12 : 44, far ? 3 : 7)); if (!far) p.matte(k.rbox(.062, .036, .034, .010, 0x202226, .020, .688, .296)); return { parts: p.out() }; } };

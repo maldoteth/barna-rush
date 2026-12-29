@@ -1,0 +1,47 @@
+{
+  "made": "2026-12-27",
+  "scope": "Original model notes. The observed date is one historical Barcelona visit supporting the selected terminal, not the current position of a ship. These vessels did not necessarily berth together. Dimensions in metres; draught is a port register value, not the waterline on every visit. Height means air draught. Colours describe the model palette, not paint codes.",
+  "sources": {
+    "calls": "https://opendata.portdebarcelona.cat/es/dataset/a3afd588-7acd-43b6-a0e0-8e1e5b3fc4cd/resource/ece3dbdb-d7f9-4704-a383-22857e66d061/download/escalas_finalizadas_2026.csv",
+    "forecast": "https://www.portdebarcelona.cat/en/media/8956/download"
+  },
+  "vessels": [
+    {
+      "id": "msc-world-europa", "name": "MSC World Europa", "imo": "9837420", "operator": "MSC Cruises", "type": "cruise",
+      "length": 333.3, "beam": 47, "draught": 9.15, "height": 68, "decks": 21,
+      "note": "MSC's technical sheet states 21 decks including 16 for guests and a height of 68 m. The passenger plan numbers decks up to 22 with gaps.",
+      "colours": { "hull": "#edece7", "superstructure": "#eaeae3", "funnel": "#1b2c47" },
+      "features": ["inverted stem", "split aft promenade", "arched upper terraces", "paired dark exhaust casings"],
+      "usualTerminal": "Adossat H", "berth": "adossat-h", "observed": "2026-11-18", "confidence": "high",
+      "sources": ["calls", "forecast", "https://www.msccruisesusa.com/content/dam/msc-cruises/b2c-assets/fleet/msc-world-europa/MSC_WORLD_EUROPA_DECKPLAN.pdf", "https://info.msccruises.com/rs/271-DJN-199/images/MSC_WORLD_EUROPA_techsheet_eng.pdf"],
+      "photos": ["https://commons.wikimedia.org/wiki/File:MSC_World_Europa_-_Saint-Nazaire_-_June_2022.jpg"]
+    },
+    {
+      "id": "costa-toscana", "name": "Costa Toscana", "imo": "9781891", "operator": "Costa Crociere", "type": "cruise",
+      "length": 337, "beam": 42, "draught": 8.8, "height": null, "decks": null,
+      "colours": { "hull": "#f0eee8", "superstructure": "#eaeae3", "funnel": "#f6be2e" },
+      "features": ["yellow funnel with individual exhausts", "terraced bow", "interrupted rows of orange boats", "stepped stern"],
+      "usualTerminal": "Adossat E", "berth": "adossat-e", "observed": "2026-11-30", "confidence": "high",
+      "sources": ["calls", "forecast", "https://www.meyerturku.fi/en/products-and-technology/world-class-cruise-ships/costa-toscana/", "https://www.costacruises.com/fleet/toscana.html"],
+      "photos": ["https://www.meyerturku.fi/en/products-and-technology/world-class-cruise-ships/costa-toscana/"]
+    },
+    {
+      "id": "hypatia-de-alejandria", "name": "Hypatia de Alejandría", "imo": "9498755", "operator": "Baleària", "type": "ferry",
+      "length": 186.6, "beam": 25.6, "draught": 6.79, "height": null, "decks": null,
+      "colours": { "hull": "#098991", "superstructure": "#eaeae3", "funnel": "#06757f" },
+      "features": ["turquoise vehicle decks", "twin stern ramps", "short upper passenger decks"],
+      "usualTerminal": "F1", "berth": "adossat-f", "observed": "2026-11-05", "confidence": "high",
+      "sources": ["calls", "https://www.balearia.com/en/fleet/ferry-hypatia-de-alejandria", "https://www.balearia.com/en/press-room/press-releases/hypatia-alejandria-balearia-primer-ferry-propulsado-gnl-mediterraneo-empieza-navegar"],
+      "photos": ["https://www.balearia.com/en/press-room/press-releases/hypatia-alejandria-balearia-primer-ferry-propulsado-gnl-mediterraneo-empieza-navegar"]
+    },
+    {
+      "id": "msc-sixin", "name": "MSC Sixin", "imo": "9839301", "operator": "Mediterranean Shipping Company", "type": "container",
+      "length": 399.82, "beam": 61, "draught": 16.5, "height": null, "decks": null,
+      "colours": { "hull": "#242b32", "superstructure": "#eaeae3", "funnel": "#22292c" },
+      "features": ["24 rows across", "forward accommodation island", "separate aft exhaust tower", "stern cell guides"],
+      "usualTerminal": "Hutchison Ports BEST", "berth": "prat-2", "observed": "2026-10-20", "confidence": "high",
+      "sources": ["calls", "https://www.portdebarcelona.cat/en/communication/news/worlds-second-largest-container-ship-begins-operating-port-barcelona", "https://www.aisfriends.com/vessels/MSC-SIXIN/9839301/636027068/21820"],
+      "photos": ["https://www.portdebarcelona.cat/en/communication/news/worlds-second-largest-container-ship-begins-operating-port-barcelona"]
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+// The Magic Fountain of Montjuïc (Carles Buïgas, 1929): three oval basins one above the other, with a show of light and water after dark,
+// and behind it the Four Columns of Puig i Cadafalch (1919, pulled down in 1928, built again in 2010).
+const O = [3.2, 4.7], RY = -2.6691, map = ([u, v]) => [+(O[0] - .8904 * u - .4552 * v).toFixed(2), +(O[1] + .4552 * u - .8904 * v).toFixed(2)], COLS = [[23.6, 64.6], [29, 62.1], [34.2, 59.3], [39.4, 56.6]];
+const oval = (a, b, n = 32) => Array.from({ length: n }, (_, i) => [Math.cos(i / n * 2 * Math.PI) * a, Math.sin(i / n * 2 * Math.PI) * b]);
+export const meta = {
+  id: 'font_magica', name: 'Font Màgica de Montjuïc',
+  about: 'The Four Columns stood here first; they were pulled down in 1928 because they stood for the bars of the Catalan flag.',
+  kind: 'landmark', at: [41.3712, 2.1517], covers: COLS.map(([x, z]) => [[x - 1.6, z - 1.6], [x + 1.6, z - 1.6], [x + 1.6, z + 1.6], [x - 1.6, z + 1.6]]),
+  solid: [oval(30.4, 23.6).map(map), ...COLS.map(([x, z]) => [[x - 1.5, z - 1.5], [x + 1.5, z - 1.5], [x + 1.5, z + 1.5], [x - 1.5, z + 1.5]])], demo: {},
+};
+const SHOW = { value: 0 }; let show;
+function lights(k) { if (show) return show; const b = k.materials().water, m = show = b.clone(), was = b.onBeforeCompile; m.opacity = .72; m.side = k.THREE.DoubleSide; m.onBeforeCompile = (s, r) => { was?.call(b, s, r); s.uniforms.uShow = SHOW; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uShow;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+if (uNight > .01) { float w = uShow * .12 + length(kP.xz - vec2(3.2, 4.7)) * .055; vec3 c = pow(.5 + .5 * cos(w + vec3(0., 2.3, 4.4)), vec3(1.5)); totalEmissiveRadiance += (c * 1.1 + vec3(.18, .1, .06)) * (.35 + .9 * exp(-max(0., kP.y - 2.) * .16)) * uNight; } else totalEmissiveRadiance += vec3(.12);`); }; m.customProgramCacheKey = () => 'font-magica'; m.name = 'font-magica'; m.userData.noShadow = true; return m; }
+export function build(k, detail) {
+  // ---------- walls with real openings. Local frame: x along the wall, +z out of it, base at y = 0
+  const { THREE, paint, box, cyl, lathe, prism, put, merge, shade, hash, copy } = k, far = detail > 0, PI = Math.PI, P = {};
+  const card = (w, h, x = 0, y = 0, z = 0, hex = 0x26313a) => paint(new THREE.PlaneGeometry(w, h), hex, x, y, z);
+  const add = (slot, g, at, ry = 0) => { const a = [g].flat(4).filter(Boolean); if (at || ry) put(a, { at: at || [0, 0, 0], rot: [0, ry, 0] }); (P[slot] ||= []).push(...a); };
+  const flat = (R, y, hex, holes = []) => { const f = r => r.map(p => new THREE.Vector2(p[0], -p[1])), s = new THREE.Shape(f(R)); for (const h of holes) s.holes.push(new THREE.Path(f(h))); const g = new THREE.ShapeGeometry(s); g.rotateX(-PI / 2); return paint(g, hex, 0, y, 0); };
+  const area = R => R.reduce((a, p, i) => { const q = R[(i + 1) % R.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0);
+  const grow = (R, d) => { const n = R.length, s = area(R) > 0 ? 1 : -1, N = R.map((p, i) => { const q = R[(i + 1) % n], x = q[0] - p[0], z = q[1] - p[1], l = Math.hypot(x, z) || 1; return [s * z / l, -s * x / l]; }); return R.map((p, i) => { const u = N[(i + n - 1) % n], v = N[i], q = Math.max(1 + u[0] * v[0] + u[1] * v[1], .4); return [p[0] + (u[0] + v[0]) / q * d, p[1] + (u[1] + v[1]) / q * d]; }); };
+  /** each side of an outline: f(length, i) builds it in the local frame as {slot: geometry}; it is laid on the side */
+  const sides = (R, y, f) => { const s = area(R) > 0 ? 1 : -1; R.forEach((p, i) => { const q = R[(i + 1) % R.length], x = q[0] - p[0], z = q[1] - p[1], l = Math.hypot(x, z); if (l < .05) return; const o = f(l, i); if (!o) return; const ry = Math.atan2(s * z, -s * x); for (const t in o) add(t, o[t], [(p[0] + q[0]) / 2, y, (p[1] + q[1]) / 2], ry); }); };
+  /** wall of width w and height h; rows [{y, h, w, n or step, rise, sill, head, balcony, bars, xs}] */
+  const wall = (w, h, rows, { hex = 0xc9bda5, trim = 0xd6ccb8, slot = 'stone', frame = 0x3a3530, d = .4, pane = 0x26313a, edge = 1 } = {}) => {
+    const o = { [slot]: [], plain: [], window: [], paint: [] }, holes = [];
+    for (const r of rows) { const n = r.xs ? r.xs.length : r.n ?? Math.max(0, Math.floor((w - edge) / r.step)), st = r.n ? w / r.n : n ? (w - edge) / n : 0; for (let i = 0; i < n; i++) { const x = r.xs ? r.xs[i] : (i - (n - 1) / 2) * st; if (Math.abs(x) + r.w / 2 > w / 2 - .05) continue; holes.push({ x, y: r.y, w: r.w, h: r.h, rise: r.rise || 'flat' }); const top = r.y + r.h;
+      o.window.push(card(r.w + .02, r.h + .02, x, r.y + r.h / 2, far ? .04 : -d + .03, pane)); if (far) continue;
+      const m = r.mull ?? 2, t = r.tran ?? 1; for (let j = 0; m && j <= m; j++) o.paint.push(box(.07, r.h, .06, frame, x + (j / m - .5) * (r.w - .07), r.y + r.h / 2, -d + .07)); for (let j = 0; j <= t; j++) o.paint.push(box(r.w, .07, .06, frame, x, r.y + .04 + j / (t || 1) * (r.h - .08) * (j && j < t ? 1.15 : 1), -d + .07));
+      if (r.sill) o.plain.push(box(r.w + .35, .14, .3, trim, x, r.y - .07, .08)); if (r.head) o.plain.push(box(r.w + .5, .2, .34, trim, x, top + .28, .12), box(r.w + .3, .18, .14, trim, x, top + .09, .04)); if (r.jamb) for (const s of [-1, 1]) o.plain.push(box(.2, r.h, .12, trim, x + s * (r.w / 2 + .1), r.y + r.h / 2, .04));
+      if (r.balcony) { o.plain.push(box(r.w + .7, .16, .8, trim, x, r.y - .06, .38)); for (let j = 0, q = Math.ceil((r.w + .6) / .16); j <= q; j++) o.paint.push(box(.022, .95, .022, 0x1b1c1d, x + (j / q - .5) * (r.w + .6), r.y + .48, .74)); o.paint.push(box(r.w + .66, .045, .045, 0x1b1c1d, x, r.y + .98, .74)); } } }
+    const g = far ? box(w, h, d, hex, 0, h / 2, -d / 2) : put(k.wallWith(w, h, d, hex, holes), { at: [0, 0, -d / 2] }); o[slot].push(g); return o;
+  };
+  /** the glass of office towers with fewer lamps on than usual */
+  const quiet = (id, less = .66) => { const b = k.materials().curtain, m = b.clone(), was = b.onBeforeCompile; m.onBeforeCompile = (q, r) => { was?.call(b, q, r); q.fragmentShader = q.fragmentShader.replace('step(.42, h * .6 + r * .4)', `step(${less}, h * .6 + r * .4) * .7`); }; m.customProgramCacheKey = () => 'quiet-' + id; m.name = 'quiet-' + id; return m; };
+  /** warm floodlights after dark: the named slots leave the shared material for one of their own; e = strength, h = height over which it fades */
+  const flood = (id, slots, e = .22, h = 40) => slots.filter(s => P[s]).map(s => { const b = k.materials()[s], m = b.clone(), was = b.onBeforeCompile; m.onBeforeCompile = (q, r) => { was?.call(b, q, r); q.fragmentShader = q.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\nif (uNight > .01) totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .76, .46) * (${e.toFixed(3)} * (.5 + .9 * exp(-kP.y / ${h.toFixed(1)}))) * clamp(1. - kN.y * .7, .2, 1.3) * uNight;`); }; m.customProgramCacheKey = () => id + s; m.name = id + '-' + s; const g = merge(P[s]); delete P[s]; return { geo: g, mat: m }; });
+  const band = (R, y, h, out, hex, slot = 'plain') => add(slot, prism(grow(R, out), y, y + h, hex, [grow(R, -.3)]));
+  const S = 0xb8ac93, S2 = 0xa89b82, W = 0x5d8f92, n = far ? 32 : 72, frame = L => put(L, { at: [O[0], 0, O[1]], rot: [0, RY, 0] });
+  const ringWall = (a, b, y0, y1, t, hex) => add('stone', prism(oval(a, b, n), y0, y1, hex, [oval(a - t, b - t, n)])), rim = (a, b, y, h, out, hex = 0xc3b8a1) => add('plain', prism(oval(a + out, b + out, n), y, y + h, hex, [oval(a - .9, b - .9, n)]));
+  add('cloth', flat(oval(33.8, 27, n), .2, 0x3f4f27, [oval(30, 23.2, n)])); add('stone', prism(oval(34.4, 27.6, n), .02, .26, 0xa39a88, [oval(33.8, 27, n)]));
+  ringWall(30.4, 23.6, .02, 1.05, .8, S2); rim(30.4, 23.6, 1.05, .25, .25); add('plain', flat(oval(29.7, 22.9, n), .5, 0x57797a)); add('water', flat(oval(29.6, 22.8, n), .88, W));
+  ringWall(20.5, 14.6, .4, 2.5, .8, S); rim(20.5, 14.6, 2.5, .35, .5); rim(20.5, 14.6, 1.25, .3, .3, S2); add('plain', flat(oval(19.8, 13.9, n), 2.1, 0x57797a)); add('water', flat(oval(19.7, 13.8, n), 2.62, W));
+  ringWall(11.6, 7.6, 2, 3.9, .7, S); rim(11.6, 7.6, 3.9, .3, .45); add('plain', flat(oval(11, 7, n), 3.5, 0x57797a)); add('water', flat(oval(10.9, 6.9, n), 4.02, W)); add('stone', prism(oval(3.4, 2.4, n), 3.6, 4.7, S)); if (!far) for (let i = 0; i < 36; i++) { const a = i / 36 * 2 * PI; add('plain', put(box(.8, .9, .3, S2), { at: [Math.cos(a) * 20.6, 1.95, Math.sin(a) * 14.7], rot: [0, PI / 2 - a, 0] })); }
+  // thin curtains of water over the two upper rims
+  const fall = (a, b, y0, y1, d) => { const rows = [[0, y0], [d * .55, y0 - (y0 - y1) * .25], [d, y1]].map(([o, y]) => oval(a + o, b + o, n).reverse().map(([x, z]) => [x, y, z])); const g = k.skin(rows.reverse(), 0xc4d6d6, { closeU: true }), q = g.attributes, keep = []; for (let i = 0; i < q.position.count / 6; i++) if (hash(i % n, 77) > .55) keep.push(i); const c = new THREE.BufferGeometry(); for (const m in q) { const z = q[m].itemSize * 6, v = new Float32Array(keep.length * z); keep.forEach((i, j) => v.set(q[m].array.subarray(i * z, i * z + z), j * z)); c.setAttribute(m, new THREE.BufferAttribute(v, q[m].itemSize)); } return c; };
+  add('water', [fall(21.1, 15.2, 2.8, .9, .9), fall(12.1, 8.1, 4.15, 2.65, .7)]);
+  // jets: [group] arcs from an oval ring
+  const arc = (p, dir, h, reach, r) => { const m = far ? 5 : 9, L = []; for (let i = 0; i <= m; i++) { const t = i / m; L.push([p[0] + dir[0] * reach * t, p[1] + h * 4 * t * (1 - t) * (reach ? 1 : .25 / Math.max(.25, 1 - t)) - (reach ? 0 : 0), p[2] + dir[1] * reach * t]); } return k.tube(L, r, 0xeef6f5, m, far ? 3 : 4); };
+  const G = { high: [], mid: [], low: [] }, ringJets = (g, c, a, b, y, h, reach, r) => { for (let i = 0; i < c; i++) { const t = (i + .5) / c * 2 * PI, x = Math.cos(t), z = Math.sin(t); G[g].push(arc([x * a, y, z * b], [-x, -z], h, reach, r)); } };
+  ringJets('low', far ? 18 : 48, 28.5, 21.7, .88, 3.6, 7.4, .06); ringJets('mid', far ? 12 : 34, 18.6, 12.8, 2.62, 6.4, 6.4, .08); ringJets('mid', far ? 8 : 20, 9.8, 6, 4.02, 9, 4.4, .09);
+  for (let i = 0; i < (far ? 9 : 30); i++) { const a = i * 2.39996, r = 2.4 * Math.sqrt(i / 30), h = 17 - r * 3.4 + hash(i, 3) * 2; G.high.push(lathe([[.1, 0], [.16, h * .5], [.3, h * .82], [.22, h * .94], [.02, h]], 0xf0f7f6, far ? 4 : 5, Math.cos(a) * r, 4.6, Math.sin(a) * r)); }
+  for (let i = 0; i < (far ? 10 : 26); i++) { const a = i / (far ? 10 : 26) * 2 * PI; G.high.push(arc([Math.cos(a) * .8, 4.6, Math.sin(a) * .8], [Math.cos(a), Math.sin(a)], 11, 7.4, .09)); }
+  for (const s in P) frame(P[s]);
+  // lamps under water, then the columns: Ionic, 20 m, brick faced with white stone
+  if (!far) { const L = []; for (let i = 0; i < 28; i++) { const a = i / 28 * 2 * PI; L.push(cyl(.2, .2, .06, 0xffc890, 8, Math.cos(a) * 25, .92, Math.sin(a) * 18.6)); } add('glow', frame(L)); }
+  for (const [x, z] of COLS) { const C = 0xcac4b6; add('plain', [box(3, .5, 3, C, 0, .25, 0), box(2.6, .4, 2.6, C, 0, .7, 0)], [x, 0, z], RY); if (far) add('plain', cyl(.85, 1.02, 17.6, C, 9), [x, 9.7, z]); else { const rows = [[1.24, .9], [1.26, 1.05], [1.04, 1.3], [1.02, 1.5], [1.02, 7], [.96, 13], [.86, 18.1], [.98, 18.2], [.9, 18.4]].map(([r, y], q) => Array.from({ length: 40 }, (_, i) => { const a = -i / 40 * 2 * PI, d = q > 2 && q < 7 && i % 2 ? r * .94 : r; return [x + Math.cos(a) * d, y, z + Math.sin(a) * d]; })); add('plain', k.skin(rows, C, { closeU: true, smooth: false })); } const cap = [box(2.5, .3, 2.2, C, 0, 19.6, 0), box(2.3, .5, 1.9, C, 0, 19.2, 0), ...[-1, 1].map(s => cyl(.52, .52, 2.05, C, far ? 8 : 18, s * 1.08, 18.85, 0, PI / 2)), lathe([[.9, 18.3], [1.15, 18.8], [1.1, 19]], C, 14)]; add('plain', cap, [x, 0, z], RY); }
+  const J = {}; for (const g in G) J[g] = { at: [0, g === 'low' ? .88 : g === 'mid' ? 2.62 : 4.6, 0], extra: [{ geo: frame(G[g]).length ? merge(G[g].map(q => q.translate(0, g === 'low' ? -.88 : g === 'mid' ? -2.62 : -4.6, 0))) : null, mat: lights(k) }] };
+  const extra = flood('font-magica-stone', ['stone', 'plain'], .16, 16);
+  return { parts: P, extra, joints: J, animate(j, t) { SHOW.value = t; j.high.scale.y = .72 + .28 * Math.sin(t * .5) * Math.cos(t * .19); j.mid.scale.y = .8 + .2 * Math.sin(t * .8 + 1); j.low.scale.y = .88 + .12 * Math.sin(t * 1.1 + 2); } };
+}

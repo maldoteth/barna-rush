@@ -1,0 +1,2775 @@
+{
+ "made": "2026-12-27",
+ "positions": "AIS fixes of 27 December 2026, rounded to 0.0001 degree by the source (about 10 m). position hull-centre means the aerial offset was removed; aerial means it was not.",
+ "vessels": [
+  {
+   "id": "al-mirqab",
+   "name": "Al Mirqab",
+   "imo": "1009223",
+   "mmsi": "319361000",
+   "builder": "Peters Schiffbau (Kusch Yachts)",
+   "model": null,
+   "year": 2008,
+   "type": "motor",
+   "length": 133.2,
+   "beam": 20.87,
+   "draught": 5.1,
+   "height": 35.5,
+   "decks": 5,
+   "hull": "#16284d",
+   "superstructure": "#f4f4f2",
+   "features": [
+    "navy blue hull with a wide white and thin red line at the waterline",
+    "white tiered superstructure, five decks",
+    "raked funnel with an oval badge right in front of the mast",
+    "tall mast with round platforms and a dome on top",
+    "round white helipad forward on the upper deck, ring and H",
+    "sculpted blue stern shoulders with a full-width teak platform"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/al-mirqab-437-kusch-yachts",
+    "https://commons.wikimedia.org/wiki/File:Al_Mirqab_774.jpg"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/al-mirqab-437-kusch-yachts",
+    "https://vsm.de/sites/default/files/dokumente/52fe8917aa02317e07d9618467d661fd/vsm0214_korr.pdf",
+    "https://superyachttimes.com/yachts/al-mirqab"
+   ],
+   "conflicts": [
+    "beam 20 m (SuperYacht Times, VSM) or 20.87 m (YachtBuyer)",
+    "draught 4.9 m or 5.1 m; AIS says 5.2 m",
+    "VSM gives 25 m of height, which fits the top deck and not the mast; the mast measures about 35.5 m in a broadside photo"
+   ],
+   "estimated": [
+    "height"
+   ],
+   "observed": {
+    "marina": "port-vell",
+    "berth": null,
+    "lat": 41.37767,
+    "lon": 2.18488,
+    "position": "hull-centre",
+    "bearing": 345,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/319361000-al-mirqab",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "AIS moored, last report 27 Dec 2026, 04:00 UTC; AIS size 134 x 20 m. Lies along the Moll d'Espanya with her port side to the quay (from the heading and the quay side).",
+    "alsoSeen": [
+     {
+      "date": "2026-12-27",
+      "source": "https://yachtahoy.com/yachts/al-mirqab"
+     },
+     {
+      "date": "2026-09-06",
+      "source": "https://yachtahoy.com/yachts/al-mirqab"
+     }
+    ]
+   }
+  },
+  {
+   "id": "hampshire-ii",
+   "name": "Hampshire II",
+   "imo": "1011599",
+   "mmsi": "319693000",
+   "builder": "Feadship",
+   "model": null,
+   "year": 2012,
+   "type": "motor",
+   "length": 78.5,
+   "beam": 13.05,
+   "draught": 3.7,
+   "height": 26,
+   "decks": 5,
+   "hull": "#14213f",
+   "superstructure": "#f4f4f2",
+   "features": [
+    "dark navy hull, white superstructure",
+    "varnished wood cap rail round the whole bow",
+    "long bare teak foredeck with an H and sports markings",
+    "very tall slim mast amidships with six domes in pairs",
+    "straight upright windows, classic Feadship look",
+    "dark blue transom with the name in the middle"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/hampshire-ii-257-feadship",
+    "https://www.youtube.com/watch?v=Jphug-FHrrs"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/hampshire-ii-257-feadship",
+    "https://www.feadship.nl/fleet/hampshire-ii",
+    "https://superyachttimes.com/yachts/hampshire-ii/overview"
+   ],
+   "conflicts": [
+    "beam 13.05 m (Feadship), 12.70 m (SuperYacht Times) or 12.25 m (YachtBuyer)",
+    "YachtBuyer lists the hull as white; its own photos and text show dark blue"
+   ],
+   "estimated": [
+    "height",
+    "decks"
+   ],
+   "observed": {
+    "marina": "port-vell",
+    "berth": null,
+    "lat": 41.37586,
+    "lon": 2.18635,
+    "position": "hull-centre",
+    "bearing": 281,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/319693000-hampshire-ii",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "AIS moored, last report 27 Dec 2026, 03:56 UTC; stopped here since 2026-10-22; AIS size 79 x 14 m.",
+    "alsoSeen": [
+     {
+      "date": "2026-12-27",
+      "source": "https://yachtahoy.com/yachts/hampshire-ii"
+     }
+    ]
+   }
+  },
+  {
+   "id": "jubilee",
+   "name": "Jubilee",
+   "imo": "1012567",
+   "mmsi": "319088500",
+   "builder": "Royal Hakvoort",
+   "model": null,
+   "year": 2016,
+   "type": "motor",
+   "length": 61.0,
+   "beam": 11.0,
+   "draught": 3.37,
+   "height": 22,
+   "decks": 5,
+   "hull": "#efefec",
+   "superstructure": "#f4f4f2",
+   "features": [
+    "white with a black mast that carries white domes",
+    "row of tall upright black windows in the forward hull",
+    "high straight bow with a pole on the foredeck",
+    "rounded decks aft, one above the other",
+    "round emblem amidships"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/jubilee-200-hakvoort",
+    "https://hakvoort.com/just-js"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/jubilee-200-hakvoort",
+    "https://hakvoort.com/just-js",
+    "https://superyachttimes.com/yachts/jubilee-61m/overview"
+   ],
+   "formerNames": [
+    "Just J's"
+   ],
+   "estimated": [
+    "height"
+   ],
+   "observed": {
+    "marina": "port-vell",
+    "berth": null,
+    "lat": 41.3768,
+    "lon": 2.18652,
+    "position": "hull-centre",
+    "bearing": 279,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/319088500-jubilee",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "AIS moored, last report 27 Dec 2026, 03:57 UTC; stopped here since 2026-10-22; AIS size 61 x 12 m. Renamed from Just J's in June 2026 (Hakvoort). Photos show the time before; the paint of today is not confirmed."
+   }
+  },
+  {
+   "id": "volpini-2",
+   "name": "Volpini 2",
+   "imo": "9777668",
+   "mmsi": "319134300",
+   "builder": "Amels",
+   "model": "Amels 188",
+   "year": 2018,
+   "type": "motor",
+   "length": 57.7,
+   "beam": 10.6,
+   "draught": 3.35,
+   "height": null,
+   "decks": 4,
+   "hull": "#eceeef",
+   "superstructure": "#f4f4f2",
+   "features": [
+    "white, dark curved window bands",
+    "swept arch amidships that carries the mast",
+    "bow slightly turned down",
+    "stern stairs left and right with two oval ports in the transom"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/volpini-2-189-amels"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/volpini-2-189-amels"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "port-vell",
+    "berth": null,
+    "lat": 41.37824,
+    "lon": 2.18688,
+    "position": "hull-centre",
+    "bearing": 252,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/319134300-volpini-2",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "AIS moored, last report 27 Dec 2026, 04:00 UTC; AIS size 58 x 10 m."
+   }
+  },
+  {
+   "id": "surpina",
+   "name": "Surpina",
+   "imo": "1012476",
+   "mmsi": "229863000",
+   "builder": "Benetti",
+   "model": null,
+   "year": 2015,
+   "type": "motor",
+   "length": 56.0,
+   "beam": 10.8,
+   "draught": 3.1,
+   "height": null,
+   "decks": 3,
+   "hull": "#f2f2f0",
+   "superstructure": "#f4f4f2",
+   "features": [
+    "white, low and long",
+    "tall white flagpole mast on the foredeck",
+    "single long black window band",
+    "big square hull windows low amidships"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/surpina-183-benetti"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/surpina-183-benetti"
+   ],
+   "conflicts": [
+    "draught 3.1 m or 3.2 m"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "port-vell",
+    "berth": null,
+    "lat": 41.37892,
+    "lon": 2.18433,
+    "position": "hull-centre",
+    "bearing": 164,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/229863000-m-y-surpina",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "AIS moored, last report 27 Dec 2026, 03:59 UTC; stopped here since 2026-12-15; AIS size 56 x 10 m."
+   }
+  },
+  {
+   "id": "power-play",
+   "name": "Power Play",
+   "imo": "9781401",
+   "mmsi": "319163500",
+   "builder": "Damen Yachting",
+   "model": "YS 5009",
+   "year": 2018,
+   "type": "motor",
+   "length": 55.51,
+   "beam": 9.25,
+   "draught": 3.2,
+   "height": 14,
+   "decks": 3,
+   "hull": "#f0f0ee",
+   "superstructure": "#26313a",
+   "features": [
+    "support ship: small dark wheelhouse far forward, long flat teak work deck aft with an H",
+    "plumb axe bow in light blue",
+    "white sides with dark panels aft, light blue stern with the name",
+    "white deck crane amidships"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/power-play-182-damen-yachting",
+    "https://yachtsupport.com/fleet/power-play"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/power-play-182-damen-yachting",
+    "https://yachtsupport.com/fleet/power-play",
+    "https://ypiyachts.com/en/news/editorial/damen-launches-power-play"
+   ],
+   "conflicts": [
+    "SuperYacht Times wrote in 2023 that she \"originally had\" the blue and white scheme; the paint of today is not confirmed"
+   ],
+   "estimated": [
+    "height"
+   ],
+   "observed": {
+    "marina": "port-vell",
+    "berth": null,
+    "lat": 41.37619,
+    "lon": 2.1865,
+    "position": "hull-centre",
+    "bearing": 283,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/319163500-power-play",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "AIS moored, last report 27 Dec 2026, 03:57 UTC; stopped here since 2026-12-17; AIS size 55 x 9 m."
+   }
+  },
+  {
+   "id": "better-space",
+   "name": "Better Space",
+   "imo": "9882114",
+   "mmsi": "319228400",
+   "builder": "Damen Yachting",
+   "model": "YS 5009",
+   "year": 2021,
+   "type": "motor",
+   "length": 55.51,
+   "beam": 9.25,
+   "draught": 3.2,
+   "height": 14,
+   "decks": 3,
+   "hull": "#f0f0ee",
+   "superstructure": "#24272d",
+   "features": [
+    "support ship: wheelhouse far forward, long open work deck aft",
+    "plumb axe bow",
+    "white hull with a dark blue base and stern",
+    "white deck crane amidships"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/better-space-182-damen-yachting"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/better-space-182-damen-yachting"
+   ],
+   "formerNames": [
+    "Time Off"
+   ],
+   "estimated": [
+    "height"
+   ],
+   "observed": {
+    "marina": "port-vell",
+    "berth": null,
+    "lat": 41.37627,
+    "lon": 2.18661,
+    "position": "hull-centre",
+    "bearing": 278,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/319228400-better-space",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "AIS moored, last report 27 Dec 2026, 04:00 UTC; AIS size 55 x 9 m. Support ship of the sailing yacht Better Place."
+   }
+  },
+  {
+   "id": "vida",
+   "name": "Vida",
+   "imo": "9813711",
+   "mmsi": "319222800",
+   "builder": "Heesen",
+   "model": "55m Steel",
+   "year": 2019,
+   "type": "motor",
+   "length": 55.0,
+   "beam": 9.6,
+   "draught": 3.15,
+   "height": null,
+   "decks": 3,
+   "hull": "#f2f2f0",
+   "superstructure": "#f4f4f2",
+   "features": [
+    "white, six tall black windows in the hull forward",
+    "two tenders stored open on the foredeck",
+    "plumb bow with a knuckle"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/vida-180-heesen"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/vida-180-heesen"
+   ],
+   "formerNames": [
+    "Antares"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "port-vell",
+    "berth": null,
+    "lat": 41.37758,
+    "lon": 2.18695,
+    "position": "hull-centre",
+    "bearing": 254,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/319222800-vida",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "AIS moored, last report 27 Dec 2026, 03:59 UTC; stopped here since 2026-11-20; AIS size 55 x 9 m. A photo on the YachtBuyer page shows the aft deck at a berth in Port Vell."
+   }
+  },
+  {
+   "id": "double-haven",
+   "name": "Double Haven",
+   "imo": "1004792",
+   "mmsi": "319382000",
+   "builder": "Feadship",
+   "model": null,
+   "year": 1993,
+   "type": "motor",
+   "length": 51.0,
+   "beam": 9.3,
+   "draught": 3.45,
+   "height": null,
+   "decks": 3,
+   "hull": "#f1f1ee",
+   "superstructure": "#f4f4f2",
+   "features": [
+    "white classic of 1993, rounded",
+    "round-cornered dark windows",
+    "high flared bow"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/double-haven-167-feadship"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/double-haven-167-feadship"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "port-vell",
+    "berth": null,
+    "lat": 41.3756,
+    "lon": 2.1861,
+    "position": "hull-centre",
+    "bearing": 284,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/319382000-doublehaven",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "AIS moored, last report 27 Dec 2026, 03:59 UTC; stopped here since 2026-10-22; AIS size 51 x 10 m."
+   }
+  },
+  {
+   "id": "altair",
+   "name": "Altair",
+   "imo": "9806550",
+   "mmsi": "319185200",
+   "builder": "Heesen",
+   "model": "Heesen 5000",
+   "year": 2016,
+   "type": "motor",
+   "length": 49.9,
+   "beam": 9.0,
+   "draught": 2.5,
+   "height": 15,
+   "decks": 3,
+   "hull": "#f3f3f1",
+   "superstructure": "#f4f4f2",
+   "features": [
+    "white hull since the 2025 refit",
+    "white superstructure, low arrow shape",
+    "long black window band and black mast"
+   ],
+   "photos": [
+    "https://www.charterworld.com/index.html?sub=yacht-charter&charter=my-my-loyalty-13532",
+    "https://www.yachtbuyer.com/en/fleet/altair-163-heesen"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/altair-163-heesen"
+   ],
+   "formerNames": [
+    "My Loyalty",
+    "Akoya"
+   ],
+   "conflicts": [
+    "photos showing a grey hull date from before the 2025 refit, under the name My Loyalty"
+   ],
+   "estimated": [
+    "height"
+   ],
+   "observed": {
+    "marina": "port-vell",
+    "berth": null,
+    "lat": 41.37923,
+    "lon": 2.18569,
+    "position": "hull-centre",
+    "bearing": 343,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/319185200-altair",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "AIS moored, last report 27 Dec 2026, 03:58 UTC; AIS size 50 x 10 m."
+   }
+  },
+  {
+   "id": "alisa",
+   "name": "Alisa",
+   "imo": "9946166",
+   "mmsi": "319220900",
+   "builder": "Mangusta",
+   "model": null,
+   "year": 2021,
+   "type": "motor",
+   "length": 49.9,
+   "beam": 9.12,
+   "draught": 2.56,
+   "height": null,
+   "decks": 4,
+   "hull": "#f2f2f0",
+   "superstructure": "#f4f4f2",
+   "features": [
+    "white, three thin black window bands",
+    "black mast with black domes",
+    "sun roof on thin poles over the top deck"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/alisa-163-mangusta"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/alisa-163-mangusta"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "port-vell",
+    "berth": null,
+    "lat": 41.37922,
+    "lon": 2.18529,
+    "position": "hull-centre",
+    "bearing": 343,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/319220900-alisa",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "AIS moored, last report 27 Dec 2026, 03:55 UTC; stopped here since 2026-10-21; AIS size 50 x 10 m."
+   }
+  },
+  {
+   "id": "better-place",
+   "name": "Better Place",
+   "imo": "9652791",
+   "mmsi": "319189000",
+   "builder": "Wally",
+   "model": null,
+   "year": 2012,
+   "type": "sail",
+   "length": 49.9,
+   "beam": 10.25,
+   "draught": 6.5,
+   "height": 67.5,
+   "decks": 1,
+   "hull": "#1f3f9a",
+   "superstructure": "#1d1f24",
+   "features": [
+    "bright Bugatti blue hull, flat sided, plumb bow",
+    "one black carbon mast of 67.5 m, the tallest thing in the marina",
+    "low dark deckhouse, flush teak deck",
+    "two dark domes on the mast at a quarter of its height",
+    "black furled sail on a thick black boom"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/better-place-163-wally",
+    "https://tripp.design/custom-yachts/better-place-164-50m"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/better-place-163-wally",
+    "https://tripp.design/custom-yachts/better-place-164-50m",
+    "https://marinelink.com/news/superyacht-towering347665.aspx",
+    "https://superyachttimes.com/yacht-news/wally-50m-superyacht-better-place-ready-to-launch"
+   ],
+   "conflicts": [
+    "length 49.9 m, 50.0 m (Tripp) or 50.5 m (Wally press)",
+    "draught 6.5 / 4.6 m or 6.2 / 4.2 m, keel down / up; AIS says 7 m",
+    "mast 67.5 m (Hall Spars), 67 m (YACHT) or 236 ft (Yachts International); the mast is measured from its foot, so the top may stand 1 to 2 m higher above the water"
+   ],
+   "estimated": [
+    "height"
+   ],
+   "observed": {
+    "marina": "port-vell",
+    "berth": null,
+    "lat": 41.3764,
+    "lon": 2.1866,
+    "position": "aerial",
+    "bearing": null,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/319189000-better-place",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "AIS moored, last report 27 Dec 2026, 03:58 UTC; stopped here since 2026-10-22; AIS size 50 x 10 m. Lies beside her support ship Better Space."
+   }
+  },
+  {
+   "id": "my-girl",
+   "name": "My Girl",
+   "imo": "9685372",
+   "mmsi": "319094300",
+   "builder": "Westport Yachts",
+   "model": "W164",
+   "year": 2016,
+   "type": "motor",
+   "length": 49.71,
+   "beam": 9.17,
+   "draught": 2.23,
+   "height": null,
+   "decks": null,
+   "hull": null,
+   "superstructure": "#f4f4f2",
+   "features": [],
+   "photos": [],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/my-girl-163-westport-yachts"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "port-vell",
+    "berth": null,
+    "lat": 41.37926,
+    "lon": 2.18537,
+    "position": "hull-centre",
+    "bearing": 343,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/319094300-my-girl",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "AIS moored, last report 27 Dec 2026, 03:56 UTC; stopped here since 2026-10-22; AIS size 49 x 9 m."
+   }
+  },
+  {
+   "id": "piacere",
+   "name": "Piacere",
+   "imo": "9881017",
+   "mmsi": "319250800",
+   "builder": "Rossinavi",
+   "model": null,
+   "year": 2021,
+   "type": "motor",
+   "length": 49.0,
+   "beam": 8.8,
+   "draught": 2.45,
+   "height": null,
+   "decks": 3,
+   "hull": "#f0eeee",
+   "superstructure": "#f4f4f2",
+   "features": [
+    "white with a long black band that rises in a hook forward",
+    "dark mast",
+    "straight stem with a black anchor plate"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/piacere-160-rossi-navi"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/piacere-160-rossi-navi"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "port-vell",
+    "berth": null,
+    "lat": 41.37839,
+    "lon": 2.18662,
+    "position": "hull-centre",
+    "bearing": 257,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/319250800-piacere",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "AIS moored, last report 27 Dec 2026, 04:00 UTC; AIS size 49 x 9 m."
+   }
+  },
+  {
+   "id": "lady-maxine",
+   "name": "Lady Maxine",
+   "imo": "1010210",
+   "mmsi": "319394000",
+   "builder": "Royal Hakvoort",
+   "model": null,
+   "year": 2010,
+   "type": "motor",
+   "length": 48.77,
+   "beam": 9.15,
+   "draught": 2.94,
+   "height": null,
+   "decks": 4,
+   "hull": "#f2f2f0",
+   "superstructure": "#f4f4f2",
+   "features": [
+    "white, high and full like a small ship",
+    "upright square windows",
+    "row of tall windows in the forward hull",
+    "domes on a low mast"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/lady-maxine-160-hakvoort"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/lady-maxine-160-hakvoort"
+   ],
+   "formerNames": [
+    "Mirgab VI",
+    "Olmida"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "port-vell",
+    "berth": null,
+    "lat": 41.37517,
+    "lon": 2.18534,
+    "position": "hull-centre",
+    "bearing": 283,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/319394000-lady-maxine",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "AIS moored, last report 27 Dec 2026, 04:01 UTC; AIS size 49 x 9 m."
+   }
+  },
+  {
+   "id": "parillion",
+   "name": "Parillion",
+   "imo": "9743368",
+   "mmsi": "249725000",
+   "builder": "Rossinavi",
+   "model": null,
+   "year": 2014,
+   "type": "motor",
+   "length": 48.3,
+   "beam": 8.8,
+   "draught": 1.85,
+   "height": null,
+   "decks": 3,
+   "hull": "#f2f2f0",
+   "superstructure": "#f4f4f2",
+   "features": [
+    "white, long black window wedge",
+    "black mast far aft with black domes",
+    "red line at the waterline"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/parillion-158-rossi-navi"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/parillion-158-rossi-navi"
+   ],
+   "formerNames": [
+    "Polaris"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "port-vell",
+    "berth": null,
+    "lat": 41.37571,
+    "lon": 2.18638,
+    "position": "hull-centre",
+    "bearing": 278,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/249725000-parillion",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "AIS moored, last report 27 Dec 2026, 03:56 UTC; stopped here since 2026-12-04; AIS size 50 x 9 m."
+   }
+  },
+  {
+   "id": "lion",
+   "name": "Lion",
+   "imo": "9873008",
+   "mmsi": "378113477",
+   "builder": "Baglietto",
+   "model": null,
+   "year": 2021,
+   "type": "motor",
+   "length": 47.6,
+   "beam": 9.5,
+   "draught": 2.5,
+   "height": 14.2,
+   "decks": 3,
+   "hull": "#d9dcde",
+   "superstructure": "#f4f4f2",
+   "features": [
+    "light grey hull, black below the waterline stripe",
+    "thick black mast like a chimney with black domes",
+    "two long dark window wedges",
+    "sloping dark glass on the stern"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/lion-156-baglietto"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/lion-156-baglietto"
+   ],
+   "estimated": [
+    "height"
+   ],
+   "observed": {
+    "marina": "port-vell",
+    "berth": null,
+    "lat": 41.37849,
+    "lon": 2.18645,
+    "position": "hull-centre",
+    "bearing": 251,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/378113477-lion",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "AIS moored, last report 27 Dec 2026, 03:59 UTC; AIS size 48 x 9 m. Photos on the YachtBuyer page look like computer pictures of the design."
+   }
+  },
+  {
+   "id": "excellence",
+   "name": "Excellence",
+   "imo": "9583031",
+   "mmsi": "319477000",
+   "builder": "Richmond Yachts",
+   "model": null,
+   "year": 2010,
+   "type": "motor",
+   "length": 45.7,
+   "beam": 8.5,
+   "draught": 2.24,
+   "height": null,
+   "decks": 3,
+   "hull": "#f2f2f0",
+   "superstructure": "#f4f4f2",
+   "features": [
+    "white, three full decks, square windows in long rows",
+    "white mast above the wheelhouse",
+    "oval ports in the forward hull"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/excellence-149-richmond-yachts"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/excellence-149-richmond-yachts"
+   ],
+   "formerNames": [
+    "Status Quo"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "port-vell",
+    "berth": null,
+    "lat": 41.37934,
+    "lon": 2.18561,
+    "position": "hull-centre",
+    "bearing": 341,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/319477000-excellence",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "AIS moored, last report 27 Dec 2026, 04:00 UTC; AIS size 45 x 8 m."
+   }
+  },
+  {
+   "id": "unexpected",
+   "name": "Unexpected",
+   "imo": "1006843",
+   "mmsi": "253685000",
+   "builder": "Heesen",
+   "model": null,
+   "year": 2000,
+   "type": "motor",
+   "length": 37.7,
+   "beam": 8.4,
+   "draught": 2.6,
+   "height": null,
+   "decks": 3,
+   "hull": "#f2f2f0",
+   "superstructure": "#f4f4f2",
+   "features": [
+    "white, rounded shape of about 2000",
+    "dark mast with two white domes",
+    "long window line in the upper hull"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/unexpected-123-heesen"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/unexpected-123-heesen"
+   ],
+   "conflicts": [
+    "length 37.7 m (YachtBuyer) or 35 m (AIS)"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "port-vell",
+    "berth": null,
+    "lat": 41.38042,
+    "lon": 2.18412,
+    "position": "hull-centre",
+    "bearing": 174,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/253685000-unexpected",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "AIS moored, last report 27 Dec 2026, 03:57 UTC; stopped here since 2026-12-25; AIS size 35 x 8 m. Arrived on 25 December 2026 by AIS."
+   }
+  },
+  {
+   "id": "lollipop",
+   "name": "Lollipop",
+   "imo": "1080588",
+   "mmsi": "319349400",
+   "builder": "Moonen",
+   "model": null,
+   "year": 2026,
+   "type": "motor",
+   "length": 37.4,
+   "beam": 7.9,
+   "draught": 2.15,
+   "height": null,
+   "decks": 3,
+   "hull": "#8b979d",
+   "superstructure": "#f4f4f2",
+   "features": [
+    "grey-green hull, white superstructure",
+    "upright explorer bow",
+    "dark lattice mast",
+    "new in 2026"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/lollipop-122-moonen"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/lollipop-122-moonen"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "port-vell",
+    "berth": null,
+    "lat": 41.37868,
+    "lon": 2.18653,
+    "position": "hull-centre",
+    "bearing": 247,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/319349400-lollipop",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "AIS moored, last report 27 Dec 2026, 04:00 UTC; AIS size 37 x 8 m."
+   }
+  },
+  {
+   "id": "valx",
+   "name": "Valx",
+   "imo": null,
+   "mmsi": "538072764",
+   "builder": "Sanlorenzo",
+   "model": null,
+   "year": 2024,
+   "type": "motor",
+   "length": 36.92,
+   "beam": 7.6,
+   "draught": 2.05,
+   "height": null,
+   "decks": 2,
+   "hull": "#eeeef0",
+   "superstructure": "#e9e9ea",
+   "features": [
+    "white, big dark glass wedges",
+    "folding platforms left and right at the stern",
+    "dark mast"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/valx-121-sanlorenzo"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/valx-121-sanlorenzo"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "port-vell",
+    "berth": null,
+    "lat": 41.3788,
+    "lon": 2.1866,
+    "position": "aerial",
+    "bearing": null,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/538072764-valx",
+    "method": "AIS",
+    "confidence": "medium",
+    "note": "AIS stopped, last report 27 Dec 2026, 03:58 UTC; stopped here since 2026-12-03; AIS size 37 x 8 m. No IMO number in the AIS data; matched by name, size and flag."
+   }
+  },
+  {
+   "id": "marae",
+   "name": "Marae",
+   "imo": "1008176",
+   "mmsi": "319227500",
+   "builder": "Alloy Yachts",
+   "model": null,
+   "year": 2004,
+   "type": "sail",
+   "length": 32.92,
+   "beam": 7.98,
+   "draught": 2.4,
+   "height": 47.2,
+   "decks": 1,
+   "hull": "#141b33",
+   "superstructure": "#f3efe2",
+   "features": [
+    "midnight blue hull, varnished rail, cream line and red boot top",
+    "cream mast 47 m above the water",
+    "thick cream furling boom with the name",
+    "raised white wheelhouse with raked windows",
+    "long overhangs at bow and stern"
+   ],
+   "photos": [
+    "https://maraesailing.com/",
+    "https://maraesailing.com/wp-content/uploads/2023/07/marae-side-view-web-cropped.jpg"
+   ],
+   "specs": [
+    "https://maraesailing.com/about",
+    "https://superyachttimes.com/yachts/marae",
+    "https://pendennisvilanova.com/case-studies/valquest"
+   ],
+   "formerNames": [
+    "Valquest"
+   ],
+   "conflicts": [
+    "length 32.92 m or 32.97 m",
+    "draught about 2.4 m board up (owner: 8 ft), 5.7 m board down (Fraser)"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "port-vell",
+    "berth": null,
+    "lat": 41.37891,
+    "lon": 2.18656,
+    "position": "hull-centre",
+    "bearing": 254,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/319227500-marae",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "AIS moored, last report 27 Dec 2026, 03:58 UTC; stopped here since 2026-10-22; AIS size 33 x 8 m."
+   }
+  },
+  {
+   "id": "alegria",
+   "name": "Alegria",
+   "imo": null,
+   "mmsi": "232069355",
+   "builder": null,
+   "model": null,
+   "year": null,
+   "type": "motor",
+   "length": 28.0,
+   "beam": 7.0,
+   "draught": null,
+   "height": null,
+   "decks": null,
+   "hull": null,
+   "superstructure": null,
+   "features": [],
+   "photos": [],
+   "specs": [],
+   "estimated": [],
+   "dimensionsFrom": "AIS broadcast, whole metres",
+   "observed": {
+    "marina": "port-vell",
+    "berth": null,
+    "lat": 41.38036,
+    "lon": 2.18391,
+    "position": "hull-centre",
+    "bearing": 165,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/232069355-alegria",
+    "method": "AIS",
+    "confidence": "medium",
+    "note": "AIS stopped, last report 27 Dec 2026, 03:59 UTC; stopped here since 2026-12-26; AIS size 28 x 7 m."
+   }
+  },
+  {
+   "id": "ionos",
+   "name": "Ionos",
+   "imo": null,
+   "mmsi": "338438549",
+   "builder": null,
+   "model": null,
+   "year": null,
+   "type": "motor",
+   "length": 21.0,
+   "beam": 6.0,
+   "draught": null,
+   "height": null,
+   "decks": null,
+   "hull": null,
+   "superstructure": null,
+   "features": [],
+   "photos": [],
+   "specs": [],
+   "estimated": [],
+   "dimensionsFrom": "AIS broadcast, whole metres",
+   "observed": {
+    "marina": "port-vell",
+    "berth": null,
+    "lat": 41.3803,
+    "lon": 2.1852,
+    "position": "aerial",
+    "bearing": null,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/338438549-ionos",
+    "method": "AIS",
+    "confidence": "medium",
+    "note": "AIS moored, last report 27 Dec 2026, 03:59 UTC; AIS size 21 x 6 m."
+   }
+  },
+  {
+   "id": "lucky-you",
+   "name": "Lucky You",
+   "imo": "9128013",
+   "mmsi": "249404000",
+   "builder": null,
+   "model": null,
+   "year": null,
+   "type": "catamaran",
+   "length": 20.0,
+   "beam": 8.0,
+   "draught": 3.6,
+   "height": null,
+   "decks": null,
+   "hull": null,
+   "superstructure": null,
+   "features": [],
+   "photos": [],
+   "specs": [],
+   "estimated": [],
+   "dimensionsFrom": "AIS broadcast, whole metres",
+   "observed": {
+    "marina": "port-vell",
+    "berth": null,
+    "lat": 41.3804,
+    "lon": 2.185,
+    "position": "aerial",
+    "bearing": null,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/249404000-lucky-you",
+    "method": "AIS",
+    "confidence": "medium",
+    "note": "AIS stopped, last report 27 Dec 2026, 03:58 UTC; stopped here since 2026-11-15; AIS size 20 x 8 m. Type read from the beam: too wide for one hull."
+   }
+  },
+  {
+   "id": "imperia",
+   "name": "Imperia",
+   "imo": null,
+   "mmsi": "275041208",
+   "builder": null,
+   "model": null,
+   "year": null,
+   "type": "motor",
+   "length": 19.0,
+   "beam": 5.0,
+   "draught": null,
+   "height": null,
+   "decks": null,
+   "hull": null,
+   "superstructure": null,
+   "features": [],
+   "photos": [],
+   "specs": [],
+   "estimated": [],
+   "dimensionsFrom": "AIS broadcast, whole metres",
+   "observed": {
+    "marina": "port-vell",
+    "berth": null,
+    "lat": 41.3793,
+    "lon": 2.1866,
+    "position": "aerial",
+    "bearing": null,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/275041208-imperia",
+    "method": "AIS",
+    "confidence": "medium",
+    "note": "AIS stopped, last report 26 Dec 2026, 22:28 UTC; AIS size 19 x 5 m."
+   }
+  },
+  {
+   "id": "my-miss-z",
+   "name": "My Miss Z",
+   "imo": null,
+   "mmsi": "232014736",
+   "builder": null,
+   "model": null,
+   "year": null,
+   "type": "motor",
+   "length": 18.0,
+   "beam": 6.0,
+   "draught": null,
+   "height": null,
+   "decks": null,
+   "hull": null,
+   "superstructure": null,
+   "features": [],
+   "photos": [],
+   "specs": [],
+   "estimated": [],
+   "dimensionsFrom": "AIS broadcast, whole metres",
+   "observed": {
+    "marina": "port-vell",
+    "berth": null,
+    "lat": 41.3788,
+    "lon": 2.1857,
+    "position": "aerial",
+    "bearing": null,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/232014736-my-miss-z",
+    "method": "AIS",
+    "confidence": "medium",
+    "note": "AIS stopped, last report 27 Dec 2026, 03:56 UTC; AIS size 18 x 6 m."
+   }
+  },
+  {
+   "id": "auster",
+   "name": "Auster",
+   "imo": null,
+   "mmsi": "268236501",
+   "builder": null,
+   "model": null,
+   "year": null,
+   "type": "sail",
+   "length": 16.0,
+   "beam": 5.0,
+   "draught": null,
+   "height": null,
+   "decks": null,
+   "hull": null,
+   "superstructure": null,
+   "features": [],
+   "photos": [],
+   "specs": [],
+   "estimated": [],
+   "dimensionsFrom": "AIS broadcast, whole metres",
+   "observed": {
+    "marina": "port-vell",
+    "berth": null,
+    "lat": 41.3793,
+    "lon": 2.1862,
+    "position": "aerial",
+    "bearing": null,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/268236501-auster",
+    "method": "AIS",
+    "confidence": "medium",
+    "note": "AIS stopped, last report 27 Dec 2026, 03:59 UTC; stopped here since 2026-11-05; AIS size 16 x 5 m."
+   }
+  },
+  {
+   "id": "hula-girl",
+   "name": "Hula Girl",
+   "imo": null,
+   "mmsi": "352006995",
+   "builder": null,
+   "model": null,
+   "year": null,
+   "type": "catamaran",
+   "length": 15.0,
+   "beam": 8.0,
+   "draught": null,
+   "height": null,
+   "decks": null,
+   "hull": null,
+   "superstructure": null,
+   "features": [],
+   "photos": [],
+   "specs": [],
+   "estimated": [],
+   "dimensionsFrom": "AIS broadcast, whole metres",
+   "observed": {
+    "marina": "port-vell",
+    "berth": null,
+    "lat": 41.379,
+    "lon": 2.1861,
+    "position": "aerial",
+    "bearing": null,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/352006995-hula-girl",
+    "method": "AIS",
+    "confidence": "medium",
+    "note": "AIS stopped, last report 27 Dec 2026, 03:58 UTC; AIS size 15 x 8 m. Type read from the beam: too wide for one hull."
+   }
+  },
+  {
+   "id": "meridian-a",
+   "name": "Meridian A",
+   "imo": "1010624",
+   "mmsi": "377901289",
+   "builder": "Lürssen",
+   "model": null,
+   "year": 2011,
+   "type": "motor",
+   "length": 85.1,
+   "beam": 14.28,
+   "draught": 3.9,
+   "height": 25,
+   "decks": 6,
+   "hull": "#f1f1ee",
+   "superstructure": "#f4f4f2",
+   "features": [
+    "white throughout, long low bow with a wide foredeck and an H",
+    "sweeping arch from hull to deck aft of midships",
+    "six decks stepped like a wedding cake",
+    "mast with several domes far aft of the middle",
+    "dark anchor pocket in the bow",
+    "stern stairs left and right of a flat transom"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/meridian-a-279-lurssen",
+    "https://lurssen.com/en/new-build/yachts/meridian-a"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/meridian-a-279-lurssen",
+    "https://lurssen.com/en/new-build/yachts/meridian-a",
+    "https://superyachtnews.com/owner/failed-payments-led-authorities-moving-frozen-superyacht"
+   ],
+   "formerNames": [
+    "Valerie"
+   ],
+   "estimated": [
+    "height"
+   ],
+   "observed": {
+    "marina": "vela",
+    "berth": null,
+    "lat": 41.36466,
+    "lon": 2.18787,
+    "position": "hull-centre",
+    "bearing": 206,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/377901289-meridian-a",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "AIS moored, last report 27 Dec 2026, 03:57 UTC; stopped here since 2026-10-22; AIS size 85 x 14 m. Frozen by Spain in 2022 and moved from MB92 to Marina Vela; press of April 2026 says it is still immobilised in Barcelona.",
+    "alsoSeen": [
+     {
+      "date": "2026-12-27",
+      "source": "https://yachtahoy.com/yachts/meridian-a"
+     },
+     {
+      "date": "2026-04-23",
+      "source": "https://superyachtnews.com/owner/meridian-a-and-the-structural-blind-spot-of-european-sanctions"
+     }
+    ]
+   }
+  },
+  {
+   "id": "sea-pearl",
+   "name": "Sea Pearl",
+   "imo": "1011795",
+   "mmsi": "319387000",
+   "builder": "Abeking & Rasmussen",
+   "model": null,
+   "year": 2013,
+   "type": "motor",
+   "length": 82.48,
+   "beam": 12.4,
+   "draught": 3.45,
+   "height": 27,
+   "decks": 4,
+   "hull": "#f3f3f1",
+   "superstructure": "#f4f4f2",
+   "features": [
+    "white hull with one thin black line that swings up in an S towards the stern",
+    "large square windows in a row along the hull",
+    "five tall narrow vertical slots aft",
+    "wide dark wheelhouse band",
+    "raked mast with two big domes, above the aft half",
+    "wide stern door that opens into a beach club"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/sea-pearl-270-abeking-and-rasmussen",
+    "https://www.youtube.com/watch?v=HCfXpwbvZ58"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/sea-pearl-270-abeking-and-rasmussen",
+    "https://superyachttimes.com/yachts/sea-pearl-82m/overview"
+   ],
+   "formerNames": [
+    "Secret"
+   ],
+   "estimated": [
+    "height"
+   ],
+   "observed": {
+    "marina": "vela",
+    "berth": null,
+    "lat": 41.36397,
+    "lon": 2.18745,
+    "position": "hull-centre",
+    "bearing": 206,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/319387000-sea-pearl",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "AIS moored, last report 27 Dec 2026, 03:58 UTC; stopped here since 2026-12-23; AIS size 82 x 12 m. Arrived in Marina Vela on 23 December 2026 by AIS."
+   }
+  },
+  {
+   "id": "kahalani",
+   "name": "Kahalani",
+   "imo": "1010430",
+   "mmsi": "248232000",
+   "builder": "Feadship",
+   "model": null,
+   "year": 2010,
+   "type": "motor",
+   "length": 55.05,
+   "beam": 10.3,
+   "draught": 3.47,
+   "height": null,
+   "decks": 3,
+   "hull": "#f2f1ed",
+   "superstructure": "#f4f4f2",
+   "features": [
+    "off-white, full round shapes",
+    "seven upright windows in a row in the forward hull",
+    "white mast that leans aft with three domes",
+    "name in big letters along the side",
+    "varnished rail at the bow"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/kahalani-180-feadship"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/kahalani-180-feadship"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "vela",
+    "berth": null,
+    "lat": 41.36513,
+    "lon": 2.18701,
+    "position": "hull-centre",
+    "bearing": 115,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/248232000-kahalani",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "AIS moored, last report 27 Dec 2026, 03:58 UTC; stopped here since 2026-10-22; AIS size 55 x 10 m."
+   }
+  },
+  {
+   "id": "stormborn",
+   "name": "Stormborn",
+   "imo": "1009572",
+   "mmsi": "319065000",
+   "builder": "Heesen",
+   "model": "4700 Series",
+   "year": 2008,
+   "type": "motor",
+   "length": 46.7,
+   "beam": 8.83,
+   "draught": 2.85,
+   "height": null,
+   "decks": 3,
+   "hull": "#1b2747",
+   "superstructure": "#f4f4f2",
+   "features": [
+    "navy hull with a red line at the waterline",
+    "white superstructure, low and long",
+    "row of tall windows behind the wheelhouse",
+    "white mast with domes"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/stormborn-153-heesen"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/stormborn-153-heesen"
+   ],
+   "formerNames": [
+    "Mon Plaisir"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "vela",
+    "berth": null,
+    "lat": 41.36496,
+    "lon": 2.18692,
+    "position": "hull-centre",
+    "bearing": 115,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/319065000-stormborn",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "AIS moored, last report 27 Dec 2026, 03:59 UTC; AIS size 47 x 8 m."
+   }
+  },
+  {
+   "id": "sophie-blue",
+   "name": "Sophie Blue",
+   "imo": "8979893",
+   "mmsi": "249731000",
+   "builder": "CBI Navi",
+   "model": null,
+   "year": 1998,
+   "type": "motor",
+   "length": 41.0,
+   "beam": 8.5,
+   "draught": 2.4,
+   "height": null,
+   "decks": 3,
+   "hull": "#f0f0ea",
+   "superstructure": "#f4f4f2",
+   "features": [
+    "white of the nineties, upright",
+    "three large oval windows in the forward hull",
+    "tall raked white mast"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/sophie-blue-134-cbi-navi"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/sophie-blue-134-cbi-navi"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "vela",
+    "berth": null,
+    "lat": 41.3646,
+    "lon": 2.18658,
+    "position": "hull-centre",
+    "bearing": 113,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/249731000-sophie-blue",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "AIS moored, last report 27 Dec 2026, 04:01 UTC; AIS size 40 x 8 m. IMO number 8979893 by AIS."
+   }
+  },
+  {
+   "id": "byzantium",
+   "name": "Byzantium",
+   "imo": "8999647",
+   "mmsi": "229689000",
+   "builder": null,
+   "model": null,
+   "year": null,
+   "type": "motor",
+   "length": 37.0,
+   "beam": 8.0,
+   "draught": 2.1,
+   "height": null,
+   "decks": null,
+   "hull": null,
+   "superstructure": null,
+   "features": [],
+   "photos": [],
+   "specs": [],
+   "conflicts": [
+    "YachtBuyer has a Heesen Byzantium of 42.4 m (1994); AIS says 37 x 8 m, so the match is not proved and the builder is left open"
+   ],
+   "estimated": [],
+   "dimensionsFrom": "AIS broadcast, whole metres",
+   "observed": {
+    "marina": "vela",
+    "berth": null,
+    "lat": 41.36445,
+    "lon": 2.18659,
+    "position": "hull-centre",
+    "bearing": 114,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/229689000-byzantium",
+    "method": "AIS",
+    "confidence": "medium",
+    "note": "AIS stopped, last report 27 Dec 2026, 04:01 UTC; AIS size 37 x 8 m."
+   }
+  },
+  {
+   "id": "out-of-the-blue",
+   "name": "Out of the Blue",
+   "imo": null,
+   "mmsi": "319200400",
+   "builder": "Sunseeker",
+   "model": null,
+   "year": 2020,
+   "type": "motor",
+   "length": 35.2,
+   "beam": 7.33,
+   "draught": 2.39,
+   "height": null,
+   "decks": 2,
+   "hull": null,
+   "superstructure": "#f4f4f2",
+   "features": [],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/out-of-the-blue-115-sunseeker"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/out-of-the-blue-115-sunseeker"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "vela",
+    "berth": null,
+    "lat": 41.36442,
+    "lon": 2.18634,
+    "position": "hull-centre",
+    "bearing": 113,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/319200400-out-of-the-blue",
+    "method": "AIS",
+    "confidence": "medium",
+    "note": "AIS moored, last report 27 Dec 2026, 03:58 UTC; stopped here since 2026-10-22; AIS size 34 x 8 m. No IMO number in the AIS data; matched by name and size."
+   }
+  },
+  {
+   "id": "sumaya",
+   "name": "Sumaya",
+   "imo": null,
+   "mmsi": "339444000",
+   "builder": "Sanlorenzo",
+   "model": null,
+   "year": 2015,
+   "type": "motor",
+   "length": 32.2,
+   "beam": 7.05,
+   "draught": 2.0,
+   "height": null,
+   "decks": 2,
+   "hull": null,
+   "superstructure": null,
+   "features": [],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/sumaya-105-sanlorenzo"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/sumaya-105-sanlorenzo"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "vela",
+    "berth": null,
+    "lat": 41.3649,
+    "lon": 2.1867,
+    "position": "aerial",
+    "bearing": null,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/339444000-sumaya",
+    "method": "AIS",
+    "confidence": "medium",
+    "note": "AIS stopped, last report 27 Dec 2026, 03:46 UTC; AIS size 33 x 7 m. No IMO number in the AIS data; matched by name and size."
+   }
+  },
+  {
+   "id": "sarah-sea",
+   "name": "Sarah Sea",
+   "imo": null,
+   "mmsi": "256003033",
+   "builder": "KaiserWerft",
+   "model": null,
+   "year": 2003,
+   "type": "motor",
+   "length": 31.0,
+   "beam": 6.8,
+   "draught": 1.85,
+   "height": null,
+   "decks": null,
+   "hull": null,
+   "superstructure": null,
+   "features": [],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/sarah-sea-101-kaiserwerft"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/sarah-sea-101-kaiserwerft"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "vela",
+    "berth": null,
+    "lat": 41.36544,
+    "lon": 2.1871,
+    "position": "hull-centre",
+    "bearing": 17,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/256003033-sarah-sea",
+    "method": "AIS",
+    "confidence": "medium",
+    "note": "AIS stopped, last report 27 Dec 2026, 04:01 UTC; AIS size 29 x 6 m. No IMO number in the AIS data; matched by name and size."
+   }
+  },
+  {
+   "id": "etoile-dazur",
+   "name": "Etoile d'Azur",
+   "imo": "1010325",
+   "mmsi": "256946000",
+   "builder": null,
+   "model": null,
+   "year": null,
+   "type": "motor",
+   "length": 30.0,
+   "beam": 7.0,
+   "draught": 2.2,
+   "height": null,
+   "decks": null,
+   "hull": null,
+   "superstructure": null,
+   "features": [],
+   "photos": [],
+   "specs": [],
+   "estimated": [],
+   "dimensionsFrom": "AIS broadcast, whole metres",
+   "observed": {
+    "marina": "vela",
+    "berth": null,
+    "lat": 41.3654,
+    "lon": 2.18721,
+    "position": "hull-centre",
+    "bearing": 21,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/256946000-etoile-d-azur",
+    "method": "AIS",
+    "confidence": "medium",
+    "note": "AIS stopped, last report 27 Dec 2026, 03:59 UTC; stopped here since 2026-11-24; AIS size 30 x 7 m."
+   }
+  },
+  {
+   "id": "ellen2s-dream",
+   "name": "Ellen2s Dream",
+   "imo": null,
+   "mmsi": "538072833",
+   "builder": null,
+   "model": null,
+   "year": null,
+   "type": "catamaran",
+   "length": 24.0,
+   "beam": 13.0,
+   "draught": null,
+   "height": null,
+   "decks": null,
+   "hull": null,
+   "superstructure": null,
+   "features": [],
+   "photos": [],
+   "specs": [],
+   "estimated": [],
+   "dimensionsFrom": "AIS broadcast, whole metres",
+   "observed": {
+    "marina": "vela",
+    "berth": null,
+    "lat": 41.3654,
+    "lon": 2.1883,
+    "position": "aerial",
+    "bearing": null,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/538072833-ellen2s-dream",
+    "method": "AIS",
+    "confidence": "medium",
+    "note": "AIS stopped, last report 27 Dec 2026, 03:59 UTC; AIS size 24 x 13 m. Type read from the beam: too wide for one hull."
+   }
+  },
+  {
+   "id": "star-ferry-vii",
+   "name": "Star Ferry VII",
+   "imo": null,
+   "mmsi": "503164370",
+   "builder": null,
+   "model": null,
+   "year": null,
+   "type": "sail",
+   "length": 18.0,
+   "beam": 6.0,
+   "draught": null,
+   "height": null,
+   "decks": null,
+   "hull": null,
+   "superstructure": null,
+   "features": [],
+   "photos": [],
+   "specs": [],
+   "estimated": [],
+   "dimensionsFrom": "AIS broadcast, whole metres",
+   "observed": {
+    "marina": "vela",
+    "berth": null,
+    "lat": 41.3667,
+    "lon": 2.1884,
+    "position": "aerial",
+    "bearing": null,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/503164370-star-ferry-vii",
+    "method": "AIS",
+    "confidence": "medium",
+    "note": "AIS stopped, last report 27 Dec 2026, 04:01 UTC; AIS size 18 x 6 m."
+   }
+  },
+  {
+   "id": "s",
+   "name": "S",
+   "imo": null,
+   "mmsi": "378113505",
+   "builder": null,
+   "model": null,
+   "year": null,
+   "type": "catamaran",
+   "length": 17.0,
+   "beam": 8.0,
+   "draught": null,
+   "height": null,
+   "decks": null,
+   "hull": null,
+   "superstructure": null,
+   "features": [],
+   "photos": [],
+   "specs": [],
+   "estimated": [],
+   "dimensionsFrom": "AIS broadcast, whole metres",
+   "observed": {
+    "marina": "vela",
+    "berth": null,
+    "lat": 41.3667,
+    "lon": 2.1881,
+    "position": "aerial",
+    "bearing": null,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/378113505-s",
+    "method": "AIS",
+    "confidence": "medium",
+    "note": "AIS stopped, last report 27 Dec 2026, 03:56 UTC; AIS size 17 x 8 m. Type read from the beam: too wide for one hull."
+   }
+  },
+  {
+   "id": "bona",
+   "name": "Bona",
+   "imo": null,
+   "mmsi": "224108540",
+   "builder": null,
+   "model": null,
+   "year": null,
+   "type": "sail",
+   "length": 12.0,
+   "beam": 4.0,
+   "draught": null,
+   "height": null,
+   "decks": null,
+   "hull": null,
+   "superstructure": null,
+   "features": [],
+   "photos": [],
+   "specs": [],
+   "estimated": [],
+   "dimensionsFrom": "AIS broadcast, whole metres",
+   "observed": {
+    "marina": "vela",
+    "berth": null,
+    "lat": 41.3664,
+    "lon": 2.189,
+    "position": "aerial",
+    "bearing": null,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/224108540-bona",
+    "method": "AIS",
+    "confidence": "medium",
+    "note": "AIS stopped, last report 26 Dec 2026, 23:42 UTC; AIS size 12 x 4 m."
+   }
+  },
+  {
+   "id": "aschanti-iv",
+   "name": "Aschanti IV of Vegesack",
+   "imo": null,
+   "mmsi": "319118500",
+   "builder": "Burmester",
+   "model": null,
+   "year": 1954,
+   "type": "sail",
+   "length": 34.67,
+   "beam": 6.38,
+   "draught": 4.2,
+   "height": 32.7,
+   "decks": 1,
+   "hull": "#15161a",
+   "superstructure": "#8a5a33",
+   "features": [
+    "classic staysail schooner of 1954 with two wooden masts, the aft one taller",
+    "black hull with a gold line (All At Sea, on 2008)",
+    "long overhangs, low sheer",
+    "varnished houses and a sturdy wheelhouse",
+    "no bowsprit"
+   ],
+   "photos": [
+    "https://commons.wikimedia.org/wiki/Category:Aschanti_IV_(ship,_1954)",
+    "https://classicyachtinfo.com/asp_yachts/aschanti-iv"
+   ],
+   "specs": [
+    "https://cim-classicyachts.org/en/yachts/aschanti-iv-of-vegesack",
+    "https://classicyachtinfo.com/asp_yachts/aschanti-iv",
+    "https://shipspotting.com/photos/660436",
+    "https://allatsea.net/the-big-schooner-skirmish-of-the-2008-antigua-classics"
+   ],
+   "conflicts": [
+    "length 34.67 m (CIM), 34.80 m or 35.00 m",
+    "masts of 36.5 m (press 2022, mast length) or a top at about 32.7 m above water (measured in a photo of 1962)"
+   ],
+   "estimated": [
+    "height",
+    "hull",
+    "superstructure"
+   ],
+   "observed": {
+    "marina": "reial-club-nautic",
+    "berth": null,
+    "lat": 41.3785,
+    "lon": 2.1828,
+    "position": "aerial",
+    "bearing": null,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/319118500-aschanti-iv",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "AIS stopped, last report 27 Dec 2026, 04:01 UTC; AIS size 35 x 6 m. No IMO number in the AIS data; the name is unique and the size agrees."
+   }
+  },
+  {
+   "id": "sant-pau",
+   "name": "Sant Pau",
+   "imo": "2857031",
+   "mmsi": "224220140",
+   "builder": null,
+   "model": null,
+   "year": null,
+   "type": "fishing",
+   "length": 25.0,
+   "beam": 6.0,
+   "draught": 0.5,
+   "height": null,
+   "decks": null,
+   "hull": null,
+   "superstructure": null,
+   "features": [],
+   "photos": [],
+   "specs": [],
+   "estimated": [],
+   "dimensionsFrom": "AIS broadcast, whole metres",
+   "observed": {
+    "marina": "pescadors",
+    "berth": null,
+    "lat": 41.37402,
+    "lon": 2.18493,
+    "position": "hull-centre",
+    "bearing": 106,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/224220140-sant-pau",
+    "method": "AIS",
+    "confidence": "medium",
+    "note": "AIS stopped, last report 27 Dec 2026, 03:59 UTC; stopped here since 2026-12-23; AIS size 25 x 6 m."
+   }
+  },
+  {
+   "id": "la-ostia",
+   "name": "La Ostia",
+   "imo": "8746129",
+   "mmsi": "224066460",
+   "builder": null,
+   "model": null,
+   "year": null,
+   "type": "tender",
+   "length": 12.0,
+   "beam": 4.0,
+   "draught": 1.5,
+   "height": null,
+   "decks": null,
+   "hull": null,
+   "superstructure": null,
+   "features": [],
+   "photos": [],
+   "specs": [],
+   "estimated": [],
+   "dimensionsFrom": "AIS broadcast, whole metres",
+   "observed": {
+    "marina": "pescadors",
+    "berth": null,
+    "lat": 41.3737,
+    "lon": 2.185,
+    "position": "aerial",
+    "bearing": null,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/224066460-la-ostia",
+    "method": "AIS",
+    "confidence": "medium",
+    "note": "AIS stopped, last report 27 Dec 2026, 03:59 UTC; stopped here since 2026-12-23; AIS size 12 x 4 m. Sends the AIS type pilot vessel; the working pilot boats of the port are Antares, Orion and Sirius."
+   }
+  },
+  {
+   "id": "trimar",
+   "name": "Trimar",
+   "imo": null,
+   "mmsi": null,
+   "builder": null,
+   "model": null,
+   "year": 1997,
+   "type": "catamaran",
+   "length": 26,
+   "beam": 8.3,
+   "draught": null,
+   "height": null,
+   "decks": null,
+   "hull": null,
+   "superstructure": null,
+   "features": [
+    "catamaran, white, the largest of the fleet"
+   ],
+   "photos": [
+    "https://commons.wikimedia.org/wiki/File:016_Golondrines_al_moll_de_les_Drassanes_del_Port_Vell_(Barcelona).jpg"
+   ],
+   "specs": [
+    "https://lasgolondrinas.com/nosotros/la-flota"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "golondrines",
+    "berth": null,
+    "lat": null,
+    "lon": null,
+    "position": null,
+    "bearing": null,
+    "date": "2026-12-27",
+    "source": "https://lasgolondrinas.com/nosotros/la-flota",
+    "method": "operator page",
+    "confidence": "medium",
+    "note": "Las Golondrinas, harbour boats. The date is the day the fleet page of the operator was read; no AIS signal and no dated sighting of this boat."
+   }
+  },
+  {
+   "id": "antina-g",
+   "name": "Antina G",
+   "imo": null,
+   "mmsi": null,
+   "builder": null,
+   "model": null,
+   "year": 2008,
+   "type": "motor",
+   "length": 25,
+   "beam": 6.8,
+   "draught": null,
+   "height": null,
+   "decks": null,
+   "hull": null,
+   "superstructure": null,
+   "features": [
+    "modern single hull, white"
+   ],
+   "photos": [
+    "https://commons.wikimedia.org/wiki/File:016_Golondrines_al_moll_de_les_Drassanes_del_Port_Vell_(Barcelona).jpg"
+   ],
+   "specs": [
+    "https://lasgolondrinas.com/nosotros/la-flota"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "golondrines",
+    "berth": null,
+    "lat": null,
+    "lon": null,
+    "position": null,
+    "bearing": null,
+    "date": "2026-12-27",
+    "source": "https://lasgolondrinas.com/nosotros/la-flota",
+    "method": "operator page",
+    "confidence": "medium",
+    "note": "Las Golondrinas, harbour boats. The date is the day the fleet page of the operator was read; no AIS signal and no dated sighting of this boat."
+   }
+  },
+  {
+   "id": "encarnacion",
+   "name": "Encarnación",
+   "imo": null,
+   "mmsi": null,
+   "builder": null,
+   "model": null,
+   "year": 1953,
+   "type": "motor",
+   "length": 22,
+   "beam": 5.92,
+   "draught": null,
+   "height": null,
+   "decks": 2,
+   "hull": "#1f4f8f",
+   "superstructure": "#f2f2ee",
+   "features": [
+    "white with a deep blue lower hull",
+    "two open decks, the upper one with a rail full of red and white life rings",
+    "small wooden wheelhouse on the upper deck, white stairs outside",
+    "flag mast and thin awning frame"
+   ],
+   "photos": [
+    "https://commons.wikimedia.org/wiki/File:016_Golondrines_al_moll_de_les_Drassanes_del_Port_Vell_(Barcelona).jpg"
+   ],
+   "specs": [
+    "https://lasgolondrinas.com/nosotros/la-flota"
+   ],
+   "estimated": [
+    "hull",
+    "superstructure"
+   ],
+   "observed": {
+    "marina": "golondrines",
+    "berth": null,
+    "lat": null,
+    "lon": null,
+    "position": null,
+    "bearing": null,
+    "date": "2026-12-27",
+    "source": "https://lasgolondrinas.com/nosotros/la-flota",
+    "method": "operator page",
+    "confidence": "medium",
+    "note": "Las Golondrinas, harbour boats. The date is the day the fleet page of the operator was read; no AIS signal and no dated sighting of this boat."
+   }
+  },
+  {
+   "id": "maria-del-carmen",
+   "name": "Mª del Carmen",
+   "imo": null,
+   "mmsi": null,
+   "builder": null,
+   "model": null,
+   "year": 1953,
+   "type": "motor",
+   "length": 19,
+   "beam": 5.2,
+   "draught": null,
+   "height": null,
+   "decks": 2,
+   "hull": "#1f4f8f",
+   "superstructure": "#f2f2ee",
+   "features": [
+    "white with a deep blue lower hull",
+    "two open decks, the upper one with a rail full of red and white life rings",
+    "small wooden wheelhouse on the upper deck, white stairs outside",
+    "flag mast and thin awning frame"
+   ],
+   "photos": [
+    "https://commons.wikimedia.org/wiki/File:016_Golondrines_al_moll_de_les_Drassanes_del_Port_Vell_(Barcelona).jpg"
+   ],
+   "specs": [
+    "https://lasgolondrinas.com/nosotros/la-flota"
+   ],
+   "estimated": [
+    "hull",
+    "superstructure"
+   ],
+   "observed": {
+    "marina": "golondrines",
+    "berth": null,
+    "lat": null,
+    "lon": null,
+    "position": null,
+    "bearing": null,
+    "date": "2026-12-27",
+    "source": "https://lasgolondrinas.com/nosotros/la-flota",
+    "method": "operator page",
+    "confidence": "medium",
+    "note": "Las Golondrinas, harbour boats. The date is the day the fleet page of the operator was read; no AIS signal and no dated sighting of this boat."
+   }
+  },
+  {
+   "id": "omnibus",
+   "name": "Omnibus",
+   "imo": null,
+   "mmsi": null,
+   "builder": null,
+   "model": null,
+   "year": 2000,
+   "type": "catamaran",
+   "length": 19,
+   "beam": 7,
+   "draught": null,
+   "height": null,
+   "decks": null,
+   "hull": null,
+   "superstructure": null,
+   "features": [
+    "catamaran, white"
+   ],
+   "photos": [
+    "https://commons.wikimedia.org/wiki/File:016_Golondrines_al_moll_de_les_Drassanes_del_Port_Vell_(Barcelona).jpg"
+   ],
+   "specs": [
+    "https://lasgolondrinas.com/nosotros/la-flota"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "golondrines",
+    "berth": null,
+    "lat": null,
+    "lon": null,
+    "position": null,
+    "bearing": null,
+    "date": "2026-12-27",
+    "source": "https://lasgolondrinas.com/nosotros/la-flota",
+    "method": "operator page",
+    "confidence": "medium",
+    "note": "Las Golondrinas, harbour boats. The date is the day the fleet page of the operator was read; no AIS signal and no dated sighting of this boat."
+   }
+  },
+  {
+   "id": "santa-eulalia",
+   "name": "Santa Eulàlia",
+   "imo": null,
+   "mmsi": null,
+   "builder": "Antonio Marí Aguirre, Torrevieja",
+   "model": null,
+   "year": 1918,
+   "type": "sail",
+   "length": 47,
+   "beam": 8.5,
+   "draught": 4.05,
+   "height": 28.5,
+   "decks": 1,
+   "hull": "#ecebe4",
+   "superstructure": "#e9e4d6",
+   "features": [
+    "three-masted schooner of 1918, wooden, white hull with a thin blue line",
+    "long bowsprit and a boom past the stern",
+    "three pale masts, all nearly the same height, with crosstrees and rope ladders",
+    "sails furled under light covers"
+   ],
+   "photos": [
+    "https://commons.wikimedia.org/wiki/File:613_Pailebot_Santa_Eulàlia,_atracat_al_moll_de_la_Fusta_del_Port_Vell_(Barcelona).jpg",
+    "https://commons.wikimedia.org/wiki/File:05_Pailebot_Santa_Eulàlia,_al_Port_Vell_de_Barcelona.JPG"
+   ],
+   "specs": [
+    "https://qr.mmb.cat/ibeakens/18511441/view?code=18511441&language=spa",
+    "https://boe.es/diario_boe/txt.php?id=BOE-A-2011-12850"
+   ],
+   "hullLength": 34.6,
+   "conflicts": [
+    "length 47 m with bowsprit and boom, 34.6 m hull (Museu Marítim); 46 m (BOE)",
+    "masts 27 m above deck (Museu Marítim) or 26 m (Torrevieja); height here adds about 1.5 m of freeboard",
+    "draught 4.05 m or 3.08 m"
+   ],
+   "estimated": [
+    "height",
+    "hull",
+    "superstructure"
+   ],
+   "observed": {
+    "marina": "moll-bosch-i-alsina",
+    "berth": null,
+    "lat": 41.37638,
+    "lon": 2.17981,
+    "position": "map",
+    "bearing": null,
+    "date": "2026-09-04",
+    "source": "https://mmb.cat/es/pailebote-santa-eulalia-2",
+    "method": "owner page",
+    "confidence": "medium",
+    "note": "Museum ship of the Museu Marítim; its page (changed 4 September 2026) says she is moored on the Moll de la Fusta, open daily, and sails on Saturdays. No AIS position; the point is that of OpenStreetMap node 5582749321."
+   }
+  },
+  {
+   "id": "open-arms",
+   "name": "Open Arms",
+   "imo": "7325887",
+   "mmsi": "224772000",
+   "builder": "Astilleros de Mallorca",
+   "model": null,
+   "year": 1974,
+   "type": "motor",
+   "length": 37.73,
+   "beam": 10,
+   "draught": 5,
+   "height": null,
+   "decks": 3,
+   "hull": "#c8202a",
+   "superstructure": "#f2f2f0",
+   "features": [
+    "red hull with OPEN ARMS in big white letters",
+    "white wheelhouse and funnel casing far forward",
+    "one thick white mast with a dome on top",
+    "low open aft deck with a white awning, orange rescue boats and a crane"
+   ],
+   "photos": [
+    "https://commons.wikimedia.org/wiki/File:Barcelona_-_Port_Vell_(55161753680).jpg",
+    "https://commons.wikimedia.org/wiki/Category:Open_Arms_(tugboat,_1974)"
+   ],
+   "specs": [
+    "https://santacruzmipuerto.com/?id=820&mod=rincon&pagina=1",
+    "https://shiptrail.io/vessel/224772000-open-arms"
+   ],
+   "conflicts": [
+    "beam 10 m by AIS, whole metres"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "moll-bosch-i-alsina",
+    "berth": null,
+    "lat": 41.3781,
+    "lon": 2.1812,
+    "position": "aerial",
+    "bearing": 210,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/224772000-open-arms",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "Rescue ship of Proactiva Open Arms on the Moll de Bosch i Alsina (Moll de la Fusta), not in a marina but in full view of the Rambla de Mar. AIS moored since 14 December 2026. Red hull seen in a photo of 22 February 2026 at the same quay; older photos show it white."
+   }
+  },
+  {
+   "id": "opera",
+   "name": "Opera",
+   "imo": "1012933",
+   "mmsi": "319258700",
+   "builder": "Lürssen",
+   "model": null,
+   "year": 2023,
+   "type": "motor",
+   "length": 146.35,
+   "beam": 21.5,
+   "draught": 5.8,
+   "height": null,
+   "decks": null,
+   "hull": "#f2f2ef",
+   "superstructure": "#f4f4f2",
+   "features": [
+    "white, 146 m, the largest yacht in the harbour",
+    "row of upright pipes behind the mast",
+    "rounded decks aft"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/opera-480-lurssen"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/opera-480-lurssen"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "mb92",
+    "berth": null,
+    "lat": 41.3692,
+    "lon": 2.1856,
+    "position": "aerial",
+    "bearing": null,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/319258700-opera",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "In the MB92 refit yard, not in a marina. AIS moored, last report 27 Dec 2026, 03:59 UTC; AIS size 147 x 24 m. SuperYacht Times reports planned maintenance at MB92."
+   }
+  },
+  {
+   "id": "al-raya",
+   "name": "Al Raya",
+   "imo": "9526758",
+   "mmsi": "319150300",
+   "builder": "Lürssen",
+   "model": null,
+   "year": 2008,
+   "type": "motor",
+   "length": 110.0,
+   "beam": 16.3,
+   "draught": 4.6,
+   "height": null,
+   "decks": 5,
+   "hull": "#e9ddc4",
+   "superstructure": "#efe6d2",
+   "features": [
+    "cream all over",
+    "large domes round a short mast"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/al-raya-360-lurssen"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/al-raya-360-lurssen"
+   ],
+   "formerNames": [
+    "Dilbar",
+    "Ona"
+   ],
+   "conflicts": [
+    "YachtBuyer lists the hull as white; its photos show cream"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "mb92",
+    "berth": null,
+    "lat": 41.3711,
+    "lon": 2.1868,
+    "position": "aerial",
+    "bearing": null,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/319150300-al-raya",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "In the MB92 refit yard, not in a marina. AIS moored, last report 27 Dec 2026, 03:58 UTC; stopped here since 2026-11-13; AIS size 110 x 17 m."
+   }
+  },
+  {
+   "id": "germaine",
+   "name": "Germaine",
+   "imo": "9993602",
+   "mmsi": "319348800",
+   "builder": "Amels",
+   "model": "Amels 80",
+   "year": 2026,
+   "type": "motor",
+   "length": 80.0,
+   "beam": 12.5,
+   "draught": 3.6,
+   "height": null,
+   "decks": 6,
+   "hull": "#eeeeec",
+   "superstructure": "#f4f4f2",
+   "features": [
+    "new in 2026, white, plumb bow, tall mast"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/germaine-262-amels"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/germaine-262-amels"
+   ],
+   "conflicts": [
+    "length 80 m (YachtBuyer) or 79 m (AIS); beam 12.5 m or 14 m (AIS)"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "mb92",
+    "berth": null,
+    "lat": 41.37262,
+    "lon": 2.18681,
+    "position": "hull-centre",
+    "bearing": 278,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/319348800-germaine",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "In the MB92 refit yard, not in a marina. AIS moored, last report 27 Dec 2026, 03:54 UTC; stopped here since 2026-11-02; AIS size 79 x 14 m. The AIS point is about 30 m outside the outline of MB92 in OpenStreetMap, at the Moll de Marina."
+   }
+  },
+  {
+   "id": "silver-fast",
+   "name": "Silver Fast",
+   "imo": "1011989",
+   "mmsi": "319078700",
+   "builder": "SilverYachts",
+   "model": null,
+   "year": 2015,
+   "type": "motor",
+   "length": 77.1,
+   "beam": 11.2,
+   "draught": 2.68,
+   "height": null,
+   "decks": 3,
+   "hull": "#b9bcbd",
+   "superstructure": "#c4c6c6",
+   "features": [
+    "bare silver, very slim and low",
+    "black mast with black domes"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/silver-fast-252-silveryachts"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/silver-fast-252-silveryachts"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "mb92",
+    "berth": null,
+    "lat": 41.36995,
+    "lon": 2.18481,
+    "position": "hull-centre",
+    "bearing": 6,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/319078700-silver-fast",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "In the MB92 refit yard, not in a marina. AIS moored, last report 27 Dec 2026, 03:56 UTC; AIS size 77 x 11 m."
+   }
+  },
+  {
+   "id": "mogambo",
+   "name": "Mogambo",
+   "imo": "9560780",
+   "mmsi": "319510000",
+   "builder": "Nobiskrug",
+   "model": null,
+   "year": 2012,
+   "type": "motor",
+   "length": 73.55,
+   "beam": 12.5,
+   "draught": 3.7,
+   "height": null,
+   "decks": null,
+   "hull": "#cfd2d2",
+   "superstructure": "#f4f4f2",
+   "features": [
+    "light grey hull, white decks"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/mogambo-241-nobiskrug"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/mogambo-241-nobiskrug"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "mb92",
+    "berth": null,
+    "lat": 41.3706,
+    "lon": 2.18656,
+    "position": "hull-centre",
+    "bearing": 276,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/319510000-mogambo",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "In the MB92 refit yard, not in a marina. AIS moored, last report 27 Dec 2026, 03:56 UTC; stopped here since 2026-10-22; AIS size 74 x 12 m."
+   }
+  },
+  {
+   "id": "dytan",
+   "name": "Dytan",
+   "imo": "9560792",
+   "mmsi": "319524000",
+   "builder": "Nobiskrug",
+   "model": null,
+   "year": 2012,
+   "type": "motor",
+   "length": 73.5,
+   "beam": 12.6,
+   "draught": 3.7,
+   "height": null,
+   "decks": null,
+   "hull": null,
+   "superstructure": "#f4f4f2",
+   "features": [
+    "five decks, mast with domes"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/dytan-241-nobiskrug"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/dytan-241-nobiskrug"
+   ],
+   "conflicts": [
+    "photos show a white hull and a grey hull; the colour of today is open"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "mb92",
+    "berth": null,
+    "lat": 41.36924,
+    "lon": 2.18464,
+    "position": "hull-centre",
+    "bearing": 185,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/319524000-dytan",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "In the MB92 refit yard, not in a marina. AIS moored, last report 27 Dec 2026, 03:59 UTC; stopped here since 2026-12-22; AIS size 74 x 12 m."
+   }
+  },
+  {
+   "id": "juice",
+   "name": "Juice",
+   "imo": "9868857",
+   "mmsi": "319218500",
+   "builder": "Feadship",
+   "model": null,
+   "year": 2022,
+   "type": "motor",
+   "length": 71.1,
+   "beam": 11.66,
+   "draught": 3.65,
+   "height": null,
+   "decks": 3,
+   "hull": "#f2f2f0",
+   "superstructure": "#f4f4f2",
+   "features": [
+    "white, long black curved bands",
+    "slim dark mast"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/juice-233-feadship"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/juice-233-feadship"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "mb92",
+    "berth": null,
+    "lat": 41.37131,
+    "lon": 2.1865,
+    "position": "hull-centre",
+    "bearing": 276,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/319218500-juice",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "In the MB92 refit yard, not in a marina. AIS moored, last report 27 Dec 2026, 03:57 UTC; stopped here since 2026-10-26; AIS size 71 x 12 m."
+   }
+  },
+  {
+   "id": "gaja",
+   "name": "Gaja",
+   "imo": "9798234",
+   "mmsi": "538072335",
+   "builder": "Heesen",
+   "model": "7000 Aluminium",
+   "year": 2016,
+   "type": "motor",
+   "length": 70.0,
+   "beam": 11.9,
+   "draught": 3.25,
+   "height": null,
+   "decks": 3,
+   "hull": "#f0f0ee",
+   "superstructure": "#f4f4f2",
+   "features": [
+    "white with silver side panels",
+    "dark spire mast",
+    "sloping stern arches"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/gaja-229-heesen"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/gaja-229-heesen"
+   ],
+   "formerNames": [
+    "Galactica Super Nova"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "mb92",
+    "berth": null,
+    "lat": 41.37154,
+    "lon": 2.18497,
+    "position": "hull-centre",
+    "bearing": 277,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/538072335-gaja",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "In the MB92 refit yard, not in a marina. AIS moored, last report 27 Dec 2026, 04:00 UTC; AIS size 70 x 11 m."
+   }
+  },
+  {
+   "id": "silver-shalis",
+   "name": "Silver Shalis",
+   "imo": "1010557",
+   "mmsi": "538070721",
+   "builder": "Delta Marine",
+   "model": null,
+   "year": 2010,
+   "type": "motor",
+   "length": 54.8,
+   "beam": 10.0,
+   "draught": 2.3,
+   "height": null,
+   "decks": null,
+   "hull": "#3fa3dc",
+   "superstructure": "#f4f4f2",
+   "features": [
+    "bright sky blue hull, white superstructure"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/silver-shalis-179-delta-marine"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/silver-shalis-179-delta-marine"
+   ],
+   "conflicts": [
+    "length 54.8 m (YachtBuyer) or 47 m (AIS)"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "mb92",
+    "berth": null,
+    "lat": 41.37216,
+    "lon": 2.18583,
+    "position": "hull-centre",
+    "bearing": 6,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/538070721-silver-shalis",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "In the MB92 refit yard, not in a marina. AIS moored, last report 27 Dec 2026, 03:57 UTC; stopped here since 2026-10-22; AIS size 47 x 10 m."
+   }
+  },
+  {
+   "id": "olokun",
+   "name": "Olokun",
+   "imo": "9855769",
+   "mmsi": "538071542",
+   "builder": "Tankoa Yachts",
+   "model": null,
+   "year": 2020,
+   "type": "motor",
+   "length": 49.9,
+   "beam": 9.45,
+   "draught": 2.13,
+   "height": null,
+   "decks": 3,
+   "hull": "#14151a",
+   "superstructure": "#6b6f73",
+   "features": [
+    "black hull, metallic grey superstructure",
+    "plumb bow",
+    "black mast with black domes"
+   ],
+   "photos": [
+    "https://www.yachtbuyer.com/en/fleet/olokun-163-tankoa-yachts"
+   ],
+   "specs": [
+    "https://www.yachtbuyer.com/en/fleet/olokun-163-tankoa-yachts"
+   ],
+   "estimated": [],
+   "observed": {
+    "marina": "mb92",
+    "berth": null,
+    "lat": 41.36845,
+    "lon": 2.18548,
+    "position": "hull-centre",
+    "bearing": 187,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/538071542-olokun",
+    "method": "AIS",
+    "confidence": "high",
+    "note": "In the MB92 refit yard, not in a marina. AIS moored, last report 27 Dec 2026, 03:59 UTC; stopped here since 2026-11-30; AIS size 50 x 8 m."
+   }
+  },
+  {
+   "id": "olivium",
+   "name": "Olivium",
+   "imo": null,
+   "mmsi": "256005206",
+   "builder": null,
+   "model": null,
+   "year": null,
+   "type": "motor",
+   "length": 38.0,
+   "beam": 7.0,
+   "draught": null,
+   "height": null,
+   "decks": null,
+   "hull": null,
+   "superstructure": null,
+   "features": [],
+   "photos": [],
+   "specs": [],
+   "estimated": [],
+   "dimensionsFrom": "AIS broadcast, whole metres",
+   "observed": {
+    "marina": "barcelona-nautic-center",
+    "berth": null,
+    "lat": 41.36488,
+    "lon": 2.18559,
+    "position": "hull-centre",
+    "bearing": 227,
+    "date": "2026-12-27",
+    "source": "https://shiptrail.io/vessel/256005206-olivium",
+    "method": "AIS",
+    "confidence": "medium",
+    "note": "At the Barcelona Nautic Center yard, not in a marina. AIS stopped, last report 27 Dec 2026, 03:59 UTC; AIS size 38 x 7 m."
+   }
+  }
+ ]
+}
