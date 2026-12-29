@@ -15,11 +15,11 @@
 .missions.complete { border-color: #8fd6a4 }
 .missions button { display: flex; width: 100%; align-items: center; gap: 9px; text-align: left; text-shadow: inherit; padding: 4px 0 }
 .missions:not(.off) button { pointer-events: auto }
-.missions > button { color: #ffd23a; font-size: 17px; line-height: 1.1 }
-.missions > button b { font-style: italic; font-weight: 800 }
-.missions > button span { margin-left: auto; font-size: 14px; font-variant-numeric: tabular-nums }
-.missions > button::after { content: ''; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); margin: -4px 4px 0 1px }
-.missions > button[aria-expanded=true]::after { transform: rotate(225deg); margin-top: 4px }
+.missions > button:not(.story-entry) { color: #ffd23a; font-size: 17px; line-height: 1.1 }
+.missions > button:not(.story-entry) b { font-style: italic; font-weight: 800 }
+.missions > button:not(.story-entry) span { margin-left: auto; font-size: 14px; font-variant-numeric: tabular-nums }
+.missions > button:not(.story-entry)::after { content: ''; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); margin: -4px 4px 0 1px }
+.missions > button:not(.story-entry)[aria-expanded=true]::after { transform: rotate(225deg); margin-top: 4px }
 .missions ol { padding: 0; margin: 4px 0 0; list-style: none }
 .missions li p span { display: flex; gap: 6px; margin-top: 6px }
 .missions li p button { width: auto; padding: 5px 8px; color: #101c27; background: #ffe369; border-radius: 4px; text-decoration: none; text-shadow: none }
@@ -37,7 +37,7 @@
 @media (max-width: 760px), (max-height: 600px) {
   .missions { width: 215px; font-size: 13px; padding: 5px 7px }
   .missions button { padding: 3px 0; gap: 6px }
-  .missions > button { font-size: 15px }
+  .missions > button:not(.story-entry) { font-size: 15px }
   .missions li p { margin-left: 20px }
 }
 @media (max-width: 640px), (max-height: 560px) {
@@ -53,4 +53,13 @@
   .missions ol { max-height: max(42px, calc(100dvh - 350px)); overflow: auto; scrollbar-width: thin }
   .missions:not(.off) ol { pointer-events: auto }
   #ui:is(.strolling, .driving) .missions ol { max-height: max(42px, calc(100dvh - 240px)) }
+}
+
+.missions .story-entry[hidden] { display: none }
+.missions .story-entry { color: #fff3da; padding: 5px 0 9px; margin-bottom: 4px; border-bottom: 1px solid #fff3 }
+.story-entry kbd { font: 800 14px var(--font-sans); color: #11191a; background: #ffce63; text-shadow: none; padding: 4px 7px; border-radius: 4px }
+.story-entry span { display: grid; gap: 3px }
+.story-entry small { font-size: .88em; font-weight: 550; color: #ffe4a9; line-height: 1.24 }
+@media (max-height: 620px) {
+  .missions:not(:has(.story-entry[hidden])) ol { max-height: 16vh; overflow-y: auto }
 }

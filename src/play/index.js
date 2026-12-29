@@ -97,7 +97,9 @@ export class Play {
     const t0 = performance.now(), mode = this.mode(), riding = mode === 'ride', P = this.bike.pos; this.time += dt; this.salute.step(dt); if (this.practice[mode] && this.walk.mode() === 'ride') this.tutorial(mode)?.update(dt); if (riding || mode === 'docked') this.day.update(dt); if (riding) { this.course.update(dt, P.x, P.z); this.rides?.(dt, clock); } else if (AWAY.has(mode)) this.heat.left(); this.snatch?.step(dt, mode); this.fx.update(dt); this.cost = this.cost * .97 + (performance.now() - t0) * .03;
   }
   /** Once a picture: what is written on the screen. */
-  frame(dt, seen) { this.cards.update(dt); this.snatch?.draw();
+  frame(dt, seen) {
+    this.missions.story?.frame(dt, seen);
+    this.cards.update(dt); this.snatch?.draw();
     const t0 = performance.now(), H = this.hud, S = this.score, T = this.tricks; H.riding(seen); if (!seen) this.missions.show(null); this.chased.show(this.heat.patrol, seen && this.mode() === 'ride'); if (seen) { H.points(S, dt); H.chain(S); H.balance(['wheelie', 'stoppie', 'grind', 'castell'].includes(T.mode), T.bal, T.mode === 'wheelie' || T.mode === 'stoppie'); this.slow = (this.slow || 0) + dt; if (this.slow > .1) { this.slow = 0; this.signs(); H.hire(this.minutes, this.game.trip.fines || 0); this.write?.(); } } this.costHud = (this.costHud || 0) * .97 + (performance.now() - t0) * .03;
   }
 }

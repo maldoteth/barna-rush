@@ -1,0 +1,118 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { STARTS } from '../src/places.js';
+import { contacts, read, chapter, launch, current, miss, advance, buyHome } from '../src/story/progress.js';
+
+const start = () => read({ intro: 3, active: true });
+const restore = s => read(JSON.parse(JSON.stringify(s)));
+const routes = {};
+for (const id of Object.keys(contacts)) routes[id] = (await import('../src/story/' + id + '.js')).default;
+
+for (const [id, route] of Object.entries(routes)) {
+  test(id + ' has five playable chapters and a shift, with adult contacts and valid city destinations', () => {
+    assert.equal(route.chapters.length, 5);
+    assert.ok(route.ending.length);
+    for (const book of [...route.chapters, route.shift]) {
+      assert.ok(book.steps.length > 1);
+      for (const [index, raw] of book.steps.entries()) {
+        for (const step of raw.variants || [raw]) {
+          assert.ok(STARTS[step.place], step.name);
+          assert.ok(step.age == null || step.age >= 18);
+          assert.ok(step.options.some(c => !c.retry && !c.cost));
+          assert.ok(step.options.every(c => !c.heat || index + 1 < book.steps.length));
+          if (step.limit) assert.ok(step.limit >= 60);
+        }
+      }
+    }
+  });
+
+  for (const pickLast of [true, false]) test(id + ' reaches the ending and can earn again after reloading every stop ' + pickLast, () => {
+    let s = start();
+    for (let i = 0; i < 6; i++) {
+      const before = s.euros;
+      launch(s, id, route);
+      const book = chapter(s.tracks[id], route);
+      for (let k = 0; k < book.steps.length; k++) {
+        const saved = JSON.stringify(s);
+        assert.ok(saved.length < 4096);
+        s = restore(s);
+        const t = s.tracks[id], j = t.job;
+        assert.equal(s.focus, id);
+        assert.equal(j.step, k);
+        if (j.heat) {
+          const next = current(t, route);
+          assert.equal(advance(s, route, next.options[0]), null);
+          j.heat = 0;
+        }
+        const step = current(t, route);
+        if (step.needsCargo) assert.equal(j.cargo, true);
+        if (step.dress) j.style = step.dress;
+        if (step.limit) assert.ok(j.seconds >= step.limit);
+        const valid = step.options.filter(c => !c.retry && !(c.cost > s.euros));
+        const result = advance(s, route, pickLast ? valid.at(-1) : valid[0]);
+        assert.ok(!result.short && !result.retry);
+        assert.equal(!!result.complete, k === book.steps.length - 1);
+        if (result.complete) assert.equal(result.ending, i === 4);
+      }
+      assert.equal(s.tracks[id].done, Math.min(5, i + 1));
+      assert.ok(s.euros > before);
+      if (id === 'crema' && i === 0) assert.equal(s.euros - before, 20);
+      if (id === 'vuelta' && i === 4) assert.ok(s.cell);
+      s.cell = false;
+    }
+    assert.equal(s.tracks[id].shifts, 1);
+    assert.equal(s.focus, null);
+  });
+}
+
+test('wrong pitch, timeout and changing contacts cannot duplicate payment or erase a checkpoint', () => {
+  const s = start(), a = routes.crema, b = routes.mesa;
+  launch(s, 'crema', a);
+  const c = s.tracks.crema, first = current(c, a);
+  assert.ok(advance(s, a, first.options[0]).retry);
+  assert.equal(c.job.step, 0);
+  assert.equal(s.euros, 28);
+  advance(s, a, first.options[1]);
+  assert.equal(c.job.tip, 10);
+  launch(s, 'mesa', b);
+  const m = s.tracks.mesa;
+  advance(s, b, current(m, b).options[1]);
+  const full = m.job.seconds;
+  miss(m, b);
+  assert.equal(m.job.step, 1);
+  assert.ok(m.job.seconds > full);
+  m.job.seconds = 8.5;
+  const r = restore(s);
+  launch(r, 'crema', a);
+  assert.equal(r.tracks.crema.job.step, 1);
+  const paid = advance(r, a, current(r.tracks.crema, a).options[0]);
+  assert.equal(paid.paid, 20);
+  launch(r, 'mesa', b);
+  assert.equal(r.tracks.mesa.job.seconds, 8.5);
+  assert.equal(r.tracks.mesa.job.tip, 8);
+});
+
+test('zero cash, a legacy save, housing and mixed business income', () => {
+  const s = read();
+  assert.equal(s.intro, 0);
+  assert.equal(s.active, false);
+  assert.equal(buyHome(s), false);
+  s.euros = 0;
+  launch(s, 'sal', routes.sal);
+  const offer = current(s.tracks.sal, routes.sal);
+  assert.ok(advance(s, routes.sal, offer.options[0]).short);
+  assert.equal(s.tracks.sal.job.step, 0);
+  s.tracks.mesa.done = 4;
+  launch(s, 'crema', routes.crema, true);
+  for (let i = 0; i < 2; i++) {
+    const step = current(s.tracks.crema, routes.crema);
+    advance(s, routes.crema, step.options.find(c => !c.retry));
+  }
+  assert.equal(s.euros, 30);
+  s.euros = 565;
+  assert.ok(buyHome(s));
+  assert.ok(buyHome(s));
+  assert.equal(s.euros, 0);
+  assert.equal(restore(s).home, 2);
+  assert.equal(buyHome(s), false);
+});

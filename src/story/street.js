@@ -1,0 +1,100 @@
+import { Vector3 } from 'three';
+import { project } from '../data.js';
+import { STARTS } from '../places.js';
+
+const gap = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
+const modes = { foot: 'On foot · Z', ride: 'By bike · Z', drive: 'By car · N' };
+export const locationName = place => STARTS[place][0];
+
+// Stand an adult from the local cast on a clear pavement next to a known starting street.
+function position(streets, place, pavement) {
+  const [, lat, lon] = STARTS[place], [x, z] = project(lat, lon);
+  const road = streets.nearest(x, z, 55, 7);
+  if (!road) return { x, z };
+  const { e, s, dx, dz } = road;
+  if (pavement) for (const sd of [1, -1]) for (const width of [1.8, 2.8, 4]) {
+    const off = streets.w[e] / 2 + width;
+    const q = { x: road.x - dz * sd * off, z: road.z + dx * sd * off };
+    if (streets.surface(q.x, q.z) < 1 || streets.resolve({ ...q }, .45) || streets.bumpPosts({ ...q }, .35)) continue;
+    return { ...q, e, s, sd, dir: 1, off: width, sp: 1.15 };
+  }
+  return { x: road.x, z: road.z };
+}
+
+export class Street {
+  constructor(play) {
+    this.play = play;
+    this.gps = play.walk.gps();
+    this.pin = document.createElement('span');
+    this.pin.className = 'story-pin';
+    this.pin.hidden = true;
+    play.ui.root.append(this.pin);
+    this.screen = new Vector3();
+  }
+  get pos() {
+    return this.play.mode() === 'foot' ? this.play.walk.foot.pos : this.play.bike.pos;
+  }
+  clear() {
+    if (this.gps.target?.kind === 'story') this.gps.clear();
+    this.gps.remove('story-contact');
+    if (this.person) this.person.gone = 1;
+    this.person = this.target = this.step = null;
+    this.pin.hidden = true;
+    this.tail = 0;
+  }
+  point(step) {
+    this.clear();
+    if (!step) return;
+    this.step = step;
+    this.target = position(this.play.streets, step.place, !!step.age);
+    this.gps.add({ id: 'story-contact', ...this.target, label: step.name, icon: 'goal', edge: true });
+    if (!this.gps.target) this.track();
+  }
+  track() {
+    if (!this.step || this.gps.fixed || this.play.game.job || this.play.drive.taxi.on) return;
+    this.gps.set({ ...this.target, kind: 'story', name: this.step.name, r: 12, id: 'chapter' });
+  }
+  update(dt) {
+    const q = this.target, step = this.step, people = this.play.traffic.people;
+    if (!q) return;
+    if (this.person?.gone) this.person = null;
+    if (step.age && !this.person && q.e != null && gap(this.pos, q) < 65) {
+      const id = step.model || 'office_man';
+      const yaw = Math.atan2(this.pos.x - q.x, q.z - this.pos.z);
+      if (people.B?.[id]) this.person = people.make({
+        ...q, id, yaw, home: [q.x, q.z, yaw], how: 'work', mode: 'stand',
+      });
+    }
+    const p = this.person || q, d = gap(this.pos, p);
+    if (step.tail && this.play.mode() === 'foot' && d < 14 && this.tail < 4) {
+      if (this.person) this.person.mode = 'walk';
+      this.tail += dt;
+      if (this.tail >= 4 && this.person) {
+        this.person.mode = 'stand';
+        this.person.home = [p.x, p.z, p.yaw];
+      }
+    }
+    const v = this.screen.set(p.x, (p.y || 0) + 2.75, p.z).project(this.play.camera);
+    const visible = d < 100 && v.z > -1 && v.z < 1 && Math.abs(v.x) < .96 && Math.abs(v.y) < .96;
+    this.pin.hidden = !visible;
+    if (visible) {
+      this.pin.style.left = (v.x + 1) * 50 + '%';
+      this.pin.style.top = (1 - v.y) * 50 + '%';
+      this.pin.textContent = step.name + ' · ' + Math.ceil(d) + ' m';
+    }
+  }
+  get status() {
+    const step = this.step, mode = this.play.mode();
+    const d = gap(this.pos, this.person || this.target);
+    const direction = step.name + ' · ' + (d < 950 ? Math.ceil(d) + ' m' : (d / 1000).toFixed(1) + ' km');
+    if (d > (step.age ? 7 : 20)) {
+      if (step.tail && this.tail < 4 && d < 14 && mode === 'foot') return 'Follow Biel · ' + Math.ceil(4 - this.tail) + ' s';
+      return direction;
+    }
+    if (step.mode && step.mode !== mode) return modes[step.mode] + ' · ' + step.name;
+    if (step.tail && this.tail < 4) return 'Follow Biel · ' + Math.ceil(4 - this.tail) + ' s';
+    if (mode === 'drive' && Math.abs(this.play.drive.body.speed) > 3) return 'Brake to stop here';
+    if (mode === 'ride' && Math.abs(this.play.bike.v) > 3) return 'Slow down here';
+    return '';
+  }
+}

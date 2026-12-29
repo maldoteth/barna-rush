@@ -53,6 +53,19 @@ export class Chase {
     this.radio.car = called(id, name, color); this.wanted = this.drive.car; if (this.on) { this.heat = Math.min(5, this.heat + .5); return; } this.reset(); this.state = 'called'; this.left = id === 'guardia_urbana' ? 1.5 : 5 + hash(++this.k, 3) * 3; if (id === 'guardia_urbana') this.heat = 2; this.last = { x, z, yaw: this.drive.body.yaw }; this.blocks.ready(); this.signs();
     this.ui.toast('The owner is calling the police', 'Get away from here.', '', 3000); emit('chasecall', { x, z });
   }
+  // A scripted witness can call in a pursuit while the player is still on foot.
+  witness(stars) {
+    if (this.on) return;
+    this.reset();
+    this.wanted = this.drive.on ? this.drive.car : null;
+    this.radio.car = this.drive.on ? this.name : 'the suspects';
+    const c = this.target;
+    this.last = { x: c.x, z: c.z, yaw: this.drive.on ? this.drive.body.yaw : this.drive.foot.yaw };
+    this.heat = this.shown = Math.max(1, Math.min(3, stars));
+    this.blocks.ready();
+    this.signs();
+    this.begin();
+  }
   /** A police car was hit: they do not need a phone. */
   rammed(v) { if (this.on) return; this.reset(); this.wanted = this.drive.car; this.radio.car = this.name; const c = this.target; this.last = { x: c.x, z: c.z, yaw: this.drive.body.yaw }; this.blocks.ready(); this.signs(); this.radio.say('ram', this.last, { now: true }); this.begin(); }
   reset() { this.board.result(null); this.t = 0; this.heat = 1; this.evade = this.caught = this.cool = this.wait = 0; this.nextBlock = 20; this.spike = 0; this.bounty = 0; this.cost = 0; this.tally = { cars: 0, down: 0, traps: 0, blocks: 0, spikes: 0, hits: 0 }; this.seen = false; this.strange = false; /** Has any of them seen the car yet? Until then passers-by tell them where it is. */ this.met = false; this.shown = 1; for (const u of this.units) this.release(u); this.units = []; }

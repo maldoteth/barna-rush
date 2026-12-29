@@ -54,6 +54,17 @@ export class Missions {
     this.panel.innerHTML = '<button aria-expanded="true"><b></b><span aria-live="polite"></span></button><ol></ol>';
     play.ui.root.append(this.panel);
     const [heading, list] = this.panel.children;
+    const button = this.storyButton = document.createElement('button');
+    button.className = 'story-entry';
+    button.innerHTML = '<kbd>0</kbd><span><b>Story · Karl &amp; Jinny</b><small>One-way ticket</small></span>';
+    this.panel.prepend(button);
+    button.onclick = () => this.journal();
+    addEventListener('keydown', e => {
+      if (e.code !== 'Digit0' || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, textarea, [contenteditable]')) return;
+      if (this.story?.dialog.open || !this.available()) return;
+      e.preventDefault();
+      this.journal();
+    });
     heading.onclick = () => {
       list.hidden = !list.hidden;
       heading.setAttribute('aria-expanded', String(!list.hidden));
@@ -113,11 +124,38 @@ export class Missions {
       if (drive.boost.on && near(c, ESPANYA, 100)) this.complete(mode, 'boost');
     }
   }
+  available() {
+    const p = this.play;
+    return !this.panel.classList.contains('off') && !p.walk?.busy() && !p.walk?.foot.ask.open
+      && ['ride', 'foot', 'drive'].includes(p.mode()) && !p.walk?.foot.away && !p.game.job
+      && !p.drive?.chase.state && !p.drive?.races.state && !p.drive?.taxi.on && !p.runs.now && !p.snatch?.run.on;
+  }
+  async journal(restore = false) {
+    if (this.loading || !this.available()) return;
+    if (!this.story) {
+      this.loading = true;
+      try {
+        const { Story } = await import('../story/index.js');
+        this.story = new Story(this.play, this.storyButton);
+        await this.story.restore();
+      } catch (e) {
+        this.play.ui.toast('Journal unavailable', 'Press 0 to try again.', '', 3500);
+        console.error('story', e);
+        return;
+      } finally { this.loading = false; }
+    }
+    if (!restore && this.available()) this.story.open();
+  }
   show(mode) {
     const rows = MISSIONS[mode];
     this.play.hud.show(this.panel, !!rows);
+    if (rows && this.play.saved.story?.active && !this.restored && this.available()) {
+      this.restored = true;
+      this.journal(true);
+    }
     if (!rows || this.mode === mode && !this.changed) return;
-    const [heading, list] = this.panel.children;
+    const [, heading, list] = this.panel.children;
+    this.storyButton.hidden = mode === 'pigeon';
     if (mode !== this.mode) {
       this.mode = mode;
       heading.firstChild.textContent = TITLES[mode];
