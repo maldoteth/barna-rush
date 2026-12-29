@@ -165,12 +165,13 @@ test('closed Arcade saves before exit, strips oversized photos and reloads the s
     const events = {}, out = [];
     const parent = { postMessage(m) { out.push(m); } };
     const w = {
-      parent, document: { addEventListener() {} }, Worker: class {}, Image: class {},
+      parent, document: { documentElement: { classList:new Set() }, addEventListener() {} }, Worker: class {}, Image: class {},
       addEventListener(type, fn) { events[type] = fn; }, removeEventListener() {},
       setTimeout() { return 1; }, clearTimeout() {},
     };
     w.self = w;
     runInNewContext(script, w);
+    assert.ok(w.document.documentElement.classList.has('framed'));
     events.message({ source: parent, data: { source: 'arcade-save', data: saved } });
     return { w, out };
   }
