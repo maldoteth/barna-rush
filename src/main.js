@@ -7,6 +7,7 @@ import { makeTextures, makeSigns } from './textures.js';
 import { loadBrands } from './facade/brands.js'; import { loadChains } from './facade/names.js';
 import { loadFronts } from './facade/place.js';
 import { buildGround } from './ground.js';
+import { groundContact } from './light/contact.js';
 import { Roads } from './road/index.js'; import { WaterMirror } from './road/reflection.js';
 import { Houses } from './buildings.js';
 import { Cells } from './cells.js';
@@ -204,6 +205,7 @@ async function boot() {
   sky.raise(props, streets, cells, !/[?&]film/.test(location.search) && { houses: city, world, traffic }); sky.cars = traffic; sound.attach({ port, traffic, life, props, streets, sky, camera, bounds: ground.bounds }); for (const [n, p] of Object.entries({ ground, streets, houses: city, props, halts: { *add(c) { traffic.stops(c.L.bus_stop || []); }, *remove(c) { traffic.stops(c.L?.bus_stop || [], 1); } }, ...(signs && { signs }), roads: dress, worksites: street.worksites, people: traffic.people, life, quay, terraces, beaches, port, plates: game.houses, sky, sound })) cells.use(n, p); horizon.cells = cells; farGround = new FarGround(cells, () => horizon.stir()); cells.onchange = (c, on) => horizon.roofs(c, on);
   pigeon = await new Pigeon({ scene, renderer, camera, canvas, streets, ground, city, world, props, traffic, life, bike, ui, sound, game, gps, gp: sp, street, sky, clock: () => clock, mode: () => foot?.active || foot?.ask.open ? 'foot' : mode, busy: () => !!fly || !!frozen, put, arrive }).load();
   walk = play.walk = new Walk({ foot, pigeon, bike, game, streets, people: traffic.people, traffic, street, sound, ui, canvas, I, K, A, ground, gps: () => gps, play, put, glide: d => { fly = d ? { t: 0, d, from: cam0() } : null; }, mode: () => mode, busy: () => !!fly || !!frozen || !!pigeon.fly });
+  finish.placeShadows = () => groundContact(mode,bike?.hero,foot,drive);
   drive = play.drive = new Drive({ scene, bike, foot, walk, pigeon, traffic, streets, street, cells, ground, ui, sound, I, K, keys: play.keys, fx: play.fx, gps: () => gps, hour: () => play.day.text, glide: walk.glide, mode: () => mode, busy: () => !!fly || !!frozen || !!pigeon.fly, prepare: o => world.prepare(o), arrive: (x, z) => arrive(x, z), saved: () => play.saved, save: () => ui.save(), now: () => clock });
   ui.ghosts = new Ghosts({ A, ui, bike, foot, walk, streets, gps: () => gps });
   const car = drive.load();

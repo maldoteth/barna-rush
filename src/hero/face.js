@@ -1,5 +1,6 @@
 // Her head: the person `rosie` of src/people/head (docs/HEADS.md) on the bones of the hero. The neck of that person is fitted into the ribbed collar once; everything else about face and hair is hers.
 import * as THREE from 'three';
+import { shadeLocks } from './groom.js';
 import { head } from '../people/head/mesh.js'; import { glasses } from '../people/head/glasses.js';
 import { personOf } from '../together/people.js'; import { INDEX } from './rig.js';
 
@@ -51,12 +52,15 @@ function behind(m) { const was = m.onBeforeCompile; m.customProgramCacheKey = ()
 /** Hair under a helmet lies close to the head, and comes out wide again below the rim, however much of it there is. Points told from the middle between the eyes. */
 const PRESSED = 'uniform float uHelm; vec3 pressed(vec3 p) { if (uHelm < .5) return p; const vec3 c = vec3(0., .033, .094); vec3 d = p - c; float low = .018 - p.z * .16 - p.y; if (low < 0.) return c + d / max(1., length(d / vec3(.103, .107, .126))); d.xz /= max(1., length(d.xz / vec2(.098, .119)) / (1. + low * 11.)); return c + d; }';
 /** Short hair in the wind: the ends lift outwards and flutter, the roots stay. Left out are what stands above the rim of a helmet, and, of `lobes` people, the ends behind the lobes of the ears, which hung there like rings. */
-function loosen(m, airy, lobes, stir) {
+function loosen(m, airy, lobes, stir, locks) {
   const was = m.onBeforeCompile; m.customProgramCacheKey = () => 'herCards';
   m.onBeforeCompile = s => {
-    was(s); Object.assign(s.uniforms, stir, { uLobes: { value: lobes ? 1 : 0 } });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float loose; uniform float uStir, uFlap, uLobes; uniform vec3 uSway; varying float vCut; ' + PRESSED)
-      .replace('#include <skinning_vertex>', `{ float ph = uFlap * .55 + position.x * 31. + position.y * 17.; vec3 out_ = normalize(position - vec3(0., .02, .075)); transformed += loose * (out_ * uStir * (.0020 + .0018 * sin(ph) + .0010 * sin(ph * 2.3 + position.z * 40.)) + vec3(0., 0., .0025) * uStir + uSway * .04); vCut = max(uHelm * step(.018 - position.z * .16, position.y), uLobes * step(.050, abs(position.x)) * step(.085, position.z) * step(position.y, -.044)); transformed = pressed(transformed); }\n#include <skinning_vertex>`).replace('#include <shadowmap_vertex>', airy ? sunlit('1.') : '#include <shadowmap_vertex>');
+    was(s); Object.assign(s.uniforms, stir, { uLobes: { value: lobes ? 1 : 0 }, uLocks: locks });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float loose; uniform float uStir, uFlap, uLobes; uniform vec3 uSway, uLocks; varying float vCut; ' + PRESSED)
+      .replace('#include <skinning_vertex>', `{ float ph = uFlap * .55 + position.x * 31. + position.y * 17.; vec3 out_ = normalize(position - vec3(0., .02, .075)); transformed += loose * (out_ * uStir * (.0020 + .0018 * sin(ph) + .0010 * sin(ph * 2.3 + position.z * 40.)) + vec3(0., 0., .0025) * uStir + uSway * .04);
+      float tip = loose*loose*(1.-uHelm);
+      transformed += tip * uLocks * (.87+.13*sin(position.x*39.+position.z*21.));
+      vCut = max(uHelm * step(.018 - position.z * .16, position.y), uLobes * step(.050, abs(position.x)) * step(.085, position.z) * step(position.y, -.044)); transformed = pressed(transformed); }\n#include <skinning_vertex>`).replace('#include <shadowmap_vertex>', airy ? sunlit('1.') : '#include <shadowmap_vertex>');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCut;').replace('#include <map_fragment>', 'if (vCut > .5) discard;\n#include <map_fragment>');
   };
 }
@@ -108,10 +112,12 @@ export class Face {
     this.skel = new THREE.Skeleton(bones, inverse); const share = carriers({ ...h.d, rest }), { skin, mouth, hair, body } = h.parts;
     h.near.setIndex(above(S.near, rest)); h.far.setIndex(above(S.farI, rest)); body.geometry.dispose(); body.material.dispose(); h.pic.body.dispose(); h.pic.bodyRelief?.dispose(); h.pic.body = h.pic.bodyRelief = null; delete h.parts.body;
     for (const g of [h.near, h.far, mouth.geometry, ...(hair ? [hair.geometry] : [])]) for (const k in share) g.setAttribute(k, share[k]);
-    const { airy } = h.look_; clear(skin.material, airy, hero.fabric.stir); behind(mouth.material); bright(h, rest); if (hair) { hair.geometry.setAttribute('loose', looseness(hair.geometry.index.array, rest)); loosen(hair.material, airy, this.id === 'rosie', hero.fabric.stir); hair.castShadow = false; }
+    this.locks = { value:new THREE.Vector3() };
+    const { airy } = h.look_; clear(skin.material, airy, hero.fabric.stir); behind(mouth.material); bright(h, rest); if (hair) { hair.geometry.setAttribute('loose', looseness(hair.geometry.index.array, rest)); loosen(hair.material, airy, this.id === 'rosie', hero.fabric.stir, this.locks); hair.castShadow = false; }
     this.trim = { value: new THREE.Vector3() };
     cutMaterial(skin.material, this.trim, false);
     if (hair) cutMaterial(hair.material, this.trim, true);
+    shadeLocks(h);
     this.originalDye = skin.material.uniforms.uDye.value.clone();
     this.meshes = [skin, mouth, hair].filter(Boolean); for (const m of this.meshes) { hero.root.add(m); m.bind(this.skel, new THREE.Matrix4()); }
     inverse[0].decompose(h.skull.position, h.skull.quaternion, h.skull.scale); bones[0].add(h.skull); h.root = hero.root; if (h.look_.glasses) h.skull.add(glasses(h, h.look_.glasses));
@@ -151,6 +157,8 @@ export class Face {
   follow(far = 0) {
     const { h, hero } = this, f = hero.body.mood; if (this.renderer) this.paint(this.renderer);
     if (!this.on || !f || far > TINY) return;
+    if (f.locks) this.locks.value.fromArray(f.locks);
+    else this.locks.value.set(0,0,0);
     h.detail(far > NEAR ? 1 : 0);
     const smile = f.smile || 0, crook = f.crook ?? .07, part = soft(.76, 1.06, smile), open = Math.max(part, f.open || 0), brow = f.brow || 0, [right, up] = f.look || [0, 0], blink = f.blink || 0;
     h.set({ smileLeft: smile * (1 + crook) * 1.05, smileRight: smile * (1 - crook) * 1.05, cheekSquint: smile * .35, mouthUpperUp: open * .28, mouthLowerDown: open * .22, jawOpen: open * .07 + (f.open || 0) * .16, eyeBlinkLeft: blink, eyeBlinkRight: f.blinkR ?? blink, browInnerUp: brow * .5, browOuterUp: brow * .55, browDown: (f.frown || 0) * .9, eyeSquint: (f.squint || 0) * .45, eyeWide: (f.wide || 0) * .6 - blink * .24 });

@@ -85,6 +85,7 @@ export async function streetLight(world) {
         gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
         const ms = Math.round(performance.now()-t);
         return { ms, calls:r.info.render.calls, triangles:r.info.render.triangles,
+          bounce:finish.mJoin.uniforms.indirectOn.value, taps:finish.mBounce.uniforms.taps.value,
           programs:r.info.programs.length, waiting:window.LDN.waiting.size, wet:sky.wet,
           drops:sky.rain.visible && sky.rain.material.visible && !window.LDN.waiting.has(sky.rain.material),
           reflection:finish.mJoin.uniforms.gloss.value, sky:sky.dome.material.visible && sky.dome.visible, lost:gl.isContextLost(),
@@ -98,6 +99,8 @@ export async function streetLight(world) {
       console.log('Gran Via',label,JSON.stringify({ ...stats,mean }));
       assert.ok(stats.sky && !stats.lost && stats.calls && stats.triangles);
       assert.equal(stats.wet,rain);
+      assert.equal(stats.bounce,1);
+      assert.ok([6,10,16].includes(stats.taps));
       if (rain) assert.ok(stats.drops && stats.reflection,'Rain and pavement reflections must both render');
       samples.push(mean);
     }
@@ -163,6 +166,50 @@ export async function streetPhotos(page, world, name, id) {
       }, portrait);
       writeFileSync(jpeg(name + (portrait ? '-close' : '-street')).path, Buffer.from(frame,'base64'));
     }
+    // Hold motion and exposure fixed. Compare two composites of exactly
+    // the same buffers before temporal filtering or JPEG encoding.
+    const light = await world.evaluate(() => {
+      const { bike, renderer:r, finish:f } = window.LDN;
+      const gl=r.getContext(), previous=r.getRenderTarget(), pass=f.mJoin;
+      const enabled=pass.uniforms.indirectOn.value;
+      const { width,height }=f.out;
+      const a=new Uint8Array(width*height*4), b=new Uint8Array(a.length);
+      const read=(flag,buffer)=>{
+        f.draw(pass,f.out,{indirectOn:flag});
+        r.readRenderTargetPixels(f.out,0,0,width,height,buffer);
+      };
+      try {
+        // Motion blur can reuse the raw buffer after composition.
+        f.draw(f.mBounce,f.a);
+        read(0,a);
+        read(1,b);
+      } finally {
+        pass.uniforms.indirectOn.value=enabled;
+        r.setRenderTarget(previous);
+      }
+      let brighter=0,darker=0,delta=0;
+      for(let i=0;i<a.length;i+=4) {
+        const d=b[i]+b[i+1]+b[i+2]-a[i]-a[i+1]-a[i+2];
+        if(d>0) brighter++;
+        if(d<0) darker++;
+        delta+=Math.abs(d);
+      }
+      const {skin,hair}=bike.hero.face.h.parts;
+      const field=skin.geometry.getAttribute('aGroom');
+      let roots=0,depth=0;
+      if(field) for(let i=0;i<field.array.length;i+=4) {
+        if(field.array[i]>0) roots++;
+        if(field.array[i+1]>0) depth++;
+      }
+      const linked=r.info.programs.filter(p=>p.program && gl.getProgramParameter(p.program,gl.LINK_STATUS));
+      const groomShaders=linked.filter(p=>gl.getAttribLocation(p.program,'aGroom')>=0).length;
+      return { webgl2:gl instanceof WebGL2RenderingContext,enabled,brighter,darker,delta,
+        cards:!!hair,roots,depth,groomShaders,normalized:field?.normalized, lost:gl.isContextLost() };
+    });
+    console.log(name,'light',JSON.stringify(light));
+    assert.ok(light.webgl2 && light.enabled && light.delta>100 && !light.lost);
+    if(name==='Jinny') assert.ok(light.cards);
+    if(light.cards) assert.ok(light.roots && light.depth && light.groomShaders && light.normalized);
     console.log(name, 'street and close-up captured');
     const frames = [];
     for (let i=0;i<8;i++) {
