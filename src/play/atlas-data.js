@@ -12,7 +12,7 @@ const day = '30 July 2024';
 export const topics = {
   use: ['Building use', 'Main recorded use', 'Catastro · Aug 2026 · Open Data BCN shop census 2024'],
   heat: ['Feels like', 'Outdoor heat', `${day} · Open-Meteo · Estimated, not live`],
-  sun: ['Sunlight', 'Direct sunlight', `${day} · Barna Rush buildings & ICGC terrain`],
+  sun: ['Sunlight', 'Direct sunlight', `${day} · Barca buildings & ICGC terrain`],
   noise: ['Noise', 'Outdoor noise', 'Barcelona strategic noise map · 2022 · Open Data BCN'],
   walk: ['Walk to rail', 'Walk to a station', 'TMB · FGC · © OpenStreetMap contributors · 2026'],
   flood: ['Flooding', 'Flood zones', 'SNCZI · © Ministerio para la Transición Ecológica y el Reto Demográfico'],

@@ -1,6 +1,6 @@
-# Barna Rush
+# Barca
 
-The whole of Barcelona in the browser: ride a bike, drive a car, walk, or fly as a pigeon. Played in the [Riftn Arcade](https://riftn.com/arcade/barna-rush).
+The whole of Barcelona in the browser: ride a bike, drive a car, walk, or fly as a pigeon. Played in the [Riftn Arcade](https://riftn.com/arcade/barca).
 
 `npm ci && npm run build` writes the site to `dist/`. `npm run dev` serves it while you work.
 
@@ -12,7 +12,7 @@ Built on [Volta](https://github.com/jcllobet/volta) by Joan Cabezas and the Volt
 
 - A light city for laptops: 9 pieces of town round the player instead of 25, a smaller picture, streets near the start first (`src/lite.js`, `src/cells.js`). The menu has a switch.
 - Own name. No logos of shops, bike companies or car makers, no job interviews, no recorded speech. Chain shops show their trade instead (`public/data/chains.json`).
-- Runs in a closed frame (`src/arcade/boot.js`): saves and the way out go to the Arcade by message under the name `barna-rush`.
+- Runs in a closed frame (`src/arcade/boot.js`): saves and the way out go to the Arcade by message under the name `barca`.
 - Asks no outside service while you play.
 
 The site must send `Access-Control-Allow-Origin: *` (`public/_headers`), or the closed frame cannot load it.

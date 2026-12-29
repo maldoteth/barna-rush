@@ -1,7 +1,7 @@
 // Runs first of all, as a plain script in the page. In the Arcade the game sits in a closed frame: no storage of its own, no worker from an address, every file from "elsewhere". This makes up for all of it.
 // BOOT resolves once the saved game is here. ARCADE: { framed, exit() }.
 (() => {
-  const NAME = 'barna-rush', framed = parent !== self, tell = m => { try { parent.postMessage({ source: NAME, ...m }, '*'); } catch { /* nobody there */ } };
+  const NAME = 'barca', framed = parent !== self, tell = m => { try { parent.postMessage({ source: NAME, ...m }, '*'); } catch { /* nobody there */ } };
   let own = true; try { localStorage.getItem('x'); } catch { own = false; }
   self.ARCADE = { framed, exit: () => tell({ type: 'exit' }) };
   if (own) { self.BOOT = Promise.resolve(); return; }

@@ -4,19 +4,19 @@
 <meta charset="utf-8">
 <script>/*BOOT*/</script>
 <link rel="stylesheet" href="./fonts/fonts.css" crossorigin>
-<title>Barna Rush: ride, drive and fly through Barcelona</title>
+<title>Barca: ride, drive and fly through Barcelona</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Take a turn round Barcelona in your browser: the whole city in 3D, on foot, by bike, as a pigeon, by metro and bus on the real timetable.">
 <meta name="theme-color" content="#141b2e">
 <link rel="preload" as="image" href="./cover/bike.webp" fetchpriority="high">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_GB">
-<meta property="og:title" content="Barna Rush">
+<meta property="og:title" content="Barca">
 <meta property="og:description" content="Take a turn round Barcelona in your browser: the whole city in 3D, on foot, by bike, as a pigeon, by metro and bus on the real timetable.">
 <meta property="og:image" content="./share.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Barna Rush: a rider on a red hire bike pulls a wheelie in front of the Arc de Triomf">
+<meta property="og:image:alt" content="Barca: a rider on a red hire bike pulls a wheelie in front of the Arc de Triomf">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -24,7 +24,7 @@
 </head>
 <body>
 <canvas id="view" tabindex="0"></canvas>
-<div id="ui"><div class="load keep cv"><div class="art" data-w="walk"></div><div class="art" data-w="bike" style="--x:3.2%;--z:1.066"></div><div class="art" data-w="car"></div><div class="art" data-w="pigeon" style="--y:8%"></div><div class="in"><h1 class="logo" aria-label="Barna Rush"><b>BARNA</b><span class="o"><canvas width="320" height="320" aria-hidden="true"></canvas></span><b>RUSH</b></h1><p class="tag" lang="ca">The whole of Barcelona, yours to ride</p><fieldset class="menu"><legend class="sr">How do you want to go?</legend><label><input type="radio" name="way" value="walk">Walk</label><label><input type="radio" name="way" value="bike" checked>Ride a bike</label><label><input type="radio" name="way" value="car">Drive a car</label><label><input type="radio" name="way" value="pigeon">Be a pigeon</label></fieldset><div class="foot"><p role="status"></p><span class="pc"></span></div></div><div class="bar2" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"><i></i></div></div></div>
+<div id="ui"><div class="load keep cv"><div class="art" data-w="walk"></div><div class="art" data-w="bike" style="--x:3.2%;--z:1.066"></div><div class="art" data-w="car"></div><div class="art" data-w="pigeon" style="--y:8%"></div><div class="in"><h1 class="logo" aria-label="Barca"><b>BARCA</b><span class="o"><canvas width="320" height="320" aria-hidden="true"></canvas></span></h1><p class="tag">The whole of Barcelona, yours to ride</p><fieldset class="menu"><legend class="sr">How do you want to go?</legend><label><input type="radio" name="way" value="walk">Walk</label><label><input type="radio" name="way" value="bike" checked>Ride a bike</label><label><input type="radio" name="way" value="car">Drive a car</label><label><input type="radio" name="way" value="pigeon">Be a pigeon</label></fieldset><div class="foot"><p role="status"></p><span class="pc"></span></div></div><div class="bar2" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"><i></i></div></div></div>
 <script>BOOT.then(() => { /*COVER*/ });</script>
 <script type="module">await self.BOOT; self.FLOOR?.preview(() => import('./src/cover/studio.js'))</script>
 <script type="module" src="./src/main.js"></script>
