@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { damp } from '../data.js';
+import { damp, U } from '../data.js';
+import { glassFilm } from './glass.js';
 import { model } from '../world.js';
 import { single } from '../kit.js';
 import { whole, rise } from '../land.js';
@@ -24,6 +25,32 @@ export class CarLook {
     this.coat = body.material = shared.clone();
     this.coat.onBeforeCompile = shared.onBeforeCompile;
     this.coat.customProgramCacheKey = () => shared.customProgramCacheKey();
+    // Keep pane coverage during the transition to the detailed cabin.
+    // The clear slot also carries the shadow under the car.
+    const windows=m.meshes.filter((_,i)=>c.list[i].slot==='clear');
+    if (windows.length) {
+      const base=windows[0].material;
+      const glass=this.glass=base.clone();
+      glass.name='clear';
+      glass.customProgramCacheKey=()=>base.customProgramCacheKey()+'-street-glass';
+      glass.onBeforeCompile=(shader,renderer)=>{
+        base.onBeforeCompile(shader,renderer);
+        shader.uniforms.streetTime=U.uTime;
+        shader.fragmentShader=shader.fragmentShader
+          .replace('#include <common>','#include <common>\nuniform float streetTime;\n'+glassFilm)
+          .replace('#include <opaque_fragment>', `
+            vec3 film=glassDetail(kP,kN,streetTime,uWet);
+            if(kS<.5 && kP.y>.66) {
+              float angle=1.-clamp(abs(dot(geometryNormal,geometryViewDir)),0.,1.);
+              float roof=smoothstep(.46,.93,kN.y);
+              float tint=.21+.29*roof;
+              diffuseColor.a=clamp(diffuseColor.a+tint*(1.-diffuseColor.a)+.11*angle,0.,.96);
+              outgoingLight=outgoingLight*vec3(.73,.87,.94)+film;
+            }
+            #include <opaque_fragment>`);
+      };
+      for (const o of windows) o.material=glass;
+    }
     this.paint(DEFAULT_PAINT);
     for (const o of [...m.children]) if (!WHEELS.test(Object.keys(m.J || {}).find(k => m.J[k] === o) || o.name)) this.shell.add(o);
     m.add(this.shell); this.fit(m); this.root.add(m);

@@ -3,6 +3,7 @@ import { U } from '../data.js';
 import { grains, reflective } from '../kit.js';
 import { layerOf, sizeOf } from '../surfaces.js';
 import { v } from '../light/pass.js';
+import { glassFilm } from './glass.js';
 import { COLOURS, FINISHES, FINISH_NAMES, KIND, LAMPS, PANES } from './finishes.js';
 import { AROUND, SEE_AROUND } from './reflect.js';
 import { dentUniforms, writeDents } from './dents.js';
@@ -91,12 +92,13 @@ const SOLID = {
 };
 /** Glass is laid over the picture: what lies behind is dimmed by the alpha, and what it mirrors is added. The notes to the finishing pass (src/light/motion.js) stay those of what lies behind. */
 const PANE = {
-  glass: 'film', extra: 'uniform vec4 cPane; uniform vec3 cTint;',
+  glass: 'film', extra: 'uniform vec4 cPane; uniform vec3 cTint;\n'+glassFilm,
   look: `${FILM} diffuseColor.rgb = vec3(.155, .14, .118); kFilm = clamp(kFilm * .55 + .01 + .035 * texture2D(tNz, kQ * vec2(1.1, .35)).a * cDirt, 0., .5) * cPane.y; { float k = dentGlass(kN); kFilm = max(kFilm, k * .8); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.6), k); }`,
   rough: 'roughnessFactor = clamp(.03 + kFilm * .2, .03, 1.);', metal: 'metalnessFactor = 0.;', normal: '{ vec2 w = (texture2D(tNz, kQ * 1.3).rg - .5) * .004; if (uWet > .05) w += beads(kQ, smoothstep(.55, .95, kN.y), kPx) * 1.3; normal = bent(normal, kQ, w); }',
   last: `{ float nv = saturate(dot(geometryNormal, geometryViewDir)), f = pow(1. - nv, 5.), out_ = gl_FrontFacing ? 1. : .12;
+    vec3 paneFilm = glassDetail(kP,kN,cRun,uWet);
     float prism = cPane.w * cos(kP.y * 1440.) * (1. - smoothstep(.001, .004, kPx));
-    outgoingLight = totalSpecular * mix(cPane.z, 1., f) * out_ + totalDiffuse * kFilm + cTint * (reflectedLight.indirectDiffuse + reflectedLight.directDiffuse) / .15 * (3. + .8 * prism);
+    outgoingLight = paneFilm * out_ + totalSpecular * mix(cPane.z, 1., f) * out_ + totalDiffuse * kFilm + cTint * (reflectedLight.indirectDiffuse + reflectedLight.directDiffuse) / .15 * (3. + .8 * prism);
     diffuseColor.a = pow(cPane.x, 1. / max(sqrt(1. - (1. - nv * nv) / 2.31), .3)) * (1. - .06 * cPane.z * (1. - f) - f) * (1. - kFilm) * (1. + .13 * prism); }
 #ifdef MANY_OUT
 pc_face = pc_go = vec4(0., 0., 0., 1.);
