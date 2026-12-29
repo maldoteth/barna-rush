@@ -160,7 +160,7 @@ export function furnish(scene,id) {
   lettering.position.set(0,2.65,-4.54);
   indoorSign.add(plate,lettering);
   // Brass rail, fluted oak, stone lip and a payment terminal.
-  const desk = id==='club' ? -1.05 : 0;
+  const desk = id==='club' ? -.48 : 0;
   box(wood,desk,.52,-3.18,3.46,1.04,.84,.042);
   for(let i=0;i<32;i++) box(accent,desk-1.67+i*.108,.54,-2.74,.045,.9,.047);
   box(gold,desk,.105,-2.708,3.47,.05,.04);
@@ -388,14 +388,14 @@ export function furnish(scene,id) {
         tube(0x355842,side*2.28,.97,z,.091,.13,0,0,.048);
         block(side*2.28,z,1.09,1.09);
         shade(side*2.28,z,1.9,1.88);
-        stops.push([side*1.66,z,id==='club' ? 'Members’ lounge' : 'Reception']);
+        stops.push([side*1.66,z,id==='club' ? 'Members’ lounge' : id==='gel' ? 'Ice cream bar' : 'Reception']);
       }
     }
     if(id==='club') {
       bottles(4.33,-2.61);
-      plant(1.63,-3.22,1.67);
+      plant(2.07,-3.22,1.46);
       for(let j=0;j<6;j++) {
-        const x=-2.36+j*.294;
+        const x=desk-1.42+j*.285;
         tube(0x5f7969,x,1.267,-3.26,.108,.26);
         tube(gold,x,1.414,-3.26,.11,.041);
         box(ivory,x,1.268,-3.149,.128,.091,.012);

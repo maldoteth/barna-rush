@@ -165,7 +165,7 @@ export class Interior {
     try {
       lens.position.set(p.x-.26,p.y+.065,p.z+1.84);
       lens.fov = 33;
-      lens.lookAt(p.x-.38,p.y-.065,p.z);
+      lens.lookAt(p.x-.38,p.y+.006,p.z);
       lens.updateProjectionMatrix();
       this.finish.blank = true;
       this.render(lens);

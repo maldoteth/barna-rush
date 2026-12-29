@@ -3,6 +3,7 @@
 (() => {
   const NAME = 'barca', framed = parent !== self, tell = m => { try { parent.postMessage({ source: NAME, ...m }, '*'); } catch { /* nobody there */ } };
   let own = true; try { localStorage.getItem('x'); } catch { own = false; }
+  if (framed) document.documentElement.classList.add('framed'); // the Arcade puts a button of its own at the bottom left: see style.css
   self.ARCADE = { framed, exit: () => tell({ type: 'exit' }) };
   if (own) { self.BOOT = Promise.resolve(); return; }
   // storage, kept in memory and handed to the Arcade a moment after each change

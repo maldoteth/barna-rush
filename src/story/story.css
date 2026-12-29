@@ -44,6 +44,8 @@
   z-index: -1;
   background: linear-gradient(180deg, #090e14c7, #10131722 30%, #12171cef 96%), linear-gradient(90deg, #15202780, transparent);
 }
+.barca-story .counter-photo .story-strip strong { display: none }
+.barca-story .counter-photo .story-strip span { margin-right: auto }
 .barca-story .counter-photo::after {
   background: linear-gradient(90deg, #0c1118ed, #0c1118a8 42%, transparent 64%),
               linear-gradient(180deg, #0b1017bc, transparent 33%, transparent 76%, #12171ca1);

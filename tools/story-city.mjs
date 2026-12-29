@@ -58,6 +58,8 @@ try {
   await world.evaluate(() => window.LDN.A.when('noon'));
   await pick(/Start as Karl/);
   await pick(/Find Hostal Duna/);
+  await world.locator('.barca-story').waitFor({state:'hidden',timeout:145000});
+  assert.equal(await world.evaluate(() => window.LDN.bike.hero.look.person),'m12');
   const start = await world.evaluate(async () => {
     const { walk, play, streets } = window.LDN;
     const target = play.missions.story.street.target;
@@ -218,6 +220,7 @@ try {
     const inside = await moveInside('KeyW','inside');
     assert.ok(inside.crossed && inside.z < 2.5 && !inside.closed,JSON.stringify(inside));
     await paint();
+    await paint();
     await snapshot(page,photo);
     if (!['club','gel','hotel'].includes(id)) await moveInside('KeyA','side');
     const at = await moveInside('KeyW','use');
@@ -225,7 +228,7 @@ try {
     await page.keyboard.press('KeyE');
     await world.locator('dialog h2').filter({hasText:title}).waitFor();
     await world.locator('dialog .counter-photo canvas').waitFor();
-    if (['gema','club'].includes(id)) await snapshot(page,photo+'-desk');
+    if (['gema','club'].includes(id)) { await paint(); await snapshot(page,photo+'-desk'); }
     console.log('Entered',title,'and used',at.service);
   }
   await walkIn('gema','Gema-Studio','Gema Studio');

@@ -283,7 +283,12 @@ export class Story {
       return;
     }
     this.view('Airport coach    /    Last stop', 'A city of our own', 'From the back seat the squares look like little stages. Jinny catches Karl writing their names in the steamed-up glass. The coach stops at Catalunya. Their hostel is a few streets west.', null, 'rambla');
-    this.action('Find Hostal Duna', () => {
+    const depart = this.action('Find Hostal Duna', async () => {
+      const serial = this.serial;
+      depart.disabled = true;
+      depart.querySelector('small').textContent = 'Getting ' + leads[s.actor] + ' ready…';
+      await this.p.wardrobe.done;
+      if (this.serial !== serial || !this.dialog.open) return;
       s.intro = 2;
       this.sync();
       this.close();
