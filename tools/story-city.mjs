@@ -56,21 +56,35 @@ try {
     const target = play.missions.story.street.target;
     for (let i = 0; i < 12; i++) {
       const yaw = i * Math.PI / 6;
-      const p = { x: target.x - Math.sin(yaw) * 4, z: target.z + Math.cos(yaw) * 4 };
-      if (streets.resolve({ ...p }, .5) || streets.bumpPosts({ ...p }, .5)) continue;
+      const point = d => ({ x: target.x - Math.sin(yaw) * d, z: target.z + Math.cos(yaw) * d });
+      if ([1, 1.5, 2, 2.5, 3, 3.5, 4].some(d =>
+        streets.resolve(point(d), .42) || streets.bumpPosts(point(d), .42))) continue;
+      const p = point(4);
       await walk.set(p.x, p.z, yaw);
       return p;
     }
   });
   assert.ok(start);
   await world.waitForFunction(() => window.LDN.play.missions.available() && window.LDN.play.mode() === 'foot');
-  await page.keyboard.down('w');
+  await world.evaluate(() => window.LDN.walk.canvas.focus());
+  await page.keyboard.down('KeyW');
+  let movement;
   try {
-    await world.waitForFunction(({ x, z }) => {
-      const p = window.LDN.walk.foot.pos;
-      return Math.hypot(p.x - x, p.z - z) > .6 && !window.LDN.play.missions.story.street.status;
+    // Advance the game's own simulation while the real key is down. On CPU
+    // rendering a single painted frame may take several seconds.
+    movement = await world.evaluate(({ x, z }) => {
+      const { K, walk, play, step } = window.LDN;
+      const held = !!K.go;
+      step(1);
+      const p = walk.foot.pos;
+      return { held, metres: Math.hypot(p.x - x, p.z - z), mode: play.mode(),
+        state: play.missions.story.street.status, speed: walk.foot.v };
     }, start);
-  } finally { await page.keyboard.up('w'); }
+  } finally { await page.keyboard.up('KeyW'); }
+  console.log('Walk to the door', movement);
+  assert.ok(movement.held && movement.metres > .6);
+  assert.equal(movement.mode, 'foot');
+  assert.equal(movement.state, '');
   await page.keyboard.press('0');
   await pick(/Crema Alta/);
   await pick(/Take the job/);
