@@ -34,3 +34,6 @@ jobs:
         run: npm run build
       - name: Play a story in a sandboxed browser frame
         run: node tools/story-frame.mjs
+      - name: Check the compiled city in a closed frame
+        timeout-minutes: 7
+        run: node tools/story-city.mjs

@@ -1,0 +1,62 @@
+// Exercise the compiled game in the same kind of closed frame as the Arcade.
+// The built files are served from memory by the browser fixture, never from a network.
+import { chromium } from 'playwright-core';
+import { resolve, sep } from 'node:path';
+import { existsSync } from 'node:fs';
+import { strict as assert } from 'node:assert';
+
+const root = resolve('dist');
+const browser = await chromium.launch({
+  channel: 'chrome', headless: true,
+  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+});
+try {
+  const page = await browser.newPage({ viewport: { width: 880, height: 600 }, reducedMotion: 'reduce' });
+  page.setDefaultTimeout(30000);
+  const errors = [];
+  page.on('pageerror', e => { errors.push(e.message); console.error(e.message.slice(0, 240)); });
+  page.on('console', m => { if (m.type() === 'error' && errors.length < 6) console.log(m.text().slice(0, 200)); });
+  const shell = `<!doctype html><style>*{margin:0;border:0}</style><script>
+    addEventListener('message', e => {
+      if (e.data.source !== 'barca') return;
+      if (e.data.type === 'load') e.source.postMessage({ source: 'arcade-save', data: null }, '*');
+      if (e.data.type === 'save') document.body.dataset.saved = String(e.data.data.length);
+    });
+  </script><iframe width="880" height="600" sandbox="allow-scripts allow-pointer-lock" src="https://barca.test/index.html?light"></iframe>`;
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.hostname === 'arcade.test') return route.fulfill({ contentType: 'text/html', body: shell });
+    const path = resolve(root, '.' + decodeURIComponent(url.pathname));
+    if (url.hostname !== 'barca.test' || !path.startsWith(root + sep) || !existsSync(path)) return route.abort();
+    return route.fulfill({ path, headers: { 'Access-Control-Allow-Origin': '*' } });
+  });
+  await page.goto('https://arcade.test/', { waitUntil: 'domcontentloaded' });
+  const world = await page.waitForEvent('framenavigated', {
+    predicate: f => f.url().startsWith('https://barca.test/'), timeout: 5000,
+  }).catch(() => page.frames().find(f => f.url().startsWith('https://barca.test/')));
+  assert.ok(world);
+  await world.waitForFunction(() => document.querySelector('.err') || document.querySelector('.missions:not(.off) .story-entry'), null, { timeout: 275000 });
+  const failure = await world.locator('.err').allTextContents();
+  assert.deepEqual(failure, []);
+  console.log('The compiled light city rendered its mission panel.');
+  await world.locator('.story-entry').click();
+  const pick = name => world.getByRole('button', { name }).click();
+  await pick(/Start as Karl/);
+  await pick(/Find Hostal Duna/);
+  await world.evaluate(async () => {
+    const { walk, play } = window.LDN;
+    const target = play.missions.story.street.target;
+    await walk.set(target.x, target.z, 0);
+  });
+  await world.waitForFunction(() => window.LDN.play.missions.available() && !window.LDN.play.missions.story.street.status);
+  await world.locator('.story-entry').click();
+  await pick(/Crema Alta/);
+  await pick(/Take the job/);
+  await page.keyboard.press('Escape');
+  await world.waitForFunction(() => window.LDN.play.saved.story?.focus === 'crema' &&
+    window.LDN.gps.blips.get('story-contact')?.label === 'Eli');
+  await page.waitForFunction(() => Number(document.body.dataset.saved) > 0);
+  assert.ok(Number(await page.locator('body').getAttribute('data-saved')) < 200000);
+  assert.deepEqual(errors, []);
+  console.log('Verified the actual story button, hotel check-in, first contact, map and save bridge.');
+} finally { await browser.close(); }
