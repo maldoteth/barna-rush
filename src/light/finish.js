@@ -120,11 +120,19 @@ export class Finish {
   /** high: how far the eye is above the street. */
   picture(scene, camera, ex, high) {
     LOOK.level = this.level; const nice = this.ao, wet = U.uWet.value > .3, all = this.warm; this.world(scene, camera); const { rt, half, inner, outer, motion } = this, [color, face, go] = rt.textures, depth = rt.depthTexture, t = Math.tan(camera.fov * Math.PI / 360), P = (this.P ??= new THREE.Vector4()).set(t * camera.aspect, t, 0, 0), full = this.level > 1 || all, tick = this.remembers ? motion.frame % 32 : this.sliver;
-    const gloss = nice && (full || wet), sun = L.lSun.value, mist = this.look.mist * Math.min(1, Math.max(0, (45 - high) / 30)), clouded = mist > 0 && misty(camera.position.x, camera.position.z), air = nice && full && !this.paint && high < 150 && (sun.w > .1 || clouded) || all, nf = (this.nf ??= new THREE.Vector2()).set(camera.near, camera.far), up = (this.above ??= new THREE.Vector3()).set(0, 1, 0).transformDirection(camera.matrixWorldInverse);
-    if (nice || all) {
+    const gloss = wet || nice && full, sun = L.lSun.value, mist = this.look.mist * Math.min(1, Math.max(0, (45 - high) / 30)), clouded = mist > 0 && misty(camera.position.x, camera.position.z), air = nice && full && !this.paint && high < 150 && (sun.w > .1 || clouded) || all, nf = (this.nf ??= new THREE.Vector2()).set(camera.near, camera.far), up = (this.above ??= new THREE.Vector3()).set(0, 1, 0).transformDirection(camera.matrixWorldInverse);
+    if (nice || gloss || all) {
       this.draw(this.mZ, this.z, { tD: depth, nf }); const d = (this.d ??= new THREE.Vector3()).set(sun.x, sun.y, sun.z).transformDirection(camera.matrixWorldInverse);
-      this.draw(this.mAO, this.a, { tZ: this.z.texture, tF: face, P, res: half, sun: (this.lit ??= new THREE.Vector4()).set(d.x, d.y, d.z, full ? sun.w : 0), tick }); this.draw(this.mBlur, this.a2, { tA: this.a.texture });
-      if (gloss || all) { this.draw(this.mMir, this.mir, { tC: color, tZ: this.z.texture, tF: face, P, up, res: half, tick, wet: U.uWet.value, far: this.mirrored }); this.draw(this.mStreak, this.str, { t: this.mir.texture, tZ: this.z.texture, tF: face, up, res: half, wet: U.uWet.value, tick, far: this.mirrored }); }
+      if (nice || all) {
+        this.draw(this.mAO, this.a, { tZ: this.z.texture, tF: face, P, res: half, sun: (this.lit ??= new THREE.Vector4()).set(d.x, d.y, d.z, full ? sun.w : 0), tick }); this.draw(this.mBlur, this.a2, { tA: this.a.texture });
+      }
+      if (gloss || all) {
+        // On low, trace the near wet pavement only. Both passes run at half resolution.
+        const paving = !nice && !all ? 1 : 0;
+        const far = paving ? 34 : this.mirrored;
+        this.draw(this.mMir, this.mir, { tC: color, tZ: this.z.texture, tF: face, P, up, res: half, tick, wet: U.uWet.value, far, paving });
+        this.draw(this.mStreak, this.str, { t: this.mir.texture, tZ: this.z.texture, tF: face, up, res: half, wet: U.uWet.value, tick, far, paving });
+      }
       if (air) { this.mAir.uniforms.back.value.setFromMatrix4(camera.matrixWorld); this.mAir.uniforms.eye.value.setFromMatrixPosition(camera.matrixWorld); this.draw(this.mAir, this.air, { tZ: this.z.texture, P, sun: (this.ray ??= new THREE.Vector3()).set(sun.x, sun.y, sun.z), light: L.lSunC.value, thick: sun.w > .1 ? (scene.fog?.density ?? 0) * this.look.air : 0, mist: clouded ? mist * MIST : 0, tick }); this.draw(this.mSoft, this.air2, { t: this.air.texture, tZ: this.z.texture, res: half, P, to: d }); }
     }
     this.draw(this.mJoin, this.join, { tC: color, tF: face, tA: this.a2.texture, tM: this.str.texture, tS: this.air2.texture, tD: depth, res: half, nf, ao: nice ? 1 : 0, gloss: gloss ? 1 : 0, air: air ? 1 : 0, wet: U.uWet.value, kept: this.old ? 1 : 0 }); let light = this.join;

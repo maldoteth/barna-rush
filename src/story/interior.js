@@ -202,8 +202,10 @@ export class Interior {
       lens.userData.studio = true;
       lens.fov = close ? 27 : 36;
       lens.near = dist - (close ? .55 : .8);
-      lens.position.set(.9+Math.sin(a)*dist,close ? 1.54 : 1.14,.28+Math.cos(a)*dist);
-      lens.lookAt(.9,close ? 1.52 : .90,.28);
+      // Hair volume and eye height change with the person and their stance.
+      const face = this.hero.face.h.middle();
+      lens.position.set(.9+Math.sin(a)*dist,close ? face.y : 1.14,.28+Math.cos(a)*dist);
+      lens.lookAt(close ? face.x : .9,close ? face.y-.057 : .90,close ? face.z : .28);
       lens.updateProjectionMatrix();
       this.room.front.visible = false;
       this.room.indoorSign.visible = false;

@@ -23,6 +23,37 @@ export function handSkin(map, normalMap, arm) { const m = new THREE.MeshStandard
       .replace('#include <aomap_fragment>', OCCLUDE('hN.b')); }; return m; }
 let M = null;
 export function looks() { return M ??= fabric(STIR, DYE); }
+// Shape the fine folds in the undeformed garment, so the weave follows the
+// skeleton. Differentiate in view space and fade each ridge before it aliases.
+const TAILOR = /* glsl */ `
+  vec3 p = vTailor;
+  float sleeve = smoothstep(.16,.27,abs(p.x));
+  float elbow = sleeve*(1.-smoothstep(.035,.22,abs(p.y-1.10)));
+  float lap = (1.-sleeve)*(1.-smoothstep(.018,.19,abs(p.y-.947)));
+  float knee = 1.-smoothstep(.024,.20,abs(p.y-.51));
+  float ankle = 1.-smoothstep(.016,.109,abs(p.y-.162));
+  float textile = uStory * step(1.5,vKind) * (1.-step(3.5,vKind));
+  float seam = abs(abs(p.x)-.105);
+  float phase = p.y*88. + (p.z*34. + seam*22.)*cos(19.*p.y) + 2.8*sin(p.z*18.+abs(p.x)*11.);
+  float fold = sin(phase+.48*sin(phase*.47)) + .35*sin(1.86*phase+2.);
+  float weight = textile * (.19 + elbow*.91 + knee*.63 + ankle*.86 + lap*.74);
+  float foldMask = 1.-smoothstep(.68,2.88,fwidth(phase));
+  float height = .00235*weight*fold;
+  vec3 dx = -dFdx(vViewPosition), dy = -dFdy(vViewPosition);
+  vec3 a = cross(dy,normal), b = cross(normal,dx);
+  float scale = dot(dx,a);
+  vec3 tilt = sign(scale)*(a*dFdx(height) + b*dFdy(height))/max(abs(scale),1.e-9);
+  normal = normalize(normal - tilt*foldMask*inversesqrt(1.+2.8*dot(tilt,tilt)));
+  float ridge = clamp(fold*weight*foldMask,-1.,1.);
+  diffuseColor.rgb *= 1. + min(0.,ridge)*.17 + max(0.,ridge)*.078;
+  // Diagonal twill on denim, cross-knit on jackets. Stop at the thread scale.
+  vec2 panel = vec2(p.x+p.z*.5,p.y);
+  vec2 warp = mat2(.8,.6,-.6,.8)*panel*1370.;
+  float threads = 1.-smoothstep(.65,3.,max(fwidth(warp.x),fwidth(warp.y)));
+  float yarn = sin(warp.y)*mix(cos(warp.x),1.,step(2.5,vKind));
+  diffuseColor.rgb *= 1.+textile*yarn*threads*.117;
+`;
+
 export function fabric(stir = THREE.UniformsUtils.clone(STIR), dye = THREE.UniformsUtils.clone(DYE)) {
   const blank = new THREE.DataTexture(new Uint8Array([128, 128, 255, 200]), 1, 1); blank.needsUpdate = true; const white = new THREE.DataTexture(new Uint8Array([170, 120, 90, 255]), 1, 1); white.needsUpdate = true;
   const body = new THREE.MeshStandardMaterial({ map: white, normalMap: blank, roughness: 1, metalness: 0, side: THREE.DoubleSide }); body.name = 'hero'; body.shadowSide = THREE.DoubleSide; body.onBeforeCompile = s => { Object.assign(s.uniforms, stir, dye, { uWet: U.uWet, tFine: { value: fineTile() } });
@@ -43,6 +74,6 @@ export function fabric(stir = THREE.UniformsUtils.clone(STIR), dye = THREE.Unifo
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vKind, vCut, vUnderarm; uniform float uWet, uStory; varying vec3 vTailor; uniform vec3 uTop, uBottom, uShoes, uSkin; uniform sampler2D tFine; float gSkin; vec4 gFine;').replace('#include <map_fragment>', `if (vCut > .5) discard;\nbool faces = gl_FrontFacing || dot(vNormal, vViewPosition) > 0.;\nvec4 cl = texture2D(map, vMapUv); diffuseColor.rgb = cl.rgb; if (vKind < 1.5) { ${SKINNED} } else { ${CLOTH} } if (!faces) diffuseColor.rgb *= .5;`).replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing', 'faces'))
       .replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment.replace('RE_Direct_Physical( const in IncidentLight directLight', 'RE_Direct_Physical( in IncidentLight directLight').replace('vec3 irradiance = dotNL * directLight.color;', EYE_USED + 'vec3 irradiance = dotNL * directLight.color; if (gSkin > 0.) { float wl = dot(geometryNormal, directLight.direction); reflectedLight.directDiffuse += gSkin * directLight.color * max(vec3(0.), (wl + vec3(.3, .19, .15)) / (1. + vec3(.3, .19, .15)) - dotNL) * vec3(.74, .7, .66) * BRDF_Lambert(material.diffuseColor); }'))
       .replace('#include <roughnessmap_fragment>', 'vec4 hN = texture2D(normalMap, vNormalMapUv); gSkin = step(.5, vKind) * step(vKind, 1.5); gFine = texture2D(tFine, vMapUv * mix(20., 38., gSkin)) - .5; float roughnessFactor = hN.a; if (gSkin > .5) { roughnessFactor = clamp(roughnessFactor * 1.06 + .03 + (gFine.r + gFine.g) * .12, .05, 1.); diffuseColor.rgb *= 1. - .16 * vec3(.7, 1., 1.) * clamp(-(gFine.r + gFine.g), 0., 1.); } else { roughnessFactor = mix(roughnessFactor, roughnessFactor * .45, uWet * .8); float hem = 1. - smoothstep(.84,1.18,vTailor.y); float knuckle = smoothstep(.17,.33,abs(vTailor.x)); float knee = 1.-smoothstep(.0,.175,abs(vTailor.y-.49)); float folds = .35 + .5*knee + .3*knuckle + .35*hem; float ridge = sin(vTailor.y * 76. + vTailor.x*20. + vTailor.z*29.); float crease = ridge * (.45 + .55 * sin(vTailor.y*36. + vTailor.z*34.)); float wear = (gFine.b + gFine.a)*.12 + (hN.b-.87)*.38; float cotton = 1.-smoothstep(3.1,3.8,vKind); float fade = cotton*(.07*knee + .04*hem + .035*knuckle); diffuseColor.rgb *= 1. + uStory*(wear + .14 * crease * folds + fade); hN.y += .048*uStory*folds*crease; roughnessFactor = mix(roughnessFactor, clamp(roughnessFactor+.1*wear,.38,.94),uStory*(1.-uWet)); }')
-      .replace('#include <normal_fragment_maps>', 'vec3 mapN = vec3(hN.xy * 2. - 1., 0.); mapN.xy += gSkin > .5 ? gFine.rg * .3 : gFine.ba * (.34 + .14*uStory); mapN.z = sqrt(max(.01, 1. - dot(mapN.xy, mapN.xy))); normal = normalize(tbn * mapN);')
+      .replace('#include <normal_fragment_maps>', 'vec3 mapN = vec3(hN.xy * 2. - 1., 0.); mapN.xy += gSkin > .5 ? gFine.rg * .3 : gFine.ba * (.34 + .14*uStory); mapN.z = sqrt(max(.01, 1. - dot(mapN.xy, mapN.xy))); normal = normalize(tbn * mapN);' + 'if (uStory > .5) {' + TAILOR + '}')
       .replace('#include <aomap_fragment>', `float occ = mix(hN.b, 1., .86 * vUnderarm); { vec3 a = 2.0404 * material.diffuseColor - .3324, b = -4.7951 * material.diffuseColor + .6417, c = 2.7552 * material.diffuseColor + .6903; vec3 ob = max(vec3(occ), ((occ * a + b) * occ + c) * occ); reflectedLight.indirectDiffuse *= ob; reflectedLight.directDiffuse *= mix(1., occ, .35) * smoothstep(.04, .3, occ); float so = clamp(pow(max(dot(normal, normalize(vViewPosition)), 0.) + occ, exp2(-16. * material.roughness - 1.)) - 1. + occ, 0., 1.); reflectedLight.indirectSpecular *= so * occ; reflectedLight.directSpecular *= mix(1., occ, .7); float velvet = 1.-saturate(dot(normal,geometryViewDir)); reflectedLight.indirectDiffuse += uStory*(1.-gSkin)*occ*velvet*velvet*velvet*sqrt(max(diffuseColor.rgb,vec3(0.)))*.082; if (gSkin > .5) { float e = 1. - clamp(dot(geometryNormal, geometryViewDir), 0., 1.); reflectedLight.indirectDiffuse *= 1. + vec3(.55, .42, .34) * e * e * e; /* the fine down on skin catches the light at its edge */ } }`); };
   return { body, stir, dye }; }

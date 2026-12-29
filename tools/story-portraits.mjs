@@ -73,7 +73,7 @@ export async function streetLight(world) {
         sky.set(hour,rain);
         step(.33);
         const lens = camera.clone();
-        lens.rotation.x += .145;
+        lens.rotation.x += .096;
         lens.updateMatrixWorld();
         const gl = r.getContext(), pixel = new Uint8Array(4);
         finish.blank = finish.fresh = true;
@@ -86,7 +86,8 @@ export async function streetLight(world) {
         const ms = Math.round(performance.now()-t);
         return { ms, calls:r.info.render.calls, triangles:r.info.render.triangles,
           programs:r.info.programs.length, waiting:window.LDN.waiting.size, wet:sky.wet,
-          sky:sky.dome.material.visible && sky.dome.visible, lost:gl.isContextLost(),
+          drops:sky.rain.visible && sky.rain.material.visible && !window.LDN.waiting.has(sky.rain.material),
+          reflection:finish.mJoin.uniforms.gloss.value, sky:sky.dome.material.visible && sky.dome.visible, lost:gl.isContextLost(),
           photo:r.domElement.toDataURL('image/jpeg',.965).split(',')[1] };
       },{hour,rain});
       const { photo, ...stats } = result;
@@ -97,6 +98,7 @@ export async function streetLight(world) {
       console.log('Gran Via',label,JSON.stringify({ ...stats,mean }));
       assert.ok(stats.sky && !stats.lost && stats.calls && stats.triangles);
       assert.equal(stats.wet,rain);
+      if (rain) assert.ok(stats.drops && stats.reflection,'Rain and pavement reflections must both render');
       samples.push(mean);
     }
     assert.ok(samples[0].some((value,i) => Math.abs(value-samples[2][i])>14),'Day and night should look different');
@@ -143,12 +145,14 @@ export async function streetPhotos(page, world, name, id) {
         hero.show(true);
         const p = hero.root.position, a = walk.foot.yaw + (portrait ? .14 : -.24);
         const dist = portrait ? 1.3 : 3.5;
-        camera.position.set(p.x + Math.sin(a) * dist, p.y + (portrait ? 1.55 : 1.05), p.z - Math.cos(a) * dist);
+        const face = hero.face.h.middle();
+        camera.position.set(p.x + Math.sin(a) * dist, portrait ? face.y : p.y + 1.05, p.z - Math.cos(a) * dist);
         camera.near = dist - (portrait ? .41 : .67);
         camera.fov = portrait ? 28 : 35;
         camera.userData.studio = true;
         camera.updateProjectionMatrix();
-        camera.lookAt(p.x, p.y + (portrait ? 1.51 : .89), p.z);
+        if (portrait) camera.lookAt(face.x,face.y-.057,face.z);
+        else camera.lookAt(p.x,p.y+.89,p.z);
         camera.updateMatrixWorld();
         renderer.info.reset();
         finish.blank = true;
@@ -206,6 +210,65 @@ export async function streetPhotos(page, world, name, id) {
     await world.evaluate(() => window.LDN.hold(false));
   }
   return look.outfit;
+}
+
+// Drive out of the same neighbourhood after the final shop. Use the actual
+// controls and the normal chase camera. Capture from the game's canvas.
+export async function driveThrough(page, world) {
+  await page.keyboard.press('Escape');
+  await world.locator('.barca-story').waitFor({state:'hidden'});
+  await world.waitForFunction(() => window.LDN.play.missions.available() && !window.LDN.walk.busy());
+  await world.evaluate(() => window.LDN.walk.canvas.focus());
+  await page.keyboard.press('KeyN');
+  await world.waitForFunction(() => window.LDN.drive.on);
+  const car = await world.evaluate(() => {
+    const { drive, step, hold } = window.LDN;
+    step(1.3);
+    hold(true);
+    return { x:drive.body.x,z:drive.body.z };
+  });
+  const frames = [];
+  let distance = 0;
+  try {
+    await page.keyboard.down('KeyW');
+    for (let i=0;i<9;i++) {
+      const result = await world.evaluate(({ i, car }) => {
+        const { drive, step, finish, camera, renderer, K, sky, scene, play } = window.LDN;
+        if (i===1) {
+          renderer.setSize(440,300,false);
+          finish.resize(440,300,0,440,300);
+        }
+        step(i===0 ? .36 : .1);
+        camera.updateMatrixWorld();
+        finish.blank = true;
+        renderer.info.reset();
+        finish.render(scene,camera,sky.exposure);
+        return { driving:drive.on, mode:play.mode(), gas:!!K.go, calls:renderer.info.render.calls,
+          distance:Math.hypot(drive.body.x-car.x,drive.body.z-car.z),
+          photo:renderer.domElement.toDataURL('image/jpeg',.965).split(',')[1] };
+      },{i,car});
+      const { photo,...stats } = result;
+      if (i===0 || i===8) console.log('Car',JSON.stringify(stats));
+      const data = Buffer.from(photo,'base64');
+      if (i===0) writeFileSync(jpeg('Drive').path,data);
+      else frames.push(await sharp(data).resize(440,300).removeAlpha().raw().toBuffer());
+      distance = result.distance;
+      assert.ok(result.driving && result.mode==='drive' && result.gas && result.calls,JSON.stringify(stats));
+    }
+  } finally {
+    await page.keyboard.up('KeyW');
+    await world.evaluate(() => {
+      const { renderer,finish,hold } = window.LDN;
+      renderer.setSize(880,600,false);
+      finish.resize(616,420,0,880,600);
+      hold(false);
+    });
+  }
+  assert.ok(distance>.1,'The car must move with the accelerator down');
+  const raw = { width:440,height:300*frames.length,channels:3,pageHeight:300 };
+  await sharp(Buffer.concat(frames),{raw}).webp({loop:0,quality:90,delay:frames.map(()=>100)}).toFile('story-views/Drive.webp');
+  const meta = await sharp('story-views/Drive.webp').metadata();
+  assert.equal(meta.pages,8);
 }
 
 export const snapshot = (page, name) => page.screenshot(jpeg(name));

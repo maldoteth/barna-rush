@@ -155,6 +155,18 @@ export class Missions {
   }
   show(mode) {
     const rows = MISSIONS[mode];
+    const focused = !!this.play.saved.story?.active && mode !== 'pigeon';
+    if (rows && focused !== this.focused) {
+      // Keep the full list one tap away, and remember a manual choice when the
+      // map, a conversation, a shop or a change of transport hides this panel.
+      const [,heading,list] = this.panel.children;
+      if (focused) this.freeHidden = list.hidden;
+      else if (this.focused) this.storyHidden = list.hidden;
+      list.hidden = focused ? this.storyHidden ?? true : this.freeHidden ?? false;
+      heading.setAttribute('aria-expanded',String(!list.hidden));
+      this.play.ui.root.classList.toggle('story-hud',focused);
+      this.focused = focused;
+    }
     this.play.hud.show(this.panel, !!rows);
     const fresh = this.play.firstStory && !this.play.saved.story;
     if (rows && !this.play.A.preparing?.() && (fresh || this.play.saved.story?.active) && !this.restored && this.available() && !this.loading) {

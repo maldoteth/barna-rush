@@ -23,19 +23,27 @@ export class Rain extends THREE.Mesh {
       vertexShader: `attribute vec2 end; uniform float t, tall, night, wet; uniform vec3 go; uniform highp sampler2DArray lTown; uniform vec4 lMap, lAir; varying vec2 v; varying vec4 c;
         const vec3 B = vec3(${BOX_METRES.map(n => n.toFixed(1)).join()});
         void main() {
-          vec3 fall = vec3(1.6, -17. - position.x * 5., 0.), w = mod(position * B + fall * t - cameraPosition, B) - B * .5 + cameraPosition;
+          // Gusts displace a whole band of drops together. Different sizes
+          // fall at different speeds, with brighter edges near the lamps.
+          float size = .64 + .86 * position.x;
+          float gust = sin(t*.91 + position.y*.8) * .83;
+          vec3 fall = vec3(1.6, -14. - position.x * 8., .34);
+          vec3 w = mod(position * B + fall * t - cameraPosition, B) - B * .5 + cameraPosition;
+          w.x += gust;
+          fall.x += .755*cos(t*.91 + position.y*.8);
           vec4 a = viewMatrix * vec4(w, 1.), b = viewMatrix * vec4(w + (go - fall) * ${SHUTTER_SECONDS.toFixed(5)}, 1.); float near = min(-a.z, -b.z), z = end.y > .5 ? -b.z : -a.z;
           v = end; c = vec4(0.); if (near < .3) { gl_Position = vec4(0., 0., 2., 1.); return; }
           vec4 p = projectionMatrix * a, q = projectionMatrix * b, r = end.y > .5 ? q : p; float lens = projectionMatrix[1][1], shape = projectionMatrix[0][0] / lens;
           vec2 way = (q.xy / q.w - p.xy / p.w) / vec2(shape, 1.); float l = length(way); way = l > 1e-5 ? way / l : vec2(0., 1.);
-          float dots = ${DROP_METRES} * lens * tall * .5 / z, wide = max(dots, 1.8); r.xy += vec2(-way.y * shape, way.x) * end.x * wide / tall * r.w; gl_Position = r;
+          float dots = size * ${DROP_METRES} * lens * tall * .5 / z, wide = max(dots, 1.8); r.xy += vec2(-way.y * shape, way.x) * end.x * wide / tall * r.w; gl_Position = r;
           vec3 lamp = texture(lTown, vec3((w.xz - lMap.xy) * lMap.zw, 3.)).rgb; float high = max(w.y - 4., 0.) / 4.5;
           c.rgb = mix(vec3(.8, .84, .88), vec3(.24, .27, .32) + lamp * lamp * lAir.y * 8. / (1. + high * high), night);
-          c.a = .6 * min(1., dots / wide) * smoothstep(17., 5., z) * smoothstep(.3, 2., near) * smoothstep(.1, .8, wet);
+          float glint = min(.38, dot(lamp,lamp)*lAir.y*.24);
+          c.a = (.71+glint*night) * min(1., dots / wide) * (1.-smoothstep(5.,17.,z)) * smoothstep(.3, 2., near) * smoothstep(.1, .8, wet);
         }`,
       fragmentShader: `varying vec2 v; varying vec4 c;
         void main() {
-          float k = c.a * (1. - v.x * v.x) * smoothstep(0., .15, v.y) * smoothstep(1., .55, v.y); if (k < .004) discard;
+          float k = c.a * (1. - v.x * v.x) * smoothstep(0., .15, v.y) * (1.-smoothstep(.55, 1., v.y)); if (k < .004) discard;
           #ifdef MANY_OUT
           pc_face = vec4(0., 0., -1., 1.);
           #endif

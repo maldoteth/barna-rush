@@ -106,26 +106,54 @@ export function finish(D, { actor, cycle = 0, spin = 0, turn = 0, puff = 0, push
   // Keep the recorded foot contacts. Shoulders follow the planted leg with a
   // slight delay and the eyes lead the chin into a turn.
   const lead = actor === 0 || actor === 1, j = actor === 1;
-  let glide = 0, glance = 0, settle = 0;
+  let glide = 0, glance = 0, settle = 0, focus = 0, lookDown = 0, blinkLead = 0;
   if (lead) {
     const phase = cycle * 2 * Math.PI, drive = air * D.k;
     const roll = Math.sin(phase) * drive, follow = Math.sin(phase - .38) * drive;
     const steer = clamp(spin / 3, -1, 1), time = t * (j ? .88 : .71) + (j ? 2 : 0);
     settle = Math.sin(time + .34 * Math.sin(time * .57)) * still;
-    glance = Math.tanh(Math.sin(time * 1.39) * 5) * still * .067;
+    // The eyes find a point, then the chin turns part-way. A short hold
+    // separates the two glances so neither character scans like a pendulum.
+    const period = j ? 8.19 : 9.41, moment = (t + (j ? .63 : .05)) % period;
+    const glanceAt = (start,end,delay) =>
+      S(start+delay,start+delay+.09+delay,moment)*(1-S(end+delay,end+delay+.13+delay,moment));
+    const search = idle => (.195*glanceAt(2.08,3.23,idle)-.129*glanceAt(5.41,6.17,idle))*(j ? -1 : 1);
+    const attention = (.33+.67*still)*(1-.9*fast)*(1-.75*Math.abs(steer))*air;
+    focus = search(.126)*attention;
+    glance = (search(0)-focus*.55)*attention + .009*Math.sin(time*3.1);
+    lookDown = .085*glanceAt(5.44,6.12,0)*attention;
+    blinkLead = .72*glanceAt(2.026,2.117,0)*attention;
     glide = (j ? .009 : .006) * roll + settle * .011;
     P.hips.multiply(E(0, roll * .027, -.019 * settle - .016 * roll));
     P.chest.multiply(E(-.012 * fast, follow * (j ? -.039 : -.055) - steer * .045, .023 * settle + .021 * follow));
     P.head.multiply(E(.042 + .011 * breath + .01 * Math.cos(2 * phase) * drive,
-      glance * .55 - .085 * steer, (j ? .025 : -.013) * still - .016 * follow));
+      focus * .55 - .085 * steer, (j ? .025 : -.013) * still - .016 * follow));
   }
   P.hip = V(B[0] + sway + glide, B[1] - Math.abs(sway) * .1, B[2]).applyQuaternion(new THREE.Quaternion().slerp(lean, .42)).add(HIP.clone().applyQuaternion(P.hips));
   const between = P.hips.clone().slerp(P.chest, .5), chest = R('spine').clone().sub(R('hips')).applyQuaternion(P.hips).add(R('chest').clone().sub(R('spine')).applyQuaternion(between)).add(P.hip), back = V(0, 0, 1).applyQuaternion(P.chest), wide = .02 + (cut ? .05 : 0) + (lead ? .009 * breath * still : 0), grip = mixGrip(RELAX, FIST, lerp(lead ? .16 + .045 * settle : .12, lead ? .56 : .42, S(2, 4, a)));
-  for (const s of LR) { const H = SIDE[s], m = side(s), i = s === 'L' ? 12 : 18, at = R('arm' + s).clone().sub(R('chest')).applyQuaternion(P.chest).add(chest), up = V(B[i] + m * wide, B[i + 1], B[i + 2]).normalize().applyQuaternion(P.chest).multiplyScalar(H.la), fore = V(B[i + 3] + m * wide * .6, B[i + 4], B[i + 5]).normalize().applyQuaternion(P.chest).multiplyScalar(H.lf), elbow = at.clone().add(up), hand = elbow.clone().add(fore); P['hand' + s] = { p: hand, q: null, pole: elbow.sub(at.lerp(hand, .5)).addScaledVector(back, .02), grip, lift: Math.max(0, breath) * .07 * puff }; P['foot' + s] = rolled(s, D.feet[s], R('thigh' + s).clone().sub(R('hips')).applyQuaternion(P.hips).add(P.hip)); }
+  for (const s of LR) {
+    const H = SIDE[s], m = side(s), i = s === 'L' ? 12 : 18, at = R('arm' + s).clone().sub(R('chest')).applyQuaternion(P.chest).add(chest), up = V(B[i] + m * wide, B[i + 1], B[i + 2]).normalize().applyQuaternion(P.chest).multiplyScalar(H.la), fore = V(B[i + 3] + m * wide * .6, B[i + 4], B[i + 5]).normalize().applyQuaternion(P.chest).multiplyScalar(H.lf);
+    if (lead) {
+      // Retain both bone lengths. On a stop the forearm rests a little in
+      // front of the hip, with the free shoulder lower than the loaded one.
+      const wave = cycle*Math.PI*2;
+      const travel = (1-still)*(1-.72*fast)*air;
+      const load = m*settle*(j ? .047 : .034);
+      const swing = m*Math.sin(wave-.31)*travel;
+      const lag = m*Math.sin(wave-.72)*travel;
+      at.y += .005*still*breath + .003*swing - load*.14;
+      up.applyQuaternion(E(-.062*still+.035*swing,0,m*.026*still));
+      fore.applyQuaternion(E(.165*still+.046*lag+load,0,m*.04*still));
+    }
+    const elbow = at.clone().add(up), hand = elbow.clone().add(fore);
+    P['hand' + s] = { p: hand, q: null, pole: elbow.sub(at.lerp(hand, .5)).addScaledVector(back, .02), grip, lift: Math.max(0, breath) * .07 * puff }; P['foot' + s] = rolled(s, D.feet[s], R('thigh' + s).clone().sub(R('hips')).applyQuaternion(P.hips).add(P.hip)); }
   P.face = { blink: Math.max(.02, blink(t)), smile: lerp(.24, .05, fast), brow: 0, squint: .12 + .2 * fast, open: clamp(puff * (.7 + .3 * breath) + fast * .3, 0, .8), look: [turn * .2, 0] };
   if (lead) {
     const eyes = clamp(turn * .21 + spin * .039, -.38, .38);
-    P.face.look = [eyes + glance, .024 + .012 * Math.sin(t * .93)];
+    P.face.look = [eyes + glance, .024 + .012 * Math.sin(t * .93) - lookDown];
+    P.face.blink = Math.max(P.face.blink,blinkLead);
+    P.face.blinkR = Math.max(.02,blink(t-.011),blinkLead*.96);
+    P.face.crook = (j ? -.095 : .12)*still + .018*breath;
     P.face.smile = lerp((j ? .29 : .17) + .075 * settle, .045, Math.max(fast, puff));
     P.face.brow = .04 + .085 * Math.max(0, settle) + .04 * Math.abs(eyes);
     P.face.squint = .065 + .18 * fast + .05 * puff;
