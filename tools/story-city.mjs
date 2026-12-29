@@ -1,6 +1,6 @@
 // Exercise the compiled game in the same kind of closed frame as the Arcade.
 // The built files are served from memory by the browser fixture, never from a network.
-import { coverPair, streetPhotos, snapshot } from './story-portraits.mjs';
+import { coverPair, streetPhotos, streetLight, snapshot } from './story-portraits.mjs';
 import { chromium } from 'playwright-core';
 import { resolve, sep } from 'node:path';
 import { existsSync, writeFileSync } from 'node:fs';
@@ -47,6 +47,14 @@ try {
   await world.waitForFunction(() => document.querySelector('.err') || window.LDN && document.querySelector('.missions:not(.off) .story-entry'), null, { timeout: 275000 });
   const failure = await world.locator('.err').allTextContents();
   assert.deepEqual(failure, []);
+  const opening = await world.evaluate(() => {
+    const { sky, waiting, renderer } = window.LDN;
+    return { visible:sky.dome.visible && sky.dome.material.visible,
+      queued:waiting.has(sky.dome.material), remaining:waiting.size,
+      startupMs:Math.round(performance.now()), lost:renderer.getContext().isContextLost() };
+  });
+  console.log('Opening sky',JSON.stringify(opening));
+  assert.ok(opening.visible && !opening.queued && !opening.lost);
   console.log('The compiled light city rendered its mission panel.');
   await world.locator('.barca-story[open]').waitFor();
   console.log('The first desktop session opened One-way ticket automatically.');
@@ -136,6 +144,7 @@ try {
   await page.waitForFunction(() => document.body.dataset.focus === 'crema' && Number(document.body.dataset.saved) > 0);
   assert.ok(Number(await page.locator('body').getAttribute('data-saved')) < 200000);
   await snapshot(page, 'Barcelona');
+  await streetLight(world);
   const reopen = async () => {
     const button = world.locator('.story-entry');
     if (await button.isVisible() && !await button.evaluate(b => b.parentElement.inert || b.parentElement.classList.contains('off'))) {
@@ -222,6 +231,15 @@ try {
     await paint();
     await paint();
     await snapshot(page,photo);
+    if (['tall','gema'].includes(id)) {
+      const view = await world.evaluate(() => {
+        const { play, finish, renderer } = window.LDN;
+        return { reflections:play.missions.story.room.room.reflection.frames,
+          width:finish.inner.x,height:finish.inner.y,calls:renderer.info.render.calls };
+      });
+      console.log('Mirrors',title,JSON.stringify(view));
+      assert.ok(view.reflections>=2 && view.width >= 880 && view.height >= 600);
+    }
     if (!['club','gel','hotel'].includes(id)) await moveInside('KeyA','side');
     const at = await moveInside('KeyW','use');
     assert.ok(at.service,JSON.stringify(at));

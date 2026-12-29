@@ -30,7 +30,7 @@ export class Interior {
     this.scene = new T.Scene();
     this.scene.background = new T.Color(0x171e23);
     this.scene.fog = new T.FogExp2(0x211d1a,0);
-    this.room = furnish(this.scene,id);
+    this.room = furnish(this.scene,id,finish,{ night:U.uNight.value, wet:U.uWet.value });
     this.events = new AbortController();
     this.hud = document.createElement('div');
     this.hud.className = 'story-interior';
@@ -50,6 +50,15 @@ export class Interior {
       localLights:L.lSh.value.z, farShadow:L.lQ.value.y, auto:r.shadowMap.autoUpdate,
       clear:r.getClearColor(new T.Color()), alpha:r.getClearAlpha(), shadows:r.shadowMap.enabled,
     };
+    // Spend some of the unused city budget on hair, clothing and lettering.
+    // Keep the output canvas, quality setting and the player's street scale.
+    const { inner, outer, level, remembers } = this.finish;
+    const k = Math.min(1,Math.sqrt((level ? 1966080 : 921600)/(outer.x*outer.y)));
+    if (remembers && k*outer.x > 1.08*inner.x) {
+      this.outsideSize = [inner.x,inner.y,0,outer.x,outer.y];
+      this.finish.resize(Math.round(outer.x*k),Math.round(outer.y*k),0,outer.x,outer.y);
+      this.roomTarget = this.finish.rt;
+    }
     document.body.classList.add('in-business');
     document.body.append(this.hud);
     asleep(true);
@@ -150,6 +159,7 @@ export class Interior {
     this.hero.cam = lens;
     this.hero.face.follow(0);
     r.info.reset();
+    if (lens === cam) this.room.reflection?.draw(r,lens,this.room.front,this.time);
     this.finish.look.shutter = -1;
     if (this.finish.blank) this.finish.focused = false;
     this.finish.render(this.scene,lens,1.48);
@@ -239,6 +249,7 @@ export class Interior {
     h.show(before.on);
     asleep(false);
     if (before.pose) solve(h.body,before.pose);
+    if (this.outsideSize && this.finish.rt === this.roomTarget) this.finish.resize(...this.outsideSize);
     this.finish.look = before.grade;
     this.finish.blank = this.finish.fresh = true;
     U.uWet.value = before.rain;
