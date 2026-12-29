@@ -105,6 +105,16 @@ body:has(.barca-story[open]) :is(#ui, .story-pin) { visibility:hidden }
   font: 750 13px/1.25 var(--font-sans, system-ui);
   white-space: nowrap;
 }
+.story-pin.delivery::before {
+  content: '';
+  position: absolute;
+  bottom: 1px;
+  left: 0;
+  height: 3px;
+  width: var(--hold,0%);
+  border-radius: 2px;
+  background: #9af4c7;
+}
 .story-pin::after { content: ''; position: absolute; top: 100%; left: 50%; margin-left: -6px; border: 6px solid transparent; border-top-color: #ffce63 }
 .missions .story-entry.ready kbd { background: #9af4c7 }
 @media (max-width: 550px), (max-height: 620px) {

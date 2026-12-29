@@ -26,7 +26,22 @@ function city() {
     drive: { taxi: {}, body: { speed: 0, yaw: 0 } }, game: {}, streets: { nearest: () => null }, sound: { found() {} },
     A: { release() {}, sleep(on) { document.body.dataset.paused = String(on); } }, K: {},
   };
+  const identity = { elements:[1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1] };
+  play.camera = { projectionMatrix:identity,matrixWorldInverse:identity };
+  play.drive.races = play.drive.chase = play.runs = play.walk.foot.ask = {};
+  play.traffic = { people:{} };
   const story = new BarcaBook.Story(play, button);
+  document.querySelector('#deliver').onclick = () => {
+    mode = story.step.required || 'ride';
+    const target = story.street.target;
+    Object.assign(pos,target);
+    pos.x += 29;
+    play.bike.v = play.walk.foot.v = play.drive.body.speed = 6;
+    story.frame(.05,true);
+    pos.x = target.x;
+    play.bike.v = play.walk.foot.v = play.drive.body.speed = 0;
+    for(let i=0;i<15;i++) story.frame(.05,true);
+  };
   button.onclick = () => story.open();
   document.querySelector('#arrive').onclick = () => {
     mode = story.step.mode || 'foot';
@@ -38,7 +53,7 @@ function city() {
 }
 const game = '<!doctype html><meta charset="utf-8"><style>' + css + '</style>' +
   '<canvas></canvas><button disabled id="journal">Story<span><b></b><small></small></span></button>' +
-  '<button id="arrive">Arrive</button><button id="exit">Exit</button>' +
+  '<button id="deliver">Deliver</button><button id="arrive">Arrive</button><button id="exit">Exit</button>' +
   '<script>' + boot + '\n' + js.replaceAll('</script', '<\\/script') + '\nself.BOOT.then(' + city.toString() + ')</script>';
 const host = `<!doctype html><script>
   window.addEventListener('message', e => {
@@ -176,6 +191,36 @@ try {
   await press(/Explore as my own character/);
   assert.equal(await frame.locator('body').getAttribute('data-paused'), 'false');
   assert.equal(await frame.locator('body').getAttribute('data-role'), '');
+  await frame.locator('#journal').click();
+  await press(/Resume as/);
+  await press(/City runs/);
+  await press(/Old town.*€8/);
+  await press(/Start run/);
+  await frame.locator('#deliver').click();
+  await frame.locator('#journal').filter({hasText:/Stop 2.*Dos Passos/}).waitFor();
+  await frame.locator('#exit').click();
+  await page.locator('iframe').waitFor({state:'detached'});
+  await page.reload();
+  await frame.locator('#journal').filter({hasText:/Stop 2.*Dos Passos/}).waitFor();
+  await frame.locator('#deliver').click();
+  await frame.locator('#deliver').click();
+  await press(/Express ·/);
+  await frame.locator('#deliver').click();
+  assert.match(await frame.locator('dialog h2').innerText(),/Express delivered/);
+  await press(/Choose another route/);
+  await press(/Courier gear/);
+  await press(/Route book/);
+  assert.match(await frame.locator('dialog section').innerText(),/Fitted/);
+  await press(/City runs/);
+  await press(/Old town.*€8/);
+  await press(/Run in reverse/);
+  await frame.locator('#journal').filter({hasText:/Stop 1.*Fil de Nit/}).waitFor();
+  await frame.locator('#journal').click();
+  await press(/Pause run/);
+  await press(/City runs/);
+  await press(/Resume Old town/);
+  await frame.locator('#journal').filter({hasText:/Stop 1.*Fil de Nit/}).waitFor();
+  console.log('Verified delivery, save and reload, express, route book, reverse order, pause and resume.');
   assert.deepEqual(errors, []);
   console.log('Passed arrival, switching, retry, exit, reload, all five Crema chapters, the airline ending, table service, a haircut, a gym session, property pricing, both home upgrades and free roam.');
 } finally { await browser.close(); }
