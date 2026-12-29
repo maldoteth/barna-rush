@@ -1,7 +1,7 @@
 // The shared light rules. three.js builds every lit shader from the same few text blocks, so changing the blocks here changes how light falls on everything,
 // and no material or model has to know. Read docs/LIGHT.md first.
 import * as THREE from 'three';
-import '../land.js'; // the lie of the land goes into the same text blocks. lW is the place on the flat town, vLand what the ground lifts it
+import { QUICK } from '../lite.js'; import '../land.js'; // the lie of the land goes into the same text blocks. lW is the place on the flat town, vLand what the ground lifts it
 
 const open = new THREE.DataArrayTexture(new Uint8Array([255, 255, 128, 128, 255, 255, 128, 128, 0, 0, 0, 0, 0, 0, 0, 0, 90, 90, 90, 0]), 1, 1, 5); open.minFilter = open.magFilter = THREE.LinearFilter; open.needsUpdate = true;
 export const L = {
@@ -61,7 +61,7 @@ float skySeen(vec3 p, vec3 n) { vec3 q = lUv(p.xz + n.xz * 3.2, 0.); vec4 a = te
 // what a shiny surface mirrors: the sky, unless a building stands in the way (found by walking over the town map)
 vec3 mirrored(vec3 sky, vec3 p, vec3 n, vec3 r, float rough, float v) {
   float seen = clamp(v * 1.15 + max(r.y, 0.) * .5, 0., 1.); vec3 wall = lSky * (.1 + .16 * v); float wide = length(fwidth(r)) + rough * .5; // wide: how much of the street one pixel mirrors
-  if (rough < .45 && lQ.z > .5) { float l = max(length(r.xz), .05), d = 2.6, hit = 0., k = r.y / l; vec2 g = r.xz / l; vec3 o = p + n * .6; vec4 e = vec4(0.);
+  if (${QUICK ? 'false' : 'rough < .45 && lQ.z > .5'}) { float l = max(length(r.xz), .05), d = 2.6, hit = 0., k = r.y / l; vec2 g = r.xz / l; vec3 o = p + n * .6; vec4 e = vec4(0.);
     for (int i = 0; i < 11; i++) { e = texture(lTown, lUv(o.xz + g * d, 4.)); float h = e.a * e.a * ${WALL_H.toFixed(1)}, y = o.y + k * d; if (h > max(y, 1.5)) { hit = smoothstep(0., 1.5 + wide * d, h - y); break; } d *= 1.42; }
     if (hit > 0.) { float s = texture(lTown, lUv(o.xz + g * (d - 2.5), 2.)).a * 80., y = o.y + k * d, face = max(dot(-g, lSun.xz), 0.), fa = abs(fract(y / 3.4) - .5) * 3.4, fb = abs(fract((abs(g.x) > abs(g.y) ? o.z + g.y * d : o.x + g.x * d) / 2.7) - .5) * 2.7, sp = wide * d, w = mix(smoothstep(.95 + .12, .95 - .12, fa) * smoothstep(.62 + .12, .62 - .12, fb), .26, smoothstep(.25, 1.1, sp)); wall = e.rgb * e.rgb * (1. - w * .6) * (lSky * .3 + lSunC * face * smoothstep(-1., 1., y - s) * .3) + vec3(1., .75, .42) * w * lAir.y * .35; }
     else if (r.y < 0.) { wall = lSky * .05; hit = smoothstep(0., -.12, r.y); } seen = mix(1. - hit, seen, smoothstep(.12, .45, rough)); }
@@ -83,7 +83,20 @@ layout(std140) uniform Keep { highp vec4 lKeep[23]; };
 vec3 sunward(int at, vec3 v) { return vec3(dot(lKeep[at].xyz, v), dot(lKeep[at + 1].xyz, v), dot(lKeep[at + 2].xyz, v)); }
 vec3 stir(vec3 w) { float t = lKeep[0].y, g = .3 + .95 * smoothstep(-.7, 1.5, sin(dot(w.xz, vec2(.043, .027)) - t * .62) + .6 * sin(dot(w.xz, vec2(-.037, .081)) - t * .97 + 1.7)), a = dot(w.xz, vec2(.31, .23)), q = dot(w.xz, vec2(1.7, 2.3));
   vec2 v = vec2(sin(t * .7 + a), cos(t * .53 + a * 1.7)) * .075 + vec2(sin(t * 1.3 + q), cos(t * 1.1 + q * 1.3)) * .03 + vec2(sin(t * 4.7 + q * 3.), cos(t * 5.3 + q * 2.7)) * .012; return vec3(v.x, 0., v.y) * lKeep[0].z * g; }`;
-C.shadowmap_pars_fragment += /* glsl */`
+// The quick kind, for Windows (Direct3D takes twelve seconds over the full one, for every single material) and for weak cards: the same pictures, read once each instead of through a scatter
+if (QUICK) C.shadowmap_pars_fragment += /* glsl */`
+#if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0 && defined(SHADOWMAP_TYPE_PCF) && defined(LIGHT_PARS)
+uniform highp sampler2DArrayShadow lKept;
+${KEEP}
+float keptTap(vec3 c, vec4 b, vec4 s, float bias, out float rim) { vec3 q = vec3((c.xy - b.xy) * s.x + .5, (b.z - c.z - bias) * s.y); vec2 e = abs(q.xy - .5); rim = max(e.x, e.y) * 2.; return texture(lKept, vec4(q.xy, b.w, q.z)); }
+float keptQuick(vec3 w, vec3 n, float bias) {
+  vec3 at = w + vec3(0., vLand, 0.), c = sunward(1, at), d = sunward(1, n); float r0, r1, r2, a = keptTap(c + d * lKeep[5].w * 1.3, lKeep[4], lKeep[5], bias + .5 * lKeep[5].w, r0), l = keptTap(c + d * lKeep[11].w * 1.3, lKeep[10], lKeep[11], bias + .5 * lKeep[11].w, r1), m = keptTap(c + d * lKeep[7].w * 1.3, lKeep[6], lKeep[7], bias + .5 * lKeep[7].w, r2);
+  return mix(min(a, l), mix(m, 1., smoothstep(.86, .98, r2)), smoothstep(.86, .97, max(r0, r1))); }
+float sunShade(sampler2DShadow m, vec4 sc, float bias, vec2 size, vec3 w, vec3 n) {
+  vec3 c = sc.xyz / sc.w; c.z += bias; vec2 q = abs(c.xy - .5); float s = mix(texture(m, c), 1., max(smoothstep(.86, .98, max(q.x, q.y) * 2.), step(1., c.z)));
+  return min(s, mix(1., keptQuick(w, n, .03), lKeep[0].w)); }
+float leafShade(sampler2DShadow m, vec4 sc, float bias, vec2 size, vec3 w) { return sunShade(m, sc, bias, size, w, vec3(0., 1., 0.)); }
+#endif`; else C.shadowmap_pars_fragment += /* glsl */`
 #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0 && defined(SHADOWMAP_TYPE_PCF) && defined(LIGHT_PARS)
 uniform highp sampler2DArrayShadow lKept;
 ${KEEP}

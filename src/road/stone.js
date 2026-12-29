@@ -1,4 +1,4 @@
-// Concrete slabs, Barcelona's cement tiles, sawn granite, setts, kerb granite and street dirt, drawn by the graphics card once while loading (a few milliseconds).
+// Concrete slabs, Barcelona's cement tiles, sawn granite, setts, kerb granite and street dirt. What is drawn here was kept as pictures in public/data/stone: change a stone and they must be made anew (delete the folder and it is drawn while loading).
 // Slab, plank and stone are bare stone without joints: shade.js cuts them into slabs one by one, so that no two are alike.
 // Two stacks of pictures: tStone is colour with the joint depth in alpha, tStoneN is slope (r, g), roughness (b) and a number per stone (a).
 import * as THREE from 'three';
@@ -126,7 +126,16 @@ const FRAG = `precision highp float; varying vec2 u; uniform float mode, part; $
     }
     if (part < .5) { surf(p); gl_FragColor = vec4(A, clamp(H * 40., 0., 1.)); } else { float e = T / 1024.; surf(p + vec2(e, 0.)); float x1 = H; surf(p - vec2(e, 0.)); float x0 = H; surf(p + vec2(0., e)); float y1 = H; surf(p - vec2(0., e)); float y0 = H; surf(p); vec3 n = normalize(vec3(x0 - x1, y0 - y1, 2. * e)); gl_FragColor = vec4(n.xy * .5 + .5, Ro, Id); } }`;
 
-export function bakeStone(renderer) {
+/** The stones as they were drawn beforehand (public/data/stone). Making the shader takes over a minute on Windows, fetching the pictures a second or two; bakeStone() still draws them itself where a picture is missing. */
+export async function layStone(renderer) {
+  const get = async f => { const r = await fetch(`./data/stone/${f}.webp`); if (!r.ok) throw new Error(f); return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); };
+  const N = TILE.length; let all; try { all = await Promise.all([0, 1].map(k => Promise.all(TILE.map((_, i) => get(`${i}-${k}`))))); } catch (e) { console.info('stones are drawn here: ' + e.message); return bakeStone(renderer); }
+  const at = new THREE.Vector3(), old = renderer.getRenderTarget(), out = all.map((L, k) => {
+    const t = new THREE.WebGLArrayRenderTarget(1024, 1024, N, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, colorSpace: k ? THREE.NoColorSpace : THREE.SRGBColorSpace }), { texture } = t; texture.wrapS = texture.wrapT = THREE.RepeatWrapping; texture.anisotropy = 8; texture.flipY = false; texture.premultiplyAlpha = false; renderer.initRenderTarget(t);
+    L.forEach((im, i) => { const s = new THREE.Texture(im); s.flipY = false; s.generateMipmaps = false; s.colorSpace = texture.colorSpace; texture.generateMipmaps = i === N - 1; s.needsUpdate = true; renderer.copyTextureToTexture(s, texture, null, at.set(0, 0, i)); s.dispose(); im.close(); }); return texture; });
+  renderer.setRenderTarget(old); [R.tStone.value, R.tStoneN.value] = out;
+}
+function bakeStone(renderer) {
   const N = TILE.length, mk = srgb => { const t = new THREE.WebGLArrayRenderTarget(1024, 1024, N, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, colorSpace: srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace }); t.texture.wrapS = t.texture.wrapT = THREE.RepeatWrapping; t.texture.anisotropy = 8; return t; }, a = mk(true), b = mk(false);
   const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); const m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { mode: { value: 0 }, part: { value: 0 } }, vertexShader: 'varying vec2 u; void main() { u = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: FRAG }), q = new THREE.Mesh(tri, m), s = new THREE.Scene(), c = new THREE.Camera(); q.frustumCulled = false; s.add(q);
   const old = renderer.getRenderTarget(); for (const [k, t] of [a, b].entries()) for (let i = 0; i < N; i++) { t.texture.mipmapsAutoUpdate = i === N - 1; m.uniforms.mode.value = i; m.uniforms.part.value = k; renderer.setRenderTarget(t, i); renderer.render(s, c); } renderer.setRenderTarget(old); tri.dispose(); m.dispose(); R.tStone.value = a.texture; R.tStoneN.value = b.texture;

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { KERB } from '../ground.js';
 import { Grid } from '../streets.js';
 import { R, REACH, ROAD, PAVE, RoadMap, styles } from './map.js';
-import { bakeStone } from './stone.js';
+import { layStone } from './stone.js';
 import { paintMat } from './shade.js';
 import { markings, sections } from './paint.js';
 import { Decals } from './decals.js';
@@ -16,7 +16,7 @@ import { openBays } from '../parking.js';
 /** Everything painted, laid and set into the streets. What serves the whole city is made once; the rest comes and goes with the cells. */
 export class Roads {
   constructor(ground, { renderer, camera, finish, streets: S, props, sp, T, scene }) {
-    R.tN.value = T.noise; bakeStone(renderer); this.s = S; this.g = ground; const style = this.style = styles(S), cross = this.cross = new Grid(32), sg = this.halts = new Grid(48), decals = this.decals = new Decals(scene, S, { cross, height: KERB }); decals.bake(); this.sections = S.sec = sections(S, sp); this.paintMat = paintMat(T); if (S.parking?.mPaint) S.parking.mPaint.visible = false; // rows of parked cars get their blue, green or white lines here
+    R.tN.value = T.noise; this.stones = layStone(renderer); this.s = S; this.g = ground; const style = this.style = styles(S), cross = this.cross = new Grid(32), sg = this.halts = new Grid(48), decals = this.decals = new Decals(scene, S, { cross, height: KERB }); decals.bake(); this.sections = S.sec = sections(S, sp); this.paintMat = paintMat(T); if (S.parking?.mPaint) S.parking.mPaint.visible = false; // rows of parked cars get their blue, green or white lines here
     S.wear = (x, z, surf = S.surface(x, z)) => {
       if (surf !== 0 && surf !== 1) return null;
       const g = S.nearest(x, z, 18); if (!g || g.d > S.w[g.e] / 2 + REACH) return null;
