@@ -1,3 +1,4 @@
+import { district, revenue } from './district.js';
 // Save only choices and checkpoints. Scripts, characters and city geometry stay out of storage.
 export const contacts = {
   crema: ['Crema Alta', 'Café memberships', 'Mara', 'gracia', '#ffbc77'],
@@ -15,6 +16,7 @@ const clip = (n, max, fallback = 0) => Number.isFinite(n) ? Math.min(max, Math.m
 const fresh = () => ({ done: 0, trust: 0, shifts: 0, job: null });
 export function read(raw) {
   const s = {
+    ...district(raw),
     intro: clip(raw?.intro, 3), active: !!raw?.active, actor: raw?.actor === 1 ? 1 : 0,
     euros: clip(raw?.euros, 99999999, 28), home: clip(raw?.home, 2), tracks: {},
     focus: Object.hasOwn(contacts, raw?.focus) ? raw.focus : null,
@@ -39,6 +41,7 @@ export function read(raw) {
   }
   if (!s.tracks[s.focus]?.job || s.intro !== 3) s.focus = null;
   if (s.focus || s.intro !== 3) s.visiting = false;
+  if (s.focus || s.visiting || s.intro !== 3 || s.cell) s.shop = null;
   return s;
 }
 export function chapter(track, route) {
@@ -51,6 +54,7 @@ export function launch(s, id, route, shift = false) {
     heat: 0, misses: 0, path: 0, extra: 0, cargo: false,
   };
   s.focus = id;
+  s.shop = null;
   s.visiting = false;
   if (s.rested && !t.job.restBonus && chapter(t, route).steps.slice(t.job.step).some(step => step.limit || step.variants?.some(v => v.limit))) {
     const bonus = 30 * (s.home + 1);
@@ -111,7 +115,7 @@ export function advance(s, route, choice) {
   if (j.shift) t.shifts++;
   else t.done++;
   // Established businesses pay a dividend for finishing work on another street.
-  const dividend = Object.values(s.tracks).reduce((n, other) =>
+  const dividend = revenue(s) + Object.values(s.tracks).reduce((n, other) =>
     n + (other !== t && other.done >= 3 ? 5 * (other.done - 2) : 0), 0);
   const paid = book.pay + j.tip + dividend + (t.trust >= 60 && !j.shift ? 15 : 0);
   s.euros = Math.min(99999999, s.euros + paid);

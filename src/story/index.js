@@ -1,3 +1,5 @@
+import { places, outfit, leadNames as leads, revenue } from './district.js';
+import { cityGuide, counter, enterShop } from './shops.js';
 import { on } from '../play/bus.js';
 import { PEOPLE } from '../together/people.js';
 import { contacts, homes, read, chapter, launch, current, miss, advance, buyHome } from './progress.js';
@@ -9,7 +11,6 @@ const scripts = {
   crema: () => import('./crema.js'), mesa: () => import('./mesa.js'),
   vuelta: () => import('./vuelta.js'), sal: () => import('./sal.js'), alba: () => import('./alba.js'),
 };
-const leads = ['Karl', 'Jinny'];
 const outfits = ['', 'Evening jacket', 'Casual stripes'];
 const travel = { foot: 'Walk up to the marker with Z', ride: 'Use Z to get on a bike', drive: 'Press N for your car' };
 const homePlaces = [20, 14, 9];
@@ -48,7 +49,8 @@ export class Story {
       if (e.key === 'Escape' || e.key === '0' || e.code === 'Digit0' || e.code === 'Numpad0') {
         e.preventDefault();
         if (!e.repeat) this.close();
-      } else if (/^[1-9]$/.test(e.key) && !e.repeat) this.buttons[Number(e.key) - 1]?.click();
+      } else if (e.key === '-' && !e.repeat) this.buttons[9]?.click();
+      else if (/^[1-9]$/.test(e.key) && !e.repeat) this.buttons[Number(e.key) - 1]?.click();
     }, true);
     on('gotaway', () => this.pursuit(false));
     on('busted', () => this.pursuit(true));
@@ -59,6 +61,10 @@ export class Story {
   get job() { return this.track?.job; }
   get step() {
     if (this.s.intro === 2) return hostel;
+    if (this.s.shop) {
+      const [name, place] = places[this.s.shop];
+      return { name, place, shop: this.s.shop, mode: 'foot' };
+    }
     if (this.s.visiting) return { name: homes[this.s.home][0], place: homePlaces[this.s.home], mode: 'foot' };
     return this.job && this.route && !this.job.heat ? current(this.track, this.route) : null;
   }
@@ -70,11 +76,14 @@ export class Story {
     this.s.resume = { x: Math.round(x), z: Math.round(z), yaw: Math.round(yaw * 180 / Math.PI) };
   }
   save() { this.remember(); this.p.ui.save(); }
-  wear() {
+  wear(preview) {
     const actor = this.s.actor, style = this.job?.style;
     const person = PEOPLE.find(p => p.id === (actor ? 'fp2' : 'm12'));
-    const top = style === 1 ? ['jacket', 7] : style === 2 ? ['stripes', 5] : person.top;
-    this.p.wardrobe.costume(this.s.active ? { ...person, person: person.id, top } : null);
+    const fit = outfit(this.s,preview);
+    const top = style === 1 ? ['jacket', 7] : style === 2 ? ['stripes', 5] : fit.top;
+    const training = this.s.closets[actor];
+    this.p.walk.foot.condition = this.s.active ? { ring: training.ring, ferro: training.ferro, actor } : null;
+    this.p.wardrobe.costume(this.s.active ? { ...person, ...fit, person: person.id, top } : null);
   }
   async restore() {
     if (!this.s.active) return;
@@ -156,20 +165,23 @@ export class Story {
     let line = s.intro < 2 ? 'One-way ticket' : 'Story journal';
     if (!s.active && s.intro) line = 'Resume story';
     if (s.active && this.street.step) {
-      line = ready ? 'Meet ' + this.street.step.name : this.street.status;
+      line = ready ? (s.shop ? 'Enter ' : 'Meet ') + this.street.step.name : this.street.status;
       if (job?.seconds != null) line = clock(job.seconds * (s.actor ? 1.2 : 1)) + '  ' + line;
       if (this.step.dress && job.style !== this.step.dress) line += ' · Change outfit';
     }
+    const nearby = s.active && !this.street.step && !s.cell && this.street.nearShop();
+    if (nearby) line = 'Enter ' + places[nearby][0];
     if (job?.heat) line = 'Lose the police';
     if (job?.cargo) line += ' · Carrying';
     const [title, detail] = button.lastChild.children;
     if (title.textContent !== headline) title.textContent = headline;
     if (detail.textContent !== line) detail.textContent = line;
-    button.classList.toggle('ready', !!ready);
+    button.classList.toggle('ready', !!ready || !!nearby);
   }
   close() {
     if (!this.dialog.open) return;
     this.serial++;
+    if (this.trying) { this.trying = false; this.wear(); }
     this.dialog.close();
     this.dialog.replaceChildren();
     this.p.A.sleep(false);
@@ -186,7 +198,8 @@ export class Story {
       p.A.sleep(true);
       d.showModal();
     }
-    d.classList.remove('dawn');
+    if (this.trying) { this.trying = false; this.wear(); }
+    d.classList.remove('dawn','fitting');
     d.replaceChildren();
     d.style.setProperty('--tone', contacts[id]?.[4] || '#ffcc6d');
     const page = el(d, 'article');
@@ -206,14 +219,14 @@ export class Story {
     if (copy) el(body, 'p', copy);
     this.choices = el(body, 'div', '', 'story-choices');
     this.buttons = [];
-    el(page, 'footer', '1–9   Choose     /     0   Journal     /     Esc   City');
+    el(page, 'footer', '1–9 or −   Choose     /     0   Journal     /     Esc   City');
     d.scrollTop = 0;
   }
   action(title, run, note = '', color) {
     const b = el(this.choices, 'button');
     if (color) b.style.setProperty('--line', color);
     this.buttons.push(b);
-    el(b, 'kbd', this.buttons.length.toString().padStart(2, '0'));
+    el(b, 'kbd', this.buttons.length === 10 ? '−' : this.buttons.length.toString().padStart(2, '0'));
     const label = el(b, 'span');
     el(label, 'b', title);
     if (note) el(label, 'small', note);
@@ -242,9 +255,12 @@ export class Story {
         this.sync();
         return this.board(true);
       }
+      if (s.shop) return counter(this);
       if (s.visiting) return this.rest();
       return this.talk();
     }
+    const nearby = !this.street.step && this.street.nearShop();
+    if (nearby) return enterShop(this, nearby);
     this.board();
   }
   arrival() {
@@ -258,7 +274,7 @@ export class Story {
         this.wear();
         this.save();
         this.arrival();
-      }, actor ? 'Extra time on the clock' : 'A bonus for a clean getaway');
+      }, actor ? 'Extra time on the clock' : 'A bonus for a clean getaway').classList.add(actor ? 'pick-jinny' : 'pick-karl');
       this.action('Stay in free roam', () => this.close());
       return;
     }
@@ -282,20 +298,23 @@ export class Story {
   }
   board(first = false) {
     const { s, job } = this;
-    const copy = s.visiting ? 'Come home on foot. Press 0 at the door to rest together before the next job.' : first ? 'At the hostel Mara deals five business cards across the breakfast table. Oriol needs a full terrace. Teo and Inés speak in whispers. Fatima circles a number in red. Pick a contact. You can come back to the others.'
+    const copy = s.shop ? 'Visit ' + places[s.shop][0] + ' on foot. Press 0 near the door to go in. Your other jobs are paused.' : s.visiting ? 'Come home on foot. Press 0 at the door to rest together before the next job.' : first ? 'At the hostel Mara deals five business cards across the breakfast table. Oriol needs a full terrace. Teo and Inés speak in whispers. Fatima circles a number in red. Pick a contact. You can come back to the others.'
       : s.intro === 2 ? 'Follow the gold flag west. Stop at the hostel on foot and press 0 to meet the neighbours.'
       : job ? 'Switch streets whenever you like. Your other jobs wait exactly where you left them.'
       : 'Choose a contact. Every street has five chapters and a regular shift. Your wallet belongs to both of you.';
     this.view('Barcelona   /   ' + homes[s.home][0], first ? 'Five people, one night' : 'The notebook', copy, s.focus);
     if (this.street.step) {
       const step = this.step;
-      this.action(this.street.status || 'Meet ' + step.name, () => {
+      this.action(this.street.status || (s.shop ? 'Enter ' : 'Meet ') + step.name, () => {
         if (!this.street.status) return this.open();
         this.street.track();
         this.close();
       }, locationName(step.place) + ' · ' + (travel[step.mode] || 'Arrive any way you like') + ' · 0 to interact');
       if (step.dress) this.dress();
+      if (s.shop) this.action('Cancel directions', () => { s.shop = null; this.sync(); this.board(); });
     }
+    if (s.intro === 3) this.action('Shops & training', () => cityGuide(this),
+      'Clothes, hair, gyms & property   ·   +€' + revenue(s) + ' per job', '#96e0cb');
     if (s.intro === 3) for (const [id, [title, trade, person, , tone]] of Object.entries(contacts)) {
       const t = s.tracks[id];
       const status = t.job ? (id === s.focus ? 'Active' : 'Resume') : t.done === 5 ? 'Complete' : person;
@@ -450,6 +469,7 @@ export class Story {
     this.view('Home   /   €' + s.euros, homes[s.home][0], homes[s.home][2], null, ['rambla', 'born', 'vila'][s.home]);
     if (s.intro === 3 && !s.rested) this.action('Head home · ' + locationName(homePlaces[s.home]), () => {
       s.focus = null;
+      s.shop = null;
       s.visiting = true;
       this.wear();
       this.sync();

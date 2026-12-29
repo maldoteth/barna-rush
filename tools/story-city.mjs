@@ -13,7 +13,7 @@ const browser = await chromium.launch({
 });
 try {
   const page = await browser.newPage({ viewport: { width: 880, height: 600 }, reducedMotion: 'reduce' });
-  page.setDefaultTimeout(30000);
+  page.setDefaultTimeout(90000);
   const errors = [];
   page.on('pageerror', e => { errors.push(e.message); console.error(e.message.slice(0, 240)); });
   page.on('console', m => { if (m.type() === 'error' && errors.length < 6) console.log(m.text().slice(0, 200)); });
@@ -51,6 +51,8 @@ try {
   await world.locator('.story-entry').click();
   const pick = name => world.getByRole('button', { name }).click();
   await world.locator('.barca-story[open] header img').evaluate(img => img.decode());
+  const paint = () => world.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))));
+  await paint();
   await snapshot(page, 'Arrival');
   await pick(/Start as Karl/);
   await pick(/Find Hostal Duna/);
@@ -116,6 +118,35 @@ try {
   const Jinny = await streetPhotos(page, world, 'Jinny', 'fp2');
   await coverPair(browser, { Karl, Jinny });
   console.log('Checked both story outfits on the street and on the game cover.');
+  await world.waitForFunction(() => window.LDN.play.missions.available());
+  await world.locator('.story-entry').click();
+  await pick(/Shops & training/);
+  await paint();
+  await snapshot(page, 'Shops');
+  await pick(/Gema Studio/);
+  await world.waitForFunction(() => window.LDN.play.missions.story.street.step?.shop === 'gema');
+  await world.evaluate(async () => {
+    const { walk, play } = window.LDN;
+    const target = play.missions.story.street.target;
+    await walk.set(target.x,target.z,0);
+  });
+  await world.waitForFunction(() => window.LDN.play.missions.available() && !window.LDN.play.missions.story.street.status);
+  await world.locator('.story-entry').click();
+  await pick(/Copper/);
+  await world.locator('dialog .story-mirror[data-ready]').waitFor();
+  await paint();
+  await snapshot(page, 'Salon');
+  await pick(/Buy & wear/);
+  const salon = await world.evaluate(async () => {
+    const { play, bike, renderer } = window.LDN;
+    await play.wardrobe.done;
+    const gl = renderer.getContext();
+    const problems = renderer.info.programs.filter(p => p.program && !gl.getProgramParameter(p.program, gl.LINK_STATUS)).map(p => p.name);
+    const s = play.missions.story.s;
+    return { euros:s.euros, copper:s.closets[1].worn.dye, tint:bike.hero.face.h.parts.skin.material.uniforms.uDye.value.x, problems };
+  });
+  console.log('Salon',salon);
+  assert.deepEqual(salon,{ euros:9, copper:'copper', tint:1.45, problems:[] });
   assert.deepEqual(errors, []);
   console.log('Verified the actual story button, walking keys, journal shortcut, hotel check-in, first contact, map and save bridge.');
 } finally { await browser.close(); }

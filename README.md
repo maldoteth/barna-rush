@@ -10,6 +10,17 @@ In the street, press **0** or choose **Story** in the missions panel. Start as K
 
 Choose a contact in the notebook. Each has five chapters and a repeatable shift. Switch contacts to pause a job at its current stop. The couple share one wallet. Choose **Home & free roam** to move house, take a break or return to your original character.
 
+### Shops, training and ownership
+
+After checking in, press **0** and choose **Shops & training**. Pick a business for directions. Arrive on foot and press **0** within twelve metres of its marker. Each service opens at the street marker.
+
+* Visit Tall Barbers at MACBA or Gema Studio in Gràcia for a cut or colour. Try frames at Llum Òptica near Arc de Triomf.
+* Find clothes at Fil de Nit in El Born or Drap Atelier on Diagonal. Dos Passos sells shoes on La Rambla. Try a look before paying and switch back for free in **My wardrobe**.
+* Train at Club Llevant by Barceloneta beach for longer sprints or at Ferro Yard in Poblenou for faster recovery. Hit the green band three times. Only completed sessions cost money.
+* Buy any of the ten locations, including Lluna Gelat at Port Olímpic and Hotel Claror at Plaça d’Espanya. Both partners earn a share on every finished job. Expansion doubles that location’s payout. Owners get a quarter off its stock.
+
+Karl and Jinny keep separate clothes, hair and training levels. Leaving Story restores your free-roam look. Choose a paused contact again to resume the job.
+
 The story includes adult themes, fictional crime, drug dealing and off-screen escort work. Free roam remains available without starting the story.
 
 Explore the six locations in **Postcards for two** to read Karl and Jinny’s notes. Select a missing postcard to get directions. The collection stays in your notebook and earns €75 when complete.

@@ -1,3 +1,6 @@
+import { places, stock, price, directions, transact, revenue, change, outfit } from '../src/story/district.js';
+import { wearable } from '../src/together/people.js';
+import { gait } from '../src/play/gait.js';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
@@ -272,4 +275,88 @@ test('postcard discoveries require a street visit and only pay once across reloa
     assert.equal(discover(s, card), undefined);
   }
   assert.equal(s.euros, 103);
+});
+
+test('only buy at the correct shop with enough cash and keep the preview separate', () => {
+  const s = start();
+  assert.ok(directions(s,'tall'));
+  assert.equal(outfit(s,'taper').cutStyle, 1);
+  assert.equal(outfit(s).cutStyle, 0);
+  assert.ok(!transact(s,'tall','taper',false));
+  assert.ok(!transact(s,'tall','copper',true));
+  assert.ok(!transact(s,'tall','property',true));
+  assert.equal(s.euros,28);
+  assert.ok(transact(s,'tall','taper',true));
+  assert.ok(transact(s,'tall','taper',true));
+  assert.equal(s.euros,18);
+  const r = restore(s);
+  assert.equal(r.shop,'tall');
+  assert.equal(outfit(r).cutStyle,1);
+  assert.ok(change(r,'cut',null));
+  assert.equal(price(r,'taper'),0);
+  r.actor = 1;
+  assert.ok(!change(r,'cut','taper'));
+  assert.equal(price(r,'taper'),10);
+});
+
+test('both partners can equip every stocked item, change back and train independently', () => {
+  let s = start();
+  s.euros = 5000;
+  for (const actor of [0,1]) {
+    s.actor = actor;
+    assert.equal(s.closets[actor].ring,0);
+    for (const [key,[shop,slot,,,value]] of Object.entries(stock)) {
+      assert.ok(STARTS[places[shop][1]]);
+      assert.ok(directions(s,shop));
+      assert.ok(transact(s,shop,key,true));
+      s = restore(s);
+      assert.deepEqual(outfit(s)[slot === 'cut' ? 'cutStyle' : slot],value);
+      if (Array.isArray(value)) assert.ok(wearable(slot,value));
+      assert.ok(change(s,slot,null));
+    }
+    for (const id of ['ring','ferro']) {
+      assert.ok(directions(s,id));
+      for (let i=0;i<3;i++) assert.ok(transact(s,id,'train',true));
+      assert.ok(!transact(s,id,'train',true));
+    }
+  }
+  assert.ok(JSON.stringify(s).length < 4096);
+  assert.equal(restore(s).closets[0].ferro,3);
+});
+
+test('a deed changes the price and pays once per completed job after a reload', () => {
+  let s = start();
+  launch(s,'crema',routes.crema);
+  s.euros = 300;
+  assert.ok(directions(s,'tall'));
+  assert.equal(s.focus,null);
+  assert.ok(s.tracks.crema.job);
+  assert.ok(transact(s,'tall','property',true));
+  assert.equal(price(s,'taper'),8);
+  assert.ok(transact(s,'tall','property',true));
+  assert.ok(!transact(s,'tall','property',true));
+  s = restore(s);
+  assert.equal(revenue(s),24);
+  launch(s,'crema',routes.crema);
+  assert.equal(s.shop,null);
+  let result;
+  for (let i=0;i<2;i++) {
+    const step = current(s.tracks.crema,routes.crema);
+    result = advance(s,routes.crema,step.options.find(o => !o.retry && !o.cost));
+  }
+  assert.ok(result.complete);
+  assert.equal(result.dividend,24);
+  assert.equal(revenue(read({ deeds: { tall: 800, junk: 5, fil: -1 }, shop: 'constructor' })),24);
+});
+
+test('lead motion remains finite at rest, in turns and across the sprint cycle', () => {
+  for (const v of [0,1.4,4,6.1]) for (const actor of [0,1]) {
+    for (let i=0;i<24;i++) {
+      const o = { actor, t: 1+i/24, cycle: i/24, spin: .7, turn: .4, puff: .6, v };
+      const p = gait(o);
+      for (const q of [p.hips,p.chest,p.head]) assert.ok(Math.abs(q.length() - 1) < 1e-4);
+      assert.ok([...p.hip.toArray(),...p.handL.p.toArray(),...p.handR.p.toArray(),...p.face.look].every(Number.isFinite));
+    }
+  }
+  assert.notDeepEqual(gait({ actor: 0, t: 2 }).face,gait({ actor: 1, t: 2 }).face);
 });

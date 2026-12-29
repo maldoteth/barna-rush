@@ -100,13 +100,37 @@ function rolled(s, f, joint) {
   return plant(s, { ...f, lift: lerp(f.lift, b, behind) });
 }
 /** The pose of a draft. turn -1..1 to the right; puff 0..1 out of breath; push: how fast she gains speed, bend: how fast she turns to the right, both in metres a second each second */
-export function finish(D, { turn = 0, puff = 0, push = 0, bend = 0 } = {}) {
+export function finish(D, { actor, cycle = 0, spin = 0, turn = 0, puff = 0, push = 0, bend = 0 } = {}) {
   const { t, a, body: B, cut } = D, fast = S(3.4, 6, a), still = 1 - D.k, P = {}, air = D.air ? .3 : 1, breath = Math.sin(t * (1.5 + puff * 4.2)), sway = still * Math.sin(t * .37 + Math.sin(t * .13) * 2) * .02;
   const lean = E(-clamp(push / G * .43, -.2, .27) * air, 0, -clamp(bend / G * .5, -.3, .3) * air); P.hips = lean.clone().multiply(turned(B, 3)); P.chest = lean.clone().multiply(E(-.1 * puff * still + breath * (.006 + .028 * puff), -turn * .1, 0)).multiply(turned(B, 6)); P.head = lean.clone().slerp(new THREE.Quaternion(), .75).multiply(E(-.02 - .05 * puff * still, -turn * .3, 0)).multiply(turned(B, 9, .7));
-  P.hip = V(B[0] + sway, B[1] - Math.abs(sway) * .1, B[2]).applyQuaternion(new THREE.Quaternion().slerp(lean, .42)).add(HIP.clone().applyQuaternion(P.hips));
-  const between = P.hips.clone().slerp(P.chest, .5), chest = R('spine').clone().sub(R('hips')).applyQuaternion(P.hips).add(R('chest').clone().sub(R('spine')).applyQuaternion(between)).add(P.hip), back = V(0, 0, 1).applyQuaternion(P.chest), wide = .02 + (cut ? .05 : 0), grip = mixGrip(RELAX, FIST, lerp(.12, .42, S(2, 4, a)));
+  // Keep the recorded foot contacts. Shoulders follow the planted leg with a
+  // slight delay and the eyes lead the chin into a turn.
+  const lead = actor === 0 || actor === 1, j = actor === 1;
+  let glide = 0, glance = 0, settle = 0;
+  if (lead) {
+    const phase = cycle * 2 * Math.PI, drive = air * D.k;
+    const roll = Math.sin(phase) * drive, follow = Math.sin(phase - .38) * drive;
+    const steer = clamp(spin / 3, -1, 1), time = t * (j ? .88 : .71) + (j ? 2 : 0);
+    settle = Math.sin(time + .34 * Math.sin(time * .57)) * still;
+    glance = Math.tanh(Math.sin(time * 1.39) * 5) * still * .067;
+    glide = (j ? .009 : .006) * roll + settle * .011;
+    P.hips.multiply(E(0, roll * .027, -.019 * settle - .016 * roll));
+    P.chest.multiply(E(-.012 * fast, follow * (j ? -.039 : -.055) - steer * .045, .023 * settle + .021 * follow));
+    P.head.multiply(E(.042 + .011 * breath + .01 * Math.cos(2 * phase) * drive,
+      glance * .55 - .085 * steer, (j ? .025 : -.013) * still - .016 * follow));
+  }
+  P.hip = V(B[0] + sway + glide, B[1] - Math.abs(sway) * .1, B[2]).applyQuaternion(new THREE.Quaternion().slerp(lean, .42)).add(HIP.clone().applyQuaternion(P.hips));
+  const between = P.hips.clone().slerp(P.chest, .5), chest = R('spine').clone().sub(R('hips')).applyQuaternion(P.hips).add(R('chest').clone().sub(R('spine')).applyQuaternion(between)).add(P.hip), back = V(0, 0, 1).applyQuaternion(P.chest), wide = .02 + (cut ? .05 : 0) + (lead ? .009 * breath * still : 0), grip = mixGrip(RELAX, FIST, lerp(lead ? .16 + .045 * settle : .12, lead ? .56 : .42, S(2, 4, a)));
   for (const s of LR) { const H = SIDE[s], m = side(s), i = s === 'L' ? 12 : 18, at = R('arm' + s).clone().sub(R('chest')).applyQuaternion(P.chest).add(chest), up = V(B[i] + m * wide, B[i + 1], B[i + 2]).normalize().applyQuaternion(P.chest).multiplyScalar(H.la), fore = V(B[i + 3] + m * wide * .6, B[i + 4], B[i + 5]).normalize().applyQuaternion(P.chest).multiplyScalar(H.lf), elbow = at.clone().add(up), hand = elbow.clone().add(fore); P['hand' + s] = { p: hand, q: null, pole: elbow.sub(at.lerp(hand, .5)).addScaledVector(back, .02), grip, lift: Math.max(0, breath) * .07 * puff }; P['foot' + s] = rolled(s, D.feet[s], R('thigh' + s).clone().sub(R('hips')).applyQuaternion(P.hips).add(P.hip)); }
-  P.face = { blink: Math.max(.02, blink(t)), smile: lerp(.24, .05, fast), brow: 0, squint: .12 + .2 * fast, open: clamp(puff * (.7 + .3 * breath) + fast * .3, 0, .8), look: [turn * .2, 0] }; const drop = D.air ? S(0, .1, D.air) * clamp(-D.vy * .006, -.012, .018) : 0; P.bag = { y: clamp(D.bag * .5 + drop, -.018, .022), tilt: clamp(D.bag * 1.6 + drop * 2, -.06, .06) }; return P;
+  P.face = { blink: Math.max(.02, blink(t)), smile: lerp(.24, .05, fast), brow: 0, squint: .12 + .2 * fast, open: clamp(puff * (.7 + .3 * breath) + fast * .3, 0, .8), look: [turn * .2, 0] };
+  if (lead) {
+    const eyes = clamp(turn * .21 + spin * .039, -.38, .38);
+    P.face.look = [eyes + glance, .024 + .012 * Math.sin(t * .93)];
+    P.face.smile = lerp((j ? .29 : .17) + .075 * settle, .045, Math.max(fast, puff));
+    P.face.brow = .04 + .085 * Math.max(0, settle) + .04 * Math.abs(eyes);
+    P.face.squint = .065 + .18 * fast + .05 * puff;
+  }
+  const drop = D.air ? S(0, .1, D.air) * clamp(-D.vy * .006, -.012, .018) : 0; P.bag = { y: clamp(D.bag * .5 + drop, -.018, .022), tilt: clamp(D.bag * 1.6 + drop * 2, -.06, .06) }; return P;
 }
 /** Both at once, for whoever stands on even ground: a pose for solve(). */
 export const gait = (o = {}) => finish(draft(o), o);

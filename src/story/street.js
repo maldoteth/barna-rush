@@ -1,3 +1,4 @@
+import { places } from './district.js';
 import { Vector3 } from 'three';
 import { project } from '../city.js';
 import { STARTS } from '../places.js';
@@ -31,6 +32,7 @@ export class Street {
     this.pin.hidden = true;
     play.ui.root.append(this.pin);
     this.screen = new Vector3();
+    this.doors = new Map();
   }
   get pos() {
     return this.play.mode() === 'foot' ? this.play.walk.foot.pos : this.play.bike.pos;
@@ -44,7 +46,23 @@ export class Street {
     this.tail = 0;
     this.previous = null;
   }
+  nearShop() {
+    if (this.play.mode() !== 'foot') return null;
+    for (const [id,p] of this.doors) if (gap(this.pos,p) <= 12) return id;
+    return null;
+  }
+  door(id) {
+    if (!this.doors.has(id)) this.doors.set(id, position(this.play.streets,places[id][1],true));
+    return this.doors.get(id);
+  }
   properties(state, home) {
+    if (!state) this.doors.clear();
+    for (const [id,[name,,type]] of Object.entries(places)) {
+      const key = 'venue-' + id;
+      if (!state) { this.gps.remove(key); continue; }
+      const { x,z } = this.door(id);
+      this.gps.add({ id: key, x,z, label: name + ' · ' + type, icon: state.deeds[id] ? 'deed' : 'venue' });
+    }
     const mark = (id, place, label, icon, visible) => {
       if (!visible) return this.gps.remove(id);
       const [, lat, lon] = STARTS[place], [x, z] = project(lat, lon);
@@ -59,7 +77,7 @@ export class Street {
     this.clear();
     if (!step) return;
     this.step = step;
-    this.target = position(this.play.streets, step.place, !!step.age);
+    this.target = step.shop ? this.door(step.shop) : position(this.play.streets, step.place, !!step.age);
     const q = this.target;
     this.gps.add({ id: 'story-contact', x: q.x, z: q.z, label: step.name, icon: 'goal', edge: true,
       live: step.tail ? () => [this.person?.x ?? q.x, this.person?.z ?? q.z] : undefined });
@@ -109,7 +127,7 @@ export class Street {
     const step = this.step, mode = this.play.mode();
     const d = gap(this.pos, this.person || this.target);
     const direction = step.name + ' · ' + (d < 950 ? Math.ceil(d) + ' m' : (d / 1000).toFixed(1) + ' km');
-    if (d > (step.age ? 7 : 20)) {
+    if (d > (step.shop ? 12 : step.age ? 7 : 20)) {
       if (step.tail && this.tail < 4 && d < 14 && mode === 'foot') return 'Follow Biel · ' + Math.ceil(4 - this.tail) + ' s';
       return direction;
     }

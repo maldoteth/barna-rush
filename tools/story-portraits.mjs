@@ -3,7 +3,8 @@
 import { strict as assert } from 'node:assert';
 import { build } from 'vite';
 import { resolve, sep } from 'node:path';
-import { existsSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
+import sharp from 'sharp';
 
 const jpeg = name => ({ path: 'story-views/' + name + '.jpg', type: 'jpeg', quality: 94 });
 
@@ -59,28 +60,57 @@ export async function streetPhotos(page, world, name, id) {
   const hidden = await world.addStyleTag({ content: '#ui, .story-pin { visibility: hidden !important }' });
   try {
     await world.evaluate(() => {
-      const { hold, walk, step } = window.LDN;
+      const { hold, walk, step, finish } = window.LDN;
+      finish.resize(1100,750,0,880,600);
       hold(true);
       walk.foot.view = true;
       step(.75);
     });
     for (const portrait of [false, true]) {
-      await world.evaluate(portrait => {
+      const frame = await world.evaluate(portrait => {
         const { bike, walk, camera, scene, finish, sky, renderer } = window.LDN;
         const hero = bike.hero;
         hero.eyes(false);
         hero.show(true);
-        const p = hero.root.position, a = walk.foot.yaw + (portrait ? .28 : -.24);
-        const dist = portrait ? 1.55 : 3.5;
-        camera.position.set(p.x + Math.sin(a) * dist, p.y + (portrait ? 1.58 : 1.05), p.z - Math.cos(a) * dist);
+        const p = hero.root.position, a = walk.foot.yaw + (portrait ? .14 : -.24);
+        const dist = portrait ? 1.3 : 3.5;
+        camera.position.set(p.x + Math.sin(a) * dist, p.y + (portrait ? 1.55 : 1.05), p.z - Math.cos(a) * dist);
         camera.fov = portrait ? 28 : 35;
         camera.updateProjectionMatrix();
-        camera.lookAt(p.x, p.y + (portrait ? 1.45 : .89), p.z);
+        camera.lookAt(p.x, p.y + (portrait ? 1.51 : .89), p.z);
         camera.updateMatrixWorld();
         renderer.info.reset();
-        finish.render(scene, camera, sky.exposure);
+        finish.blank = true;
+        for (let i=0;i<3;i++) finish.render(scene, camera, sky.exposure);
+        return renderer.domElement.toDataURL('image/jpeg',.97).split(',')[1];
       }, portrait);
-      await page.screenshot(jpeg(name + (portrait ? '-close' : '-street')));
+      writeFileSync(jpeg(name + (portrait ? '-close' : '-street')).path, Buffer.from(frame,'base64'));
+    }
+    const frames = [];
+    for (let i=0;i<10;i++) {
+      const frame = await world.evaluate(first => {
+        const { bike, walk, step, camera, scene, finish, sky, renderer, K } = window.LDN;
+        if (first) finish.resize(660,450,0,880,600);
+        K.go = true;
+        try { step(first ? .56 : .1); }
+        finally { K.go = false; }
+        const p = bike.hero.root.position, a = walk.foot.yaw - .92;
+        camera.position.set(p.x + Math.sin(a)*3.65, p.y + 1.04, p.z - Math.cos(a)*3.65);
+        camera.fov = 34;
+        camera.updateProjectionMatrix();
+        camera.lookAt(p.x,p.y+.91,p.z);
+        camera.updateMatrixWorld();
+        finish.blank = true;
+        finish.render(scene,camera,sky.exposure);
+        return { image: renderer.domElement.toDataURL('image/jpeg',.94).split(',')[1], speed: walk.foot.v };
+      }, i === 0);
+      if (i === 0) console.log(name, 'walk speed',frame.speed);
+      frames.push(await sharp(Buffer.from(frame.image,'base64')).resize(440,300).removeAlpha().raw().toBuffer());
+    }
+    const raw = { width:440, height:300*frames.length, channels:3, pageHeight:300 };
+    await sharp(Buffer.concat(frames),{ raw }).webp({ loop:0, quality:88, delay:frames.map(() => 100) }).toFile('story-views/'+name+'-walk.webp');
+    if (name === 'Jinny') {
+      await world.evaluate(() => window.LDN.finish.resize(880,600,0,880,600));
     }
   } finally {
     await hidden.evaluate(node => node.remove());

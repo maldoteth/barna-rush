@@ -52,6 +52,34 @@ let waterMirror, port, firsts, cells, horizon, farGround, workingPort, press, mo
 const I = { steer: 0, go: false, brake: false, brakeHeld: 0, sprint: false, skid: false, hop: false, back: false, looking: false }, K = {}, analog = { steer: 0 };
 
 const A = {
+  // A single frame of the fitted player, using the current city and lighting.
+  // Never start a second render loop or leave the play camera in portrait mode.
+  portrait(out, close) {
+    const hero = bike.hero, p = hero.root.position, lens = camera.clone();
+    const a = walk.foot.yaw + (close ? .14 : -.24), dist = close ? 1.3 : 3.52;
+    const was = hero.root.visible, first = !walk.foot.view;
+    try {
+      hero.eyes(false);
+      hero.show(true);
+      lens.position.set(p.x + Math.sin(a) * dist, p.y + (close ? 1.57 : 1.08), p.z - Math.cos(a) * dist);
+      lens.fov = close ? 27 : 35;
+      lens.near = dist - (close ? .47 : .74);
+      lens.updateProjectionMatrix();
+      lens.lookAt(p.x, p.y + (close ? 1.51 : .9), p.z);
+      lens.updateMatrixWorld();
+      finish.blank = true;
+      finish.render(scene,lens,sky.exposure);
+      const source = renderer.domElement;
+      out.width = source.width;
+      out.height = source.height;
+      out.getContext('2d').drawImage(source,0,0);
+      out.dataset.ready = 'true';
+    } finally {
+      finish.blank = true;
+      hero.eyes(first);
+      hero.show(was);
+    }
+  },
   map() { mode === 'aloft' ? A.resume() : mode === 'ride' && rise(); }, pause(tab) { if (mode === 'photo') photo(false); if (mode === 'ride' || mode === 'docked') { back = mode; mode = 'pause'; ui.riding(false); ui.receipt(null); root.classList.remove('bare'); ui.open(typeof tab === 'string' ? tab : undefined); } }, resume() { if (mode === 'pause') { mode = back; ui.close(); if (back === 'docked') ui.receipt(game.receipt); else ui.riding(true); canvas.focus(); } else if (mode === 'aloft') descend(); },
   land(x, z, yaw) { const g = (yaw !== undefined && streets.nearest(x, z, 70, 5, yaw * Math.PI / 180)) || streets.nearest(x, z, 260, 6) || streets.nearest(x, z, 600, 7); if (!g) return; put(g, yaw); descend(); window.LDN?.together?.arrive(); }, weather() { sky.change(ui.saved.time, +ui.saved.rain); ui.moment?.show(); }, when(k) { play.day.choose(k); ui.moment?.show(); }, traffic(k) { traffic.density = +k * q.cars; if (!+k) traffic.clear(); }, quality(k) { change = null; const best = LITE ? 'low' : 'high', start = mode === 'load' && Q[ui.saved.pace] ? ui.saved.pace : best; quality(k !== 'auto' ? k : start); /* what this computer managed last time, so that nothing changes in the first flight */ auto = k === 'auto'; pace.top = k === 'auto' ? { low: 1, medium: 1, high: 2 }[best] : finish.level; pace.reset(); pace.tried = pace.stay = false; }, volume(v) { sound.volume(v); }, blur(on) { finish.streaks = !!+on; }, dockCount: () => props.docks.length, photo(on) { photo(on); }, snap() { if (mode === 'photo') want = true; },
   /** quiet: nobody sees that street now; it is built while she is elsewhere. */

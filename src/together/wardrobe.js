@@ -7,7 +7,14 @@ export class Wardrobe {
   // Story costumes are temporary. Keep the player's saved appearance and online identity intact.
   costume(person) { this.role = person; this.done = this.wear(); }
   async wear() {
-    const { hero } = this, look = lookOf(this.role || me), now = hero.coming?.look ?? hero.look; if (!hero.coming && Object.keys(look).every(k => String(look[k]) === String(now[k]))) return;
-    try { await hero.become(look, this.ready); } catch (e) { console.warn('stays as they are:', e); }
+    const { hero, role } = this, look = lookOf(role || me);
+    try {
+      if (hero.coming || !Object.keys(look).every(k => String(look[k]) === String(hero.look[k]))) {
+        await hero.become(look, this.ready);
+      }
+      if (role !== this.role || hero.look.person !== look.person) return;
+      hero.face.style(role);
+      hero.fabric.stir.uStory.value = role ? 1 : 0;
+    } catch (e) { console.warn('stays as they are:', e); }
   }
 }

@@ -61,22 +61,83 @@ function loosen(m, airy, lobes, stir) {
   };
 }
 
+const cuts = [[0,0,0],[-.18,-.045,0],[-.09,.22,0],[.04,.08,.28]];
+const dyes = [null,[.52,.005],[1.45,.07],[2.25,.135]];
+const eyewear = [null,
+  { wide:.046, high:.041, square:.1, rim:.002, color:0x49271a },
+  { wide:.052, high:.038, square:.85, rim:.0024, color:0x1e222a, tint:.66 },
+  { wide:.047, high:.042, square:.17, rim:.00135, color:0xdfa953, metal:.8 },
+];
+const comb = `
+uniform vec3 uTrim;
+vec3 combed(vec3 p, float mask) {
+  vec3 d = p - vec3(0., .028, .092);
+  float crown = smoothstep(.024, .106, p.y);
+  float ends = smoothstep(.078, .142, length(d));
+  float k = mask * (1.-uHelm) * max(ends, .56*crown);
+  p.x += k * (uTrim.x * d.x + uTrim.z * crown * .105);
+  p.z += k * d.z * uTrim.x * .56;
+  p.y += k * uTrim.y * crown * .112;
+  return p;
+}`;
+function cutMaterial(m, trim, cards) {
+  const prior = m.onBeforeCompile;
+  m.customProgramCacheKey = () => cards ? 'lead-hair-2' : 'lead-skin-2';
+  m.onBeforeCompile = shader => {
+    prior(shader);
+    shader.uniforms.uTrim = trim;
+    shader.vertexShader = shader.vertexShader
+      .replace('vec3 pressed(vec3 p)', comb + '\nvec3 pressed(vec3 p)')
+      .replace('transformed = pressed(transformed);', 'transformed = pressed(combed(transformed, ' +
+        (cards ? '1.' : 'smoothstep(.08,.58,texture2D(tMask, uv).g)') + '));');
+  };
+}
+
 export class Face {
   /** hero: her bones and the group she is drawn in; id: whose head, a name in src/people/head/looks.js */
   constructor(hero, id = 'rosie') { this.hero = hero; this.id = id; this.on = false; this.point = new THREE.Vector3(); }
   /** The cards of the hair throw no shadow, or patches lay on her head: the hair modelled below them does. */
   async load() {
-    const { ease } = personOf(this.id), h = this.h = head(this.id, ease && { look: { ease } }), { hero } = this; await h.ready;
+    const { ease } = personOf(this.id), h = this.h = head(this.id, { look: {
+      ...(ease ? { ease } : {}),
+      ...(this.id === 'm12' ? { years:21, tired:.08, folds:.64, iris:0x633f25, core:0x33231b } :
+        this.id === 'fp2' ? { years:19, tired:.05, folds:.58, iris:0x6a4528, core:0x362213 } : {}),
+    } }), { hero } = this; await h.ready;
     const S = h.S, rest = h.rest.slice(); fitNeck(rest, S.c.skin, personOf(this.id).cut ? 1.09 : 1); h.rest = rest; h.now.set(rest);
     const place = new THREE.Matrix4().compose(EYES, new THREE.Quaternion(), new THREE.Vector3(SCALE, SCALE, SCALE)), bones = CARRIES.map(n => hero.body.bones[INDEX[n]]), inverse = CARRIES.map(n => hero.skel.boneInverses[INDEX[n]].clone().multiply(place));
     this.skel = new THREE.Skeleton(bones, inverse); const share = carriers({ ...h.d, rest }), { skin, mouth, hair, body } = h.parts;
     h.near.setIndex(above(S.near, rest)); h.far.setIndex(above(S.farI, rest)); body.geometry.dispose(); body.material.dispose(); h.pic.body.dispose(); h.pic.bodyRelief?.dispose(); h.pic.body = h.pic.bodyRelief = null; delete h.parts.body;
     for (const g of [h.near, h.far, mouth.geometry, ...(hair ? [hair.geometry] : [])]) for (const k in share) g.setAttribute(k, share[k]);
     const { airy } = h.look_; clear(skin.material, airy, hero.fabric.stir); behind(mouth.material); bright(h, rest); if (hair) { hair.geometry.setAttribute('loose', looseness(hair.geometry.index.array, rest)); loosen(hair.material, airy, this.id === 'rosie', hero.fabric.stir); hair.castShadow = false; }
+    this.trim = { value: new THREE.Vector3() };
+    cutMaterial(skin.material, this.trim, false);
+    if (hair) cutMaterial(hair.material, this.trim, true);
+    this.originalDye = skin.material.uniforms.uDye.value.clone();
     this.meshes = [skin, mouth, hair].filter(Boolean); for (const m of this.meshes) { hero.root.add(m); m.bind(this.skel, new THREE.Matrix4()); }
     inverse[0].decompose(h.skull.position, h.skull.quaternion, h.skull.scale); bones[0].add(h.skull); h.root = hero.root; if (h.look_.glasses) h.skull.add(glasses(h, h.look_.glasses));
     skin.onBeforeRender = renderer => { this.renderer = renderer; };
     this.show(false); return this;
+  }
+  style(role) {
+    const h = this.h;
+    this.trim.value.fromArray(cuts[role?.cutStyle] || cuts[0]);
+    const tint = dyes[role?.dye];
+    for (const part of [h.parts.skin,h.parts.hair]) {
+      const v = part?.material.uniforms.uDye.value;
+      if (v) tint ? v.fromArray(tint) : v.copy(this.originalDye);
+    }
+    const next = role?.frames || 0;
+    if (this.pair === next) return;
+    if (this.specs) {
+      this.specs.removeFromParent();
+      this.specs.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
+      this.specs = null;
+    }
+    this.pair = next;
+    if (eyewear[next]) {
+      this.specs = glasses(h, eyewear[next]);
+      h.skull.add(this.specs);
+    }
   }
   /** Lays the straps of the helmet round this face. */
   wearing(helm) { const { h, hero } = this, L = h.d.meta.landmarks, at = (h.rest.slice(0, h.S.c.skin * 3)).map((v, i) => v * SCALE + EYES.getComponent(i % 3)), up = y => (y - h.d.meta.mid[1]) * SCALE + EYES.y; helm.fit(at, up(L.lipLow[1]), up(L.chin), hero.skel.boneInverses[INDEX.head]); }

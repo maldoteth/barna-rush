@@ -115,7 +115,7 @@ export class Foot {
   update(dt, I) {
     const B = this.bike; this.t += dt; for (const f of this.before) f(dt); this.carry(); this.doorway(); if (this.left) this.left.t += dt; if (this.act) { this.v = 0; this.tick(dt); this.y = damp(this.y, this.ground(), 16, dt); this.keepAt(); if (this.on) { this.tell(); if (this.h) this.ui.hint(this.h = ''); } return; } const still = !!this.shot; if (this.ask.open && !still) this.walkOn(I.go);
     const run = I.sprint && I.go && !still && !this.loss.indoors, tired = this.wind < .02 ? this.puffed = true : this.wind > .35 ? this.puffed = false : this.puffed, top = tired ? PACE.jog : lerp(PACE.jog + .8, PACE.run, clamp(this.wind * 3, 0, 1)), want = still || this.loss.indoors ? 0 : I.go ? run ? top : PACE.walk : I.brake ? -.95 : 0;
-    this.wind = clamp(this.wind + dt * (run ? tired ? .012 : -1 / 15 : 1 / 8), 0, 1); const v0 = this.v; this.v = damp(this.v, want, want ? run ? 3.2 : 5 : 7, dt); this.turning = damp(this.turning, still ? 0 : I.steer, 9, dt); this.yaw += this.turning * lerp(3, 1.9, clamp(Math.abs(this.v) / 6, 0, 1)) * dt;
+    this.wind = clamp(this.wind + dt * (run ? tired ? .012 : -1 / (15 + 2.5 * (this.condition?.ring || 0)) : (1 + .18 * (this.condition?.ferro || 0)) / 8), 0, 1); const v0 = this.v; this.v = damp(this.v, want, want ? run ? 3.2 : 5 : 7, dt); this.turning = damp(this.turning, still ? 0 : I.steer, 9, dt); this.yaw += this.turning * lerp(3, 1.9, clamp(Math.abs(this.v) / 6, 0, 1)) * dt;
     this.belt(dt); const gone = this.push(this.v * dt); if (Math.abs(this.v) > .3 && gone < Math.abs(this.v) * dt * .3) this.v = damp(this.v, 0, 12, dt); this.stride(gone, dt); this.gain = damp(this.gain, dt > 0 ? clamp((this.v - v0) / dt, -18, 18) : 0, 9, dt);
     const g = this.ground(); if (this.away && !this.air && this.y - g > .5) { this.vy = this.dip = 0; this.air = .001; this.fell = true; this.leaps = false; } if (I.hop && !this.air && !this.dip && !still) this.gather(); this.spring(dt); if (this.air) { this.air += dt; this.vy -= G * dt; this.y += this.vy * dt; if (this.y <= g && this.vy < 0) { this.hit = -this.vy; this.landed = 0; if (this.leaps) this.far = this.f1; this.y = g; this.air = 0; this.sound.thud(.12); } } else { this.landed += dt; this.y = damp(this.y, g, 16, dt); }
     this.keepAt(); this.tell(); if (!this.away) this.crowd(); this.stand(dt); this.hints();
@@ -138,7 +138,7 @@ export class Foot {
     this.far += gone * Math.sign(this.v) / strideOf(this.v) / this.stepScale;
     if (Math.floor(this.far * 2) !== half) this.step(half);
   }
-  get stepScale() { return this.short * lerp(.55, 1, ease(this.startMetres)); }
+  get stepScale() { const lead = this.condition?.actor; return this.short * (lead === 1 ? .974 : lead === 0 ? 1.018 : 1) * lerp(.55, 1, ease(this.startMetres)); }
   gather() { this.dip = 1e-4; this.fell = false; this.leaps = this.v > .6; }
   spring(dt) {
     if (!this.dip) return;
@@ -157,7 +157,7 @@ export class Foot {
   /** Which of the two bodies: broader or not (src/together/people.js). */
   get cut() { return this.bike.hero.cut ? 'm' : ''; }
   /** Everything her way of moving is made from; src/play/gait.js needs no more. */
-  now() { return { t: this.t, cycle: this.far, v: this.v, cut: this.cut, short: this.stepScale, turn: this.turning, dip: this.dip, air: this.air, vy: this.vy, fell: this.fell, off: this.off, land: this.landed, hit: this.hit, push: this.pushLean, bend: this.bend, puff: 1 - clamp(this.wind * 1.25 - .05, 0, 1) }; }
+  now() { return { actor: this.condition?.actor, spin: this.spin, t: this.t, cycle: this.far, v: this.v, cut: this.cut, short: this.stepScale, turn: this.turning, dip: this.dip, air: this.air, vy: this.vy, fell: this.fell, off: this.off, land: this.landed, hit: this.hit, push: this.pushLean, bend: this.bend, puff: 1 - clamp(this.wind * 1.25 - .05, 0, 1) }; }
   stand(dt = 0) {
     this.pushLean = damp(this.pushLean, clamp(this.gain, -5, 7), 12, dt); const p = this.pos, spin = dt ? angleTo(this.yaw0 ?? this.yaw, this.yaw) / dt : 0, up = this.away ? 0 : H(p.x, p.z); this.yaw0 = this.yaw; this.spin = damp(this.spin, clamp(spin, -6, 6), 14, dt); this.bend = damp(this.bend, this.v * this.spin, 7, dt); this.short = damp(this.short, 1 - .32 * clamp(Math.abs(this.feet.rise) / Math.max(1, Math.abs(this.v)) / .5, 0, 1), 5, dt);
     const q = this.now(), D = this.feet.settle(draft(q), { x: p.x, z: p.z, yaw: this.yaw, y: this.y + up, v: this.v, spin: this.spin, ground: this.away ? (x, z) => this.ground(x, z) : (x, z) => this.s.height(x, z) + H(x, z) }, dt), P = finish(D, q), low = P.hip.y - (this.hipY = damp(this.hipY ?? P.hip.y, P.hip.y, 1.5, dt)); this.eye.set(D.body[0] * .3, clamp(low * .45, -.075, .035), 0); this.bike.hero.stir(dt, this.v, this.gain); this.draw(P); this.set();
