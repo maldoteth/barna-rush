@@ -14,8 +14,14 @@ export async function loadPack(url, onBytes) {
 export async function unpack(chunks, url) {
   // in a built copy the pack itself; otherwise a JSON list of base64 strings, which join into one
   const parts = chunks[0]?.[0] === 76 ? chunks : JSON.parse(await new Blob(chunks).text()).map(s => { if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s); const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; });
-  const buf = new Uint8Array(parts.reduce((t, p) => t + p.length, 0)); let o = 0;
-  for (const p of parts) { buf.set(p, o); o += p.length; }
+  // Workers receive one whole buffer. Unshuffle it in place, keeping views
+  // with an offset or a larger backing allocation out of the transfer list.
+  let buf = parts[0];
+  if (parts.length !== 1 || buf.byteOffset !== 0 || buf.byteLength !== buf.buffer.byteLength) {
+    buf = new Uint8Array(parts.reduce((t, p) => t + p.length, 0));
+    let offset = 0;
+    for (const p of parts) { buf.set(p, offset); offset += p.length; }
+  }
   const kind = String.fromCharCode(...buf.subarray(0, 4)); if (kind !== 'LDN1' && kind !== 'LDN2') throw new Error(`${url}: not a world file`);
   const hl = new DataView(buf.buffer).getUint32(4, true);
   const head = JSON.parse(new TextDecoder().decode(buf.subarray(8, 8 + hl)));

@@ -32,9 +32,12 @@ try {
       }
     });
   </script><iframe width="880" height="600" sandbox="allow-scripts allow-pointer-lock" src="https://barca.test/index.html?light"></iframe>`;
+  let interrupt = true;
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.hostname === 'arcade.test') return route.fulfill({ contentType: 'text/html', body: shell });
+    if (interrupt && url.hostname === 'barca.test' && /^\/assets\/app-[\w-]+\.js$/.test(url.pathname))
+      return route.abort('internetdisconnected');
     const path = resolve(root, '.' + decodeURIComponent(url.pathname));
     if (url.hostname !== 'barca.test' || !path.startsWith(root + sep) || !existsSync(path)) return route.abort();
     return route.fulfill({ path, headers: { 'Access-Control-Allow-Origin': '*' } });
@@ -44,19 +47,27 @@ try {
     predicate: f => f.url().startsWith('https://barca.test/'), timeout: 5000,
   }).catch(() => page.frames().find(f => f.url().startsWith('https://barca.test/')));
   assert.ok(world);
+  const retry = world.getByRole('button', { name:'Restart in Light mode' });
+  await retry.waitFor({ timeout: 25000 });
+  assert.match(await world.locator('.city-stop').innerText(), /Check your connection/);
+  interrupt = false;
+  await Promise.all([world.waitForURL(/recover=1/, {waitUntil:'domcontentloaded'}), retry.click()]);
+  console.log('The closed frame recovered from an interrupted game download.');
   await world.waitForFunction(() => document.querySelector('.err') || window.LDN && document.querySelector('.missions:not(.off) .story-entry'), null, { timeout: 275000 });
   const failure = await world.locator('.err').allTextContents();
   assert.deepEqual(failure, []);
   const opening = await world.evaluate(() => {
-    const { sky, waiting, renderer, traffic } = window.LDN;
+    const { sky, waiting, renderer, traffic, cells, finish } = window.LDN;
     const people = traffic.people.crowd;
     return { visible:sky.dome.visible && sky.dome.material.visible,
       queued:waiting.has(sky.dome.material), remaining:waiting.size,
       crowdReady:people.material.visible && !waiting.has(people.material) && !waiting.has(people.under.material),
+      peak:cells.stats.peak, opening:cells.stats.opening, shared:finish.air === finish.mir,
       startupMs:Math.round(performance.now()), lost:renderer.getContext().isContextLost() };
   });
   console.log('Opening sky',JSON.stringify(opening));
   assert.ok(opening.visible && opening.crowdReady && !opening.queued && !opening.lost);
+  assert.ok(opening.peak > 0 && opening.peak <= 2 && opening.opening > 0 && opening.opening <= 4 && opening.shared);
   console.log('The compiled light city rendered its mission panel.');
   await world.locator('.barca-story[open]').waitFor();
   console.log('The first desktop session opened One-way ticket automatically.');
@@ -351,4 +362,12 @@ try {
   }),[]);
   assert.deepEqual(errors, []);
   console.log('Verified the actual story button, walking keys, journal shortcut, hotel check-in, first contact, map and save bridge.');
+  await world.evaluate(() => {
+    window.LDN.hold(true);
+    window.LDN.renderer.getContext().getExtension('WEBGL_lose_context').loseContext();
+  });
+  await retry.waitFor({ timeout:45000 });
+  assert.match(await world.locator('.city-stop').innerText(), /graphics connection/);
+  assert.equal(await world.locator('.city-stop').count(),1);
+  console.log('Lost graphics context offered a restart without reloading.');
 } finally { await browser.close(); }

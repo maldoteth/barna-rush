@@ -50,6 +50,9 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .card a { color: var(--blue); font-weight: 600 } .card p { max-width: 64ch; margin: 0 0 12px }
 .err { position: absolute; inset: 0; background: var(--ink); display: grid; place-content: center; padding: 30px; text-align: center }
 body > .err { z-index: 100; position: fixed }
+.city-stop[open] { width: 100%; max-width: none; height: 100%; max-height: none; border: 0; color: var(--paper); pointer-events: auto }
+.city-stop h1 { font-size: clamp(20px, 3vw, 32px); margin: 0 0 1em }
+body > .retry-city { position: fixed; z-index: 101; right: 24px; top: 24px; border-radius: 24px; padding: 12px 20px; font-weight: 700; background: var(--paper); color: var(--ink) }
 .err button { justify-self: center; min-height: 48px; padding: 0 24px; border-radius: 24px; background: var(--paper); color: var(--ink); font-weight: 700 }
 @media (max-width: 640px) { .where { left: 12px; bottom: 74px; gap: 10px } .mini { width: 88px; height: 88px } .plate { width: 190px } .speed { right: 16px; bottom: 70px } .toast { top: 68px } .map > button { font-size: 12px; padding: 6px 7px 5px } .row > span { width: 100% } .card section { padding: 16px 18px 24px } }
 /* the cover: a picture of the game for each way to go, the logo with one panot, the menu (src/cover/cover.js) */

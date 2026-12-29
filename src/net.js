@@ -1,7 +1,27 @@
 // Built copies carry their data zipped (vite.config.js), because not every host zips files on the way out. This puts the unzipping in one place: ask for data/x.json as ever, and data/x.z is fetched and opened.
 // Imported first by the game and by each worker. While developing, the plain files are used.
-const real = self.fetch.bind(self), early = new Map(), asked = new Set(); let mapHere; const map = new Promise(r => mapHere = r), Z = /^(.*\/data-\w+\/.*)\.json$/;
+const real = globalThis.fetch.bind(globalThis), early = new Map(), asked = new Set(); let mapHere; const map = new Promise(r => mapHere = r), Z = /^(.*\/data-\w+\/.*)\.json$/;
 const open = r => r.ok ? new Response(r.body.pipeThrough(new DecompressionStream('gzip')), { status: 200 }) : r;
+// Only the packaged city data is retried. Never repeat an aborted request,
+// a write or a missing file. Consume a speculative response once as a Blob
+// instead of keeping a second, unread stream alive for every pack.
+export async function cityAsset(read, url, options) {
+  const wait = options?.signal;
+  const get = () => read(url, options);
+  if (wait?.aborted || (options?.method && options.method !== 'GET')) return get();
+  try {
+    const response = await get();
+    if (![408, 500, 502, 503, 504].includes(response.status)) return response;
+    await response.body?.cancel();
+  } catch (e) {
+    if (wait?.aborted || e?.name === 'AbortError') throw e;
+  }
+  await new Promise(resolve => setTimeout(resolve, 320));
+  wait?.throwIfAborted?.();
+  return get();
+}
+let complete = false;
+export function endPrefetch() { complete = true; early.clear(); asked.clear(); }
 const garment = u => /\/data-\w+\/wear\/[^/]+\.webp$/.test(u);
 if (import.meta.env?.PROD) self.fetch = (u, o) => {
   if (typeof u !== 'string') return real(u, o);
@@ -9,8 +29,12 @@ if (import.meta.env?.PROD) self.fetch = (u, o) => {
   if (!m && !garment(u)) return real(u, o);
   const k = m ? m[1] + '.z' : u, e = early.get(k);
   early.delete(k);
-  asked.add(k);
-  const response = e ? e.catch(() => real(k, o)) : real(k, o);
+  if (!complete) asked.add(k);
+  const get = () => cityAsset(real, k, o);
+  const response = e ? e.then(blob => {
+    o?.signal?.throwIfAborted?.();
+    return blob ? new Response(blob) : get();
+  }) : get();
   return m ? response.then(open) : response;
 };
 /** To be called once the map itself has arrived: only then does the rest of the queue move on. */
@@ -23,13 +47,13 @@ export async function ahead(base, names) {
     try {
       if (!zipped && !garment(u)) return await (await real(u, { priority: 'low' })).blob();
       const k = zipped ? u.slice(0, -5) + '.z' : u;
-      if (asked.has(k)) return;
-      const p = real(k);
+      if (asked.has(k) || early.has(k)) return;
+      const p = real(k).then(r => r.ok ? r.blob() : null).catch(() => null);
       early.set(k, p);
-      await (await p).clone().arrayBuffer();
+      await p;
     } catch {}
   };
-  const send = async w => { const L = names.filter(n => wave(n) === w); let i = 0; await Promise.all(Array.from({ length: 24 }, async () => { while (i < L.length) await one(L[i++]); })); };
+  const send = async w => { const L = names.filter(n => wave(n) === w); let i = 0; await Promise.all(Array.from({ length: 6 }, async () => { while (!complete && i < L.length) await one(L[i++]); })); };
   await Promise.all([send(0), map]); await send(1); await send(2);
 }
 
