@@ -59,8 +59,16 @@ function receive(m, cards) {
   m.customProgramCacheKey=()=>key+'-groom1';
   m.onBeforeCompile=shader=>{
     prior(shader);
-    shader.vertexShader='attribute vec4 aGroom; varying vec4 vGroom;\n'+shader.vertexShader
-      .replace('#include <project_vertex>','vGroom = aGroom;\n#include <project_vertex>');
+    shader.vertexShader=`attribute vec4 aGroom; varying vec4 vGroom;
+      #ifdef CROWN_ROOTS
+      varying vec3 vCrown;
+      #endif
+    `+shader.vertexShader.replace('#include <project_vertex>',`
+      vGroom = aGroom;
+      #ifdef CROWN_ROOTS
+      vCrown = position;
+      #endif
+      #include <project_vertex>`);
     const lighting = cards ? `
       float edge = min(1., length(vGroom.ba - vec2(.502))*2.);
       float rim = 1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);

@@ -42,7 +42,7 @@ function surface(points, indices) {
 // finer strands wound around the core and an independent loose end.
 export function curlGeometry(rest, skull, cards) {
   const scalp=surface(rest,skull), outer=surface(rest,cards);
-  const n=32, guides=204, fibres=4;
+  const n=32, guides=156, fibres=3;
   const total=guides*fibres*2*(n+1);
   const p=new Float32Array(total*3), normal=new Int8Array(total*3);
   const strand=new Uint8Array(total*3), uv=new Uint16Array(total*2);
@@ -53,14 +53,14 @@ export function curlGeometry(rest, skull, cards) {
   const tau=2*Math.PI;
   const path=new Float32Array((n+1)*3);
   for (let k=0;k<guides;k++) {
-    const x=(rand()-.5)*(k<118 ? .045 : .126);
-    const y=.076+rand()*.048-.012*Math.abs(x)/.063;
+    const x=(rand()-.5)*(k<56 ? .06 : .147);
+    const y=.076+rand()*.056-.021*Math.abs(x)/.073;
     const z=scalp(x,y), cover=outer(x,y);
     if (!Number.isFinite(Math.min(z,cover))) continue;
     const front=Number.isFinite(z) ? Math.min(z,Math.max(z-.014,cover)) : cover;
-    const twist=(rand()<.5?-1:1)*tau*(1.13+rand()*1.39);
-    const phase=tau*rand(), radius=.0024+.0044*rand(), hue=rand();
-    const dx=x*.16+(rand()-.5)*.022, dy=.008+rand()*.018;
+    const twist=(rand()<.5?-1:1)*tau*(.51+rand()*1.16);
+    const phase=tau*rand(), radius=.0018+.0049*rand(), hue=rand();
+    const dx=x*.23+(rand()-.5)*.027, dy=.009+rand()*.019;
     const lean=rand()-.5, density=.55+.45*rand();
     // Follow the underlying surface along the guide, never along each
     // individual fibre. The curl keeps its cross section over a seam.
@@ -74,17 +74,17 @@ export function curlGeometry(rest, skull, cards) {
       depths[i]=current;
     }
     for (let f=0;f<fibres;f++) {
-      const w=f===0 ? .00096 : .00018+rand()*.00027;
+      const w=f===0 ? .00029 : .000068+rand()*.000098;
       const tint=Math.round(255*Math.min(1,hue*.72+rand()*.28));
-      const fly=f===fibres-1, shift=(rand()-.5)*(fly ? .48:.21);
-      const r=radius*(.92+.19*rand()), off=(rand()-.5)*(fly ? .005:.0015);
+      const fly=f===fibres-1, shift=(rand()-.5)*(fly ? 1.18:.55);
+      const r=radius*(.78+.41*rand()), off=(rand()-.5)*(fly ? .005:.0015);
       for(let i=0;i<=n;i++) {
-        const t=i/n, a=phase+twist*t+shift*t+.26*Math.sin(t*tau+phase);
-        const radiusAt=r*(.53+.47*Math.sin(t*2.5));
+        const t=i/n, a=phase+twist*t+shift*t+.58*Math.sin(t*tau+phase)+.18*Math.sin(t*13.+shift);
+        const radiusAt=r*(.61+.3*Math.sin(t*5.5+phase)+.16*Math.sin(t*12.+shift));
         const u=Math.cos(a)*radiusAt, m=Math.sin(a)*radiusAt;
-        const lift=.008*Math.sin(Math.PI*t)+.003*t;
+        const lift=.0063*Math.sin(Math.PI*t)+.0007*t;
         path[3*i]=x+dx*t+u+off*t;
-        path[3*i+1]=y+dy*t+m*.77+u*lean;
+        path[3*i+1]=y+dy*t+m*(.42+.31*hue)+u*lean;
         path[3*i+2]=depths[i]+.0035-lift+m*.6-u*.22+off*.55;
       }
       for(let i=0;i<=n;i++) {
@@ -133,7 +133,9 @@ export function crown(h) {
   if (!g) return;
   const m=hair.material;
   hair.geometry.setAttribute('aCoil',new THREE.BufferAttribute(new Uint8Array(h.rest.length),3,true));
-  m.defines = {...m.defines, CROWN_FIBRES:1};
+  m.defines = {...m.defines, CROWN_FIBRES:1, CROWN_ROOTS:1};
+  const skin=h.parts.skin.material;
+  skin.defines = {...skin.defines, CROWN_ROOTS:1};
   const q=new THREE.SkinnedMesh(g,m);
   q.name='head-curls';
   q.castShadow=false;

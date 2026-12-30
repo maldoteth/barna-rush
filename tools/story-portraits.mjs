@@ -333,6 +333,22 @@ export async function streetPhotos(page, world, name, id) {
         return r.domElement.toDataURL('image/jpeg',.97).split(',')[1];
       });
       writeFileSync(jpeg('Jinny-curls').path,Buffer.from(curls,'base64'));
+      const side=await world.evaluate(()=>{
+        const { bike, walk, camera, scene, finish, sky, renderer:r }=window.LDN;
+        const p=bike.hero.root.position, face=bike.hero.face.h.middle();
+        const lens=camera.clone(), a=walk.foot.yaw-.92;
+        lens.position.set(p.x+1.3*Math.sin(a),face.y+.045,p.z-1.3*Math.cos(a));
+        lens.fov=20;
+        lens.lookAt(face.x,face.y+.005,face.z);
+        lens.updateProjectionMatrix();
+        lens.updateMatrixWorld();
+        lens.userData.studio=true;
+        finish.blank=true;
+        finish.render(scene,lens,sky.exposure);
+        finish.blank=true;
+        return r.domElement.toDataURL('image/jpeg',.97).split(',')[1];
+      });
+      writeFileSync(jpeg('Jinny-side').path,Buffer.from(side,'base64'));
     }
     console.log(name, 'street and close-up captured');
     const frames = [];
