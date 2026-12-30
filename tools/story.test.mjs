@@ -235,8 +235,8 @@ test('the ticket rail varies between shifts and caps out at six covers', () => {
 
 test('closed Arcade saves before exit, strips oversized photos and reloads the same checkpoint', async () => {
   const script = readFileSync(new URL('../src/arcade/boot.js', import.meta.url), 'utf8');
-  function frame(saved) {
-    const events = {}, out = [];
+  function frame(saved, timed=false) {
+    const events = {}, out = [], stages=[];
     const parent = { postMessage(m) { out.push(m); } };
     const w = {
       parent, document: { documentElement: { classList:new Set() }, addEventListener() {} }, Worker: class {}, Image: class {},
@@ -244,12 +244,21 @@ test('closed Arcade saves before exit, strips oversized photos and reloads the s
       setTimeout() { return 1; }, clearTimeout() {},
     };
     w.self = w;
+    if (timed) {
+      w.performance={ now:()=>149.9 };
+      w.console={ info:line=>stages.push(line) };
+    }
     runInNewContext(script, w);
+    if (timed) {
+      w.MARK('private test');
+      w.MARK('playing');
+      assert.deepEqual(stages,['Barca | entry | 150 ms','Barca | playing | 150 ms']);
+    } else assert.equal(w.MARK,undefined);
     assert.ok(w.document.documentElement.classList.has('framed'));
     events.message({ source: parent, data: { source: 'arcade-save', data: saved } });
     return { w, out };
   }
-  const { w, out } = frame('');
+  const { w, out } = frame('',true);
   await w.BOOT;
   const s = start();
   for (const [id, route] of Object.entries(routes)) launch(s, id, route);
