@@ -155,7 +155,7 @@ export class People {
   }
   /** Poses and draws. Runs after the camera has moved. */
   draw(dt, B, t, rise = 0, detail = 1) {
-    const C = this.crowd; if (!C) return; const L = this.p, eye = C.eye, cam = this.cam, e = cam?.matrixWorld.elements; if (e) { eye.x = e[12]; eye.y = e[13]; eye.z = e[14]; } for (const w of this.walkers) w.a.items.length = 0; const bf = this.bf || [0, -1], bv = this.bv || 0; C.begin(); const fx = e ? -e[8] : 0, fz = e ? -e[10] : -1, fl = Math.hypot(fx, fz) || 1, half = cam ? Math.atan(Math.tan(cam.fov * Math.PI / 360) * cam.aspect) : 1.6, ca = Math.cos(half), sa = Math.sin(half), flat = fl > .55 && eye.y < 30;
+    const C = this.crowd; if (!C) return; const L = this.p, eye = C.eye, cam = this.cam, e = cam?.matrixWorld.elements; if (e) { eye.x = e[12]; eye.y = e[13]; eye.z = e[14]; } for (const w of this.walkers) w.a.items.length = 0; const bf = this.bf || [0, -1], bv = this.bv || 0; C.begin(dt); const fx = e ? -e[8] : 0, fz = e ? -e[10] : -1, fl = Math.hypot(fx, fz) || 1, half = cam ? Math.atan(Math.tan(cam.fov * Math.PI / 360) * cam.aspect) : 1.6, ca = Math.cos(half), sa = Math.sin(half), flat = fl > .55 && eye.y < 30;
     for (const p of L) { p.d = Math.hypot(p.x - eye.x, p.z - eye.z); } L.sort((a, b) => a.d - b.d); let near = 0; const plain = LIGHT.lQ.value.z < .5; // low quality: fewer people in full detail
     const fine = (plain ? 8 : 9) * detail, mid = 30 * detail;
     const fineIn = reachFrom(fine, rise), fineOut = reachFrom(fine + .9, rise);

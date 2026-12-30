@@ -1,6 +1,7 @@
 // Exercise the compiled game in the same kind of closed frame as the Arcade.
 // The built files are served from memory by the browser fixture, never from a network.
 import { coverPair, streetPhotos, streetLight, pavement, driveThrough, snapshot, greeting } from './story-portraits.mjs';
+import { openingStorage } from './story-storage.mjs';
 import { chromium } from 'playwright-core';
 import { resolve, sep } from 'node:path';
 import { existsSync, writeFileSync } from 'node:fs';
@@ -21,11 +22,14 @@ try {
     if (/^\/data-\w+\/(?:tx-|heads\/.*\.bin$)/.test(path))
       files.set(path,(files.get(path) || 0)+1);
   });
+  await page.addInitScript(openingStorage);
   await page.addInitScript(() => {
     const milestones = window.milestones = {};
     window.MARK = name => {
-      if (/^(map$|props|street art|stone |pavement|crowd|cloth|rider|cells|preloaded|far city|looked|quick|prepared|drawn)/.test(name))
+      if (/^(map$|props|street art|stone |pavement|crowd|cloth|rider|cells|preloaded|far city|looked|quick|programs|uploads |textures|prepared|submitted|drawn)/.test(name)) {
         milestones[name] = Math.round(performance.now());
+        window.storageStage(name);
+      }
     };
   });
   page.on('pageerror', e => { errors.push(e.message); console.error(e.message.slice(0, 240)); });
@@ -90,7 +94,29 @@ try {
   const opening = await world.evaluate(() => {
     const { sky, waiting, renderer, traffic, cells, finish } = window.LDN;
     const people = traffic.people.crowd;
-    return { visible:sky.dome.visible && sky.dome.material.visible,
+    const { horizon, treeViews } = window.LDN.scene.userData;
+    const dims = t => [t.image.width,t.image.height];
+    const gl = renderer.getContext(), state = renderer.state, fb = gl.createFramebuffer();
+    const trees = [];
+    try {
+      state.bindFramebuffer(gl.READ_FRAMEBUFFER,fb);
+      for (const t of treeViews.maps) {
+        const handle = renderer.properties.get(t).__webglTexture;
+        const w=t.image.width>>4, h=t.image.height>>4;
+        gl.framebufferTexture2D(gl.READ_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,handle,4);
+        if(gl.checkFramebufferStatus(gl.READ_FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)
+          throw Error('Tree atlas mip is missing');
+        const pixels = new Uint8Array(w*h*4);
+        gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+        trees.push([...dims(t),pixels.reduce((n,k,i)=>n+(i%4===3 && k>0),0)]);
+      }
+    } finally {
+      state.bindFramebuffer(gl.READ_FRAMEBUFFER,null);
+      gl.deleteFramebuffer(fb);
+    }
+    return { trees, views:treeViews.views, kinds:treeViews.kinds,
+      horizon:horizon.done, maps:Object.fromEntries(Object.entries(horizon.tex).map(([k,t])=>[k,dims(t)])),
+      sun:horizon.srt.width, visible:sky.dome.visible && sky.dome.material.visible,
       queued:waiting.has(sky.dome.material), remaining:waiting.size,
       crowdReady:people.material.visible && !waiting.has(people.material) && !waiting.has(people.under.material),
       peak:cells.stats.peak, opening:cells.stats.opening, shared:finish.air === finish.mir,
@@ -106,6 +132,18 @@ try {
       startupMs:Math.round(performance.now()), lost:renderer.getContext().isContextLost() };
   });
   console.log('Opening sky',JSON.stringify(opening));
+  const storage = await world.evaluate(()=>window.requestedStorage);
+  console.log('WebGL storage in MiB', JSON.stringify(storage));
+  assert.ok(storage.peak>0 && storage.totals.Texture>0 && storage.totals.Buffer>0);
+  assert.ok(opening.horizon);
+  assert.equal(opening.sun,2048);
+  assert.deepEqual(opening.maps,{fine:[2560,2652],road:[5120,5300],coarse:[2048,1892],light:[2048,1892]});
+  assert.equal(opening.views,9*opening.kinds);
+  assert.equal(opening.trees.length,2);
+  for (const [w,h,n] of opening.trees) {
+    assert.deepEqual([w,h],[2048,1920]);
+    assert.ok(n>200,'Empty tree atlas');
+  }
   console.log('Opening surfaces and heads',files.size,'duplicates',[...files].filter(([,n])=>n>1));
   assert.ok(files.size>1);
   assert.deepEqual([...files].filter(([,n])=>n>1),[]);
@@ -126,7 +164,8 @@ try {
   for (const n of [2,4,6,8,10]) assert.ok(times['stone pair '+n]>=times['stone storage']);
   assert.ok(times.pavement>=times['stone pair 10'] && times.pavement>=times['street art']);
   assert.ok(opening.milestones.cloth>=opening.milestones.crowd);
-  assert.ok(opening.milestones.drawn>=opening.milestones.prepared);
+  assert.ok(times.textures>=times.programs && times.prepared>=times.textures);
+  assert.ok(times.drawn>=times.submitted && times.submitted>=times.prepared);
   assert.ok(opening.visible && opening.crowdReady && !opening.queued && !opening.lost);
   assert.ok(opening.peak > 0 && opening.peak <= 2 && opening.opening > 0 && opening.opening <= 4 && opening.shared);
   console.log('The compiled light city rendered its mission panel.');

@@ -2,6 +2,7 @@
 import * as THREE from 'three'; import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'; import { U, hash } from '../data.js'; import { NB } from './pose.js'; import { H, lies, owns } from '../land.js';
 import { Wardrobe } from './wardrobe.js';
 import { ClosePages, quarter, layout } from './tiles.js';
+import { moisture } from './rain.js';
 import { TexturePages } from '../light/texture-pages.js';
 const OUTFIT_VERTICES = 20000, OUTFIT_INDICES = 110000;
 const T = 1024, W = NB * 3 + 14, PAL = NB * 3 + 2, LAST = NB * 3 + 13, b64 = s => { if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s); const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; };
@@ -256,12 +257,13 @@ export class Crowd extends THREE.BatchedMesh {
     }
     this.data = new Float32Array(W * max * 4); this.placed = new Int32Array(max).fill(-9); this.turn = 0; this.bones = new THREE.DataTexture(this.data, W, max, THREE.RGBAFormat, THREE.FloatType); const M = this.maxDraw = max * 3; this.ids = new Uint32Array(M * 2); this.list = new THREE.DataTexture(this.ids, M, 2, THREE.RedIntegerFormat, THREE.UnsignedIntType); this.list.internalFormat = 'R32UI';
     this.main = { s: new Int32Array(M), c: new Int32Array(M), n: 0 }; this.dark = { s: new Int32Array(M), c: new Int32Array(M), n: 0 }; this.use(this.main); this.boundingSphere = g.boundingSphere; this.boundingBox = g.boundingBox; this.frustumCulled = false; this.castShadow = this.receiveShadow = true; this.tris = 0;
-    this.weave = sharedWeave ??= weave(); const uni = row => ({ pBones: { value: this.bones }, pLids: { value: lids }, pList: { value: this.list }, pRow: { value: row }, pTop: { value: L - 1 }, pCol: { value: this.tex[0] }, pAux: { value: this.tex[1] }, pWeave: { value: this.weave }, uWet: U.uWet }); const vert = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <batching_vertex>', SKIN); if (!s.vertexShader.includes('batchingMatrix = pM')) throw new Error('people shader'); };
+    this.moisture = { value:null };
+    this.weave = sharedWeave ??= weave(); const uni = row => ({ pBones: { value: this.bones }, pLids: { value: lids }, pList: { value: this.list }, pRow: { value: row }, pTop: { value: L - 1 }, pCol: { value: this.tex[0] }, pAux: { value: this.tex[1] }, pWeave: { value: this.weave }, pDamp:this.moisture }); const vert = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <batching_vertex>', SKIN); if (!s.vertexShader.includes('batchingMatrix = pM')) throw new Error('people shader'); };
     const m = this.material; m.userData.noStandIn = true;
     if (compact) m.defines = { ...m.defines, PACKED_CLOTH:1 };
     m.onBeforeCompile = s => { Object.assign(s.uniforms, uni(0)); vert(s); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       ${CUTOUT}
-      uniform mediump sampler2DArray pCol; uniform sampler2D pWeave; uniform float uWet; float gSoft = 0., gCloth = 0., fiberNoise = 0.; varying vec2 vComb; varying vec3 vFiber; vec4 pX;`).replace('#include <map_fragment>', `pX = surface(); vec3 pT = texture(pCol, vec3(vP, vLayer)).rgb; bool portrait = vFace == 1. && vDetail == 1., eye = vFace == 1. && vDetail == 2.;
+      uniform mediump sampler2DArray pCol; uniform sampler2D pWeave; uniform float pDamp; float gSoak = 0., gSoft = 0., gCloth = 0., fiberNoise = 0.; varying vec2 vComb; varying vec3 vFiber; vec4 pX;`).replace('#include <map_fragment>', `pX = surface(); vec3 pT = texture(pCol, vec3(vP, vLayer)).rgb; bool portrait = vFace == 1. && vDetail == 1., eye = vFace == 1. && vDetail == 2.;
       diffuseColor.rgb = pT * mix(vec3(1.), vTint.rgb, portrait ? 1. : pX.a);
       { float skin = step(.5, vFace) * step(vFace, 1.5), hair = step(1.5, vFace) * step(vFace, 2.5); gCloth = step(1.5, vTint.a) * pX.a; gSoft = skin + 2. * hair; vec3 w = texture2D(pWeave, vP * (skin > .5 ? 11. : 23.)).rgb - .5;
         if (eye) { skin = 0.; gSoft = 0.; }
@@ -273,13 +275,26 @@ export class Crowd extends THREE.BatchedMesh {
         }
         diffuseColor.rgb *= 1. + gCloth * (w.r * .24 + w.g * .1 + w.b * .15) + skin * (w.g * .09 + w.b * .1); diffuseColor.gb *= 1. - skin * w.b * vec2(.1, .13); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.35, .5, .15))), skin * .14); }`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(.62, vTint.a - 2. * step(1.5, vTint.a), pX.a) + gSoft * .04; if (portrait) roughnessFactor = mix(clamp(pX.a, .27, .73), .62, smoothstep(3., 10., length(vViewPosition))); if (eye) roughnessFactor = .26;').replace('#include <normal_fragment_maps>', `{ vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vP), s1 = dFdy(vP); vec3 q1p = cross(q1, normal), q0p = cross(normal, q0), Tn = q1p * s0.x + q0p * s1.x, Bn = q1p * s0.y + q0p * s1.y; float d2 = max(dot(Tn, Tn), dot(Bn, Bn)), sc = d2 == 0. ? 0. : inversesqrt(d2); vec2 nxy = pX.rg * 2. - 1.004; float nz = sqrt(max(.05, 1. - dot(nxy, nxy))); normal = normalize(Tn * sc * nxy.x + Bn * sc * nxy.y + normal * nz); }
+      // Shoulders and crowns take the most water. Use the existing
+      // relief and strand direction so the sheen follows each pose.
+      if (pDamp > .001 && !eye) {
+        float crown = smoothstep(-.28,.86,dot(normal,viewMatrix[1].xyz));
+        float hair = step(1.5,gSoft);
+        float cloth = clamp(gCloth,0.,1.)*(1.-hair);
+        float fibres = clamp(1. + hair*fiberNoise*.38 - length(pX.rg-.5)*.49,.62,1.1);
+        gSoak = min(1.,pDamp*(.48+.52*crown)*fibres);
+        diffuseColor.rgb *= 1. - gSoak*(.36*cloth+.24*hair);
+        float skin = step(.5,gSoft)*(1.-hair);
+        float polish = gSoak*(.54*cloth+.72*hair+.22*skin);
+        roughnessFactor = mix(roughnessFactor,min(roughnessFactor,.24),polish);
+      }
       if (eye) {
         vec3 axis = normalize(vFiber);
         float cornea = smoothstep(.902, .957, dot(normal, axis));
         normal = normalize(normal + .84 * cornea * (normal - axis));
       }`)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-      { float rim = 1. - abs(dot(normal, normalize(vViewPosition))); rim *= rim * rim; reflectedLight.indirectDiffuse *= 1. + rim * gCloth * .5; reflectedLight.directDiffuse *= 1. + rim * gCloth * .3; /* the nap of cloth catches light at the edges */ reflectedLight.directSpecular *= 1. - .5 * gCloth; reflectedLight.indirectSpecular *= 1. - .6 * gCloth; if (eye) {
+      { float rim = 1. - abs(dot(normal, normalize(vViewPosition))); rim *= rim * rim; rim *= 1. - .68*gSoak; reflectedLight.indirectDiffuse *= 1. + rim * gCloth * .5; reflectedLight.directDiffuse *= 1. + rim * gCloth * .3; /* the nap of cloth catches light at the edges */ reflectedLight.directSpecular *= 1. - (.5 - .42*gSoak) * gCloth; reflectedLight.indirectSpecular *= 1. - (.6 - .49*gSoak) * gCloth; if (eye) {
           float shade = (.42 + .58 * smoothstep(-.4, 3.8, vComb.x)) * (.68 + .32 * smoothstep(-.25, 1.65, vComb.y));
           float wet = exp(-12. * pow(abs(vComb.y - .26), 2.)) * smoothstep(1., 3., vComb.x);
           vec3 refl = reflect(-geometryViewDir, normal);
@@ -292,7 +307,7 @@ export class Crowd extends THREE.BatchedMesh {
           reflectedLight.directSpecular *= shade * .56;
           reflectedLight.indirectSpecular = shade * (reflectedLight.indirectSpecular + ambient * (.23 * light + .73 * gleam + .13 * wet));
         }
-        if (gSoft > 1.5) { reflectedLight.directSpecular *= .45; reflectedLight.indirectSpecular *= .35; } }`).replace('#include <lights_physical_pars_fragment>', SOFT); };
+        if (gSoft > 1.5) { reflectedLight.directSpecular *= .45+.47*gSoak; reflectedLight.indirectSpecular *= .35+.46*gSoak; } }`).replace('#include <lights_physical_pars_fragment>', SOFT); };
     THREE.Object3D.prototype.add.call(this, this.under = new Under(max * 3)); /* add() below is another thing */ m.customProgramCacheKey = () => 'people'; owns(m); /* the bones move the origin of the matrix about: she stands on the ground under her own place */ const d = this.customDepthMaterial = owns(new THREE.MeshDepthMaterial({ depthPacking: THREE.BasicDepthPacking, side: THREE.DoubleSide })); d.onBeforeCompile = s => {
       Object.assign(s.uniforms, uni(1));
       vert(s);
@@ -306,7 +321,9 @@ export class Crowd extends THREE.BatchedMesh {
     const index = this.close?.page(body, distance);
     return index === undefined ? body.layer : -(this.atlas.tiles+index+1);
   }
-  begin() { this.close?.begin(); this.turn++; this.main.n = this.dark.n = this.under.count = 0; this.tris = 0; this.wardrobe?.begin(); }
+  begin(dt=0) {
+    this.moisture.value = moisture(this.moisture.value,U.uWet.value,dt);
+    this.close?.begin(); this.turn++; this.main.n = this.dark.n = this.under.count = 0; this.tris = 0; this.wardrobe?.begin(); }
   /** Puts one drawing on the list. row: which person; part: {start, count}. */
   add(l, part, row) { if (!part.count || l.n >= this.maxDraw) return; l.s[l.n] = part.start; l.c[l.n] = part.count; this.ids[(l === this.dark ? this.maxDraw : 0) + l.n] = row; l.n++; if (l === this.main) this.tris += part.count / 3; }
   bonesOf(row) { return this.data.subarray(row * W * 4, row * W * 4 + NB * 12); }
