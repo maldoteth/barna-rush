@@ -2,6 +2,7 @@ import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mirrors } from './glass.js';
+import { opposite } from './opposite.js';
 import { places } from './district.js';
 
 const palette = {
@@ -580,11 +581,16 @@ export function furnish(scene,id,finish,{ night, wet }) {
     piece(half,new T.CylinderGeometry(.024,.024,.716,16),material(gold),-s*.492,1.13,.098);
     panels.push([half,s]);
     front.add(half);
-    piece(front,new T.BoxGeometry(3.47,4,.109),doorFrame,s*3.08,2,0);
-    piece(front,new T.BoxGeometry(1.96,2.32,.08),glass,s*2.53,1.62,.102);
+    // Leave genuine openings behind both panes.
+    for (const [x,y,w,h] of [[1.46,1.42,.19,2.84],[4.15,1.42,1.29,2.84],[2.53,.24,1.96,.48],[2.53,2.79,1.96,.1]])
+      piece(front,new T.BoxGeometry(w,h,.11),doorFrame,s*x,y,0);
+    piece(front,new T.BoxGeometry(1.96,2.29,.032),glass,s*2.53,1.61,.013);
+    piece(front,new T.BoxGeometry(2.06,.042,.28),material(gold),s*2.53,.49,-.032);
+    for(const y of [1.01,1.09]) piece(front,new T.BoxGeometry(1.96,.022,.038),material(ivory),s*2.53,y,.013);
   }
   piece(front,new T.BoxGeometry(9.6,1.3,.197),doorFrame,0,3.485,0);
   piece(front,new T.PlaneGeometry(3.72,.92),brand,0,3.383,.115);
+  const outside = opposite(front,id,daylight,wet);
   front.position.z=4.34;
   scene.add(front);
   box(gold,0,.011,4.32,2.68,.016,.136);
@@ -620,16 +626,18 @@ export function furnish(scene,id,finish,{ night, wet }) {
   const fill = new T.PointLight(0xffebcd,5,7,2);
   fill.position.set(-1.35,3.15,2.81);
   scene.add(fill);
-  return { solids,stops,front,destination,desk,indoorSign,reflection,
+  return { solids,stops,front,outside,destination,desk,indoorSign,reflection,
     update(open,z,time,x) {
       feet.position.set(x,.023,z);
       front.visible = z>4.01;
+      outside.visible = false;
       for (const [half,s] of panels) half.position.x = s*(.66+open*1.35);
       fill.intensity = 5+night*2.4;
     },
     dispose() {
       const dispose = new Set(textures);
       scene.traverse(m => {
+        if (m.isInstancedMesh) dispose.add(m);
         if (m.geometry) dispose.add(m.geometry);
         if (m.material) dispose.add(m.material);
       });

@@ -24,17 +24,17 @@ export function mirrors(scene, finish) {
   let last = -Infinity, frames = 0;
   return {
     get frames() { return frames; },
-    draw(r, lens, front, time) {
+    draw(r, lens, front, time, outside) {
       const {x,y,z} = lens.position, d = z-wall;
       if (d <= .02 || time-last < 1 / (finish.level ? 30 : 15)) return;
-      const previous = r.getRenderTarget(), visible = front.visible;
+      const previous = r.getRenderTarget(), visible = front.visible, street = outside.visible;
       const auto = r.shadowMap.autoUpdate, needs = r.shadowMap.needsUpdate;
       try {
         panels.visible = false;
-        front.visible = true;
+        front.visible = outside.visible = true;
         eye.position.set(x,y,wall-d);
         eye.near = d;
-        eye.far = d+14;
+        eye.far = d+17;
         eye.projectionMatrix.makePerspective(x-width/2,x+width/2,
           mid+height/2-y,mid-height/2-y,eye.near,eye.far);
         eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
@@ -52,6 +52,7 @@ export function mirrors(scene, finish) {
         r.shadowMap.needsUpdate = needs;
         panels.visible = true;
         front.visible = visible;
+        outside.visible = street;
       }
     },
     dispose() { target.dispose(); },

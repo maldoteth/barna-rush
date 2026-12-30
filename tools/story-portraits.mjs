@@ -382,6 +382,7 @@ export async function greeting(page,world) {
     window.LDN.walk.canvas.focus();
   });
   await page.keyboard.down('KeyW');
+  await page.keyboard.down('KeyQ');
   let caught = false, smile = 0;
   try {
     for (let i=0; i<16; i++) {
@@ -389,17 +390,15 @@ export async function greeting(page,world) {
         const { play } = window.LDN, room = play.missions.story.room;
         if (!room.held.has('KeyW')) throw Error('Missing approach key');
         for (let n=0;n<3;n++) room.move(1/30);
-        const lens = room.cam.clone(), actor = room.hero;
-        actor.root.updateMatrixWorld(true);
-        const centre = actor.face.h.middle();
-        lens.position.set(-.42,1.63,room.z-1.42);
-        lens.userData.studio = true;
-        lens.fov = 29;
-        lens.aspect = room.r.domElement.width/room.r.domElement.height;
-        lens.lookAt(0,1.555,centre.z);
-        lens.updateProjectionMatrix();
-        room.finish.blank = i===0;
-        room.render(lens);
+        if (!room.held.has('KeyQ')) throw Error('Missing reverse view key');
+        const street = room.room.outside;
+        let drawn = false;
+        const before = street.onBeforeRender;
+        street.onBeforeRender = () => { drawn = true; };
+        try { room.render(); }
+        finally { street.onBeforeRender = before; }
+        if (!drawn || room.hero.cam !== room.reverse || street.visible)
+          throw Error('Reverse camera lost the opposite pavement');
         return {
           image:room.r.domElement.toDataURL('image/jpeg',.965).split(',')[1],
           looking:room.attention.who === room.staff.root.position,
@@ -412,10 +411,13 @@ export async function greeting(page,world) {
       frames.push(await sharp(Buffer.from(pose.image,'base64')).resize(660,450).removeAlpha().raw().toBuffer());
     }
   } finally {
+    await page.keyboard.up('KeyQ');
     await page.keyboard.up('KeyW');
     await world.evaluate(() => {
       const room = window.LDN.play.missions.story.room;
       room.finish.blank = true;
+      room.render();
+      if (room.hero.cam !== room.cam || room.room.outside.visible) throw Error('Camera did not return');
       room.resume();
     });
   }
