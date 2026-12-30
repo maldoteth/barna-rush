@@ -18,7 +18,7 @@ import { Streets, lightState } from './streets.js';
 import { Props } from './props.js';
 import { Bike } from './bike.js';
 import { Traffic } from './traffic.js';
-import { bodies } from './people.js';
+import { streetCast } from './people.js';
 import { Signs } from './signs.js';
 import { Sound } from './audio.js';
 import { UI } from './ui.js';
@@ -201,11 +201,23 @@ async function boot() {
   bike = new Bike(scene, streets); world = new World(scene, streets); world.lean = lean; await world.build(f => ui.progress(.66 + f * .04)); for (const m of world.marks) for (const [outline, high] of m.meta.hides || []) cells.seen.hide(outline.map(([x, z]) => [x + m.x, z + m.z]), high); horizon = new Horizon(scene, sky, { renderer, ground, holes: footprints() }); horizon.hurry = true; horizon.start(); /* its worker lays out the far city while the near one is built */ let nn = 0; const step = name => () => { nn++; ui.progress(.7 + .16 * Math.min(1, nn / 70), name); };
   // Decode passers-by while the street furniture is going in. Traffic
   // consumes this same promise, in cast order, before its first draw.
-  bodies();
+  streetCast();
   props = new Props(sp, scene, T, streets, world); props.parked = parked.rows; props.zones = zones; if (!/[?&]film/.test(location.search)) props.live().catch(e => console.info('Bicing now: ' + e.message)); await props.build(step('Setting out the docks'), parked.used, renderer);
   window.MARK?.('props');
-  const dress = new Roads(ground, { renderer, camera, finish, streets, props, sp, T, scene }); await dress.stones; traffic = new Traffic(scene, streets); await traffic.load(step('Starting the buses')); traffic.people.cam = camera;
+  const dress = new Roads(ground, { renderer, camera, finish, streets, props, sp, T, scene }); await dress.stones;
+  window.MARK?.('pavement');
+  traffic = new Traffic(scene, streets); await traffic.load(step('Starting the buses')); traffic.people.cam = camera;
   window.MARK?.('crowd');
+  if (LITE) {
+    // Let each array reach the driver before adding the second. Otherwise
+    // both uploads and their mip chains arrive with the very first frame.
+    for (const texture of traffic.people.crowd.tex) {
+      renderer.initTexture(texture);
+      await through(renderer.getContext());
+      if (self.ARCADE.stopped) return;
+    }
+    window.MARK?.('cloth');
+  }
   const quay = await new Quay({ scene, streets, world, props }).load(); const terraces = await new Terraces({ scene, streets, world, props }).load(); traffic.people.guests = key => terraces.seats(key); const signs = await new Signs(scene, streets).load(); if (signs) { world.fleets.push(signs); props.stills.push(signs); } life = await new Life(scene, streets, world, props).build(step('Feeding the pigeons')); await bike.load();
   window.MARK?.('rider');
   game = new Game({ scene, ui, bike, streets, props, traffic, world, life, sound, bounds: ground.bounds }); await game.build(); play = new Play({ scene, ui, bike, streets, props, traffic, world, life, game, sound, sky, camera, I, K, analog, A, mode: () => fly ? 'fly' : pigeon?.on ? 'pigeon' : drive?.on ? 'drive' : mode === 'ride' && (foot?.active || foot?.ask.open) ? 'foot' : mode, act: k => act(k), pause: () => mode === 'ride' ? A.pause() : A.resume() }); ui.build(streets, props); street = await new Street({ scene, sp, streets, traffic, life, sound, bike, camera, ui, props }).load();
@@ -249,6 +261,7 @@ async function boot() {
   // Firsts. From the second frame the normal background queue takes over.
   firsts.secret = LITE;
   try { tick(prev); } finally { firsts.secret = false; }
+  traffic.people.crowd.streetReady = true;
   window.MARK?.('drawn');
   walk.first(ui.loadEl.querySelector('input:checked')?.value); requestAnimationFrame(() => { ui.ready(); self.COUNT?.('ride'); }); warmed(); if (document.querySelector('meta[name=rooms]')) import('./together/index.js').then(m => m.start(window.LDN)).catch(e => console.warn('together', e)); allWarm.then(() => { sky.prepare(); press.add(horizon.tex.fine, horizon.tex.coarse, rooms(), LOGO.tLogo.value, pic.tC.value, pic.tN.value); press.scan(scene); }); allWarm.then(() => import('./transit/index.js')).then(m => m.start(window.LDN)).then(b => { below = b; }).catch(e => console.error('transit', e)); setTimeout(() => ui.riding(mode === 'ride'), 6200);
 }
@@ -314,6 +327,7 @@ async function warm() {
   });
   const first = new Set(openingMaterials), P = new THREE.Vector3(), F = new THREE.Frustum(), V = new THREE.Matrix4(), look = () => { const h = lift(camera); F.setFromProjectionMatrix(V.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); scene.traverseVisible(o => { if (!o.material || o.count === 0) return; if (o.frustumCulled && o.geometry && !o.crowd && !o.isBatchedMesh) { if (!F.intersectsObject(o)) return; const b = o.geometry.boundingSphere, d = b && P.copy(b.center).applyMatrix4(o.matrixWorld).distanceTo(camera.position) - b.radius; if (b && d > 60 && b.radius / d < .045) return; } /* a few pixels on the skyline can wait */ for (const m of matsOf(o)) { first.add(m); } }); lower(camera, h); }, hers = bike.hero?.worn || new Set();
   mode = 'ride'; dry = true; for (let i = 0; i < 60; i++) sim(1 / 30); for (const t of LITE ? [9] : [0, 1.6, 3.2, 4.8, 6, 6.4, 9]) { fly = t < 6.5 ? { ...intro(), t } : null; props.last = null; render(.001, .001); look(); } dry = false; fly = null; mode = 'load'; for (const m of hers) first.add(m); for (const root of [houseFront(streets).group, drive.tesla?.root]) root?.traverse(o => { for (const m of matsOf(o)) first.add(m); }); bike.hero?.face.paint(renderer);
+  if (LITE) await through(renderer.getContext());
   window.MARK?.('looked'); const by = new Map(); scene.add(extra); scene.traverse(o => { if (o.isLight || !(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return; for (const m of matsOf(o)) { if (!by.has(m)) by.set(m, new Map()); const L = by.get(m), k = kindOf(o); if (!L.has(k)) L.set(k, o); } });
   const now = [], late = []; for (const [m, L] of by) { if (first.has(m) || !m.visible) now.push(...L.values()); else { late.push([m, [...L.values()]]); m.visible = false; waiting.add(m); } }
   const bird = ([m]) => m.name.startsWith('pigeon-') ? 0 : 1; late.sort((a, b) => bird(a) - bird(b));

@@ -178,7 +178,27 @@ export async function streetPhotos(page, world, name, id) {
         delete camera.userData.studio;
         return renderer.domElement.toDataURL('image/jpeg',.97).split(',')[1];
       }, portrait);
-      writeFileSync(jpeg(name + (portrait ? '-close' : '-street')).path, Buffer.from(frame,'base64'));
+      const pixels = Buffer.from(frame,'base64');
+      writeFileSync(jpeg(name + (portrait ? '-close' : '-street')).path,pixels);
+      if (portrait && name === 'Karl') {
+        // With the fixed 880 by 600 lens, a bright copper seam used to
+        // run across the hairline. Ignore isolated highlights and count
+        // only columns containing at least two warm, bright samples.
+        const width=88, height=28;
+        const strip = await sharp(pixels).extract({left:384,top:172,width,height})
+          .removeAlpha().raw().toBuffer();
+        let columns=0;
+        for (let x=0;x<width;x++) {
+          let count=0;
+          for (let y=0;y<height;y++) {
+            const i=(y*width+x)*3;
+            if (strip[i]>136 && strip[i]-strip[i+1]>55 && strip[i+1]-strip[i+2]>10) count++;
+          }
+          if (count>=2) columns++;
+        }
+        console.log('Karl hairline',columns,'of',width,'columns with warm highlights');
+        assert.ok(columns<width*.20,'Bright line across the hairline');
+      }
     }
     const maps = await world.evaluate(() => {
       const {renderer,bike} = window.LDN;
@@ -447,3 +467,64 @@ export async function greeting(page,world) {
 }
 
 export const snapshot = (page, name) => page.screenshot(jpeg(name));
+
+// Move the lens to a pedestrian who is already walking this street.
+// Keep the original clothes, lighting and rig. The close page must be
+// requested by the live crowd draw and bound before the photo is taken.
+export async function pavement(world) {
+  const view = await world.evaluate(async () => {
+    const {hold,traffic,camera,renderer,finish,scene,bike,clock,sky} = window.LDN;
+    const people = traffic.people, c = people.crowd, lens = camera.clone();
+    const p = people.p.find(q=>q.body.portrait && !q.sit && !q.gone) ||
+      people.p.find(q=>!q.sit && !q.gone);
+    if (!p) throw Error('Empty street');
+    const before = people.cam;
+    hold(true);
+    try {
+      const yaw = p.yaw + .19, y = p.y+p.scale*1.35;
+      lens.position.set(p.x+Math.sin(yaw)*2.65,y+.09,p.z-Math.cos(yaw)*2.65);
+      lens.fov = 32;
+      lens.near = 1.94;
+      lens.lookAt(p.x,y,p.z);
+      lens.updateProjectionMatrix();
+      lens.updateMatrixWorld();
+      lens.userData.studio = true;
+      people.cam = lens;
+      let layer = 0, frames = 0, outfit;
+      const start = performance.now();
+      do {
+        people.draw(0,bike.pos,clock);
+        frames++;
+        // Read the same row as the vertex shader. Calling layer() here
+        // would mark the test subject as wanted even if the game did not.
+        layer = c.placedLayer(p.row);
+        outfit = c.wardrobe.ready.get(p.outfit)?.body ?? p.body;
+        if (layer < 0 && c.close.slots.has(outfit)) break;
+        // A software draw can occupy the compositor for seconds. Let the
+        // outstanding decode complete, then advance to the next pose.
+        await c.clothReady;
+        if (!c.close.pending) await new Promise(resolve=>setTimeout(resolve,80));
+      } while (frames<4 || performance.now()-start < 24000);
+      finish.blank = true;
+      finish.render(scene,lens,sky.exposure);
+      const photo = renderer.domElement.toDataURL('image/jpeg',.97).split(',')[1];
+      return { photo, id:p.body.id, outfit:outfit.id, lod:p.lod, uploads:c.close.uploads,
+        frames, distance:p.d, ready:c.streetReady, wanted:c.close.want.size, bad:c.close.bad.size,
+        bound:c.close.slots.get(outfit) === -layer-c.atlas.tiles-1,
+        resident:c.close.slots.size, layer, draws:c.main.n, contacts:c.under.count,
+        lost:renderer.getContext().isContextLost() };
+    } finally {
+      people.cam = before;
+      people.draw(0,bike.pos,clock);
+      finish.blank = true;
+      hold(false);
+    }
+  });
+  const {photo,...metrics} = view;
+  writeFileSync(jpeg('Pavement').path,Buffer.from(photo,'base64'));
+  console.log('Close pedestrian',JSON.stringify(metrics));
+  assert.ok(metrics.draws && metrics.contacts && !metrics.lost);
+  assert.ok(metrics.ready && metrics.uploads && metrics.resident<=4 && metrics.bound);
+  assert.equal(metrics.lod,0);
+  assert.ok(metrics.layer>=-20 && metrics.layer<=-17);
+}
