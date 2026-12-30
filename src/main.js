@@ -137,6 +137,7 @@ function quality(k, self) {
     traffic.density = +ui.saved.city * q.cars;
     traffic.detail = !finish.remembers || native ? 1 : clamp(finish.inner.y / 900, .65, 1);
   }
+  bike?.fine(finish.level);
   props?.clutter?.quality(finish.level); quality.k = k;
 }
 function put(g, yaw) { // join the side of the road that traffic keeps to
@@ -258,11 +259,14 @@ async function boot() {
   roads = roadMap();
   const recovery = new URLSearchParams(location.search).get('recover') === '1';
   A.quality(recovery ? 'low' : ui.saved.quality); A.blur(ui.saved.blur); A.weather(); sound.volume(ui.saved.vol); traffic.density = +ui.saved.city * q.cars; addEventListener('resize', () => resized = true); put(resumeRoad || streets.nearest(x, z, 80, 5), resumeRoad && Number.isFinite(checkpoint.yaw) ? checkpoint.yaw : s[3]);
+  // Compile the actual finishing passes while the street cells load.
+  // Never draw a second city just to initialise these programs.
+  const lens = LITE ? primeLens().catch(e => console.warn('Street lens',e)) : null;
   bike.traffic = traffic;
   new Schemes({ bike, game, foot, walk, ui, props, A, gps: () => gps, again: () => { const D = game.docked; if (!D) return; const { q: g, yaw } = game.undock(); ui.receipt(null); mode = 'ride'; put(g, yaw * 180 / Math.PI + 90); bike.rider(true); ui.riding(true); } });
-  press = new Press(renderer); firsts = new Firsts({ renderer, camera, finish }); firsts.scenes.add(scene); bike.ready = m => firsts.ready(m, scene); const wardrobe = play.wardrobe = new Wardrobe({ hero: bike.hero, ready: L => firsts.make(L.map(o => [o, o.material]), scene, true) }); world.prepare = async o => { await firsts.ready(o, scene); o.traverse(q => { for (const m of matsOf(q)) if (waiting.delete(m)) m.visible = true; }); };
+  press = new Press(renderer); firsts = new Firsts({ renderer, camera, finish }); firsts.scenes.add(scene); bike.ready = m => world.prepare(m); const wardrobe = play.wardrobe = new Wardrobe({ hero: bike.hero, ready: L => firsts.make(L.map(o => [o, o.material]), scene, true) }); world.prepare = async o => { await firsts.ready(o, scene); o.traverse(q => { for (const m of matsOf(q)) if (waiting.delete(m)) m.visible = true; }); };
   city.relief.stores.ready = async g => { if (hold) return; await world.prepare(g); await world.ship(Object.assign(g, { meshes: g.children.slice() })); g.visible = false; };
-  ui.progress(.86, 'Laying bricks'); await cells[FILM ? 'whole' : 'near'](bike.pos.x, bike.pos.z, FILM ? cells.reach : 140, k => ui.progress(.86 + .12 * k)); window.MARK?.('cells'); endPrefetch(); ui.progress(.98, 'Polishing the brass'); await world.preload(bike.pos.x, bike.pos.z); window.MARK?.('preloaded'); city.relief.fill(bike.pos.x, bike.pos.z); window.MARK?.('horizon'); for (const t = performance.now(); !city.surface.real && performance.now() - t < 3000;) await new Promise(r => setTimeout(r, 30)); window.MARK?.('walls ' + city.surface.real); await horizon.whole(); window.MARK?.('far city ' + horizon.done); await Promise.all([wardrobe.done, houseFront(streets).ready, car]); await warm(); settleDown(scene, new THREE.Group(), [horizon.air]);
+  ui.progress(.86, 'Laying bricks'); await cells[FILM ? 'whole' : 'near'](bike.pos.x, bike.pos.z, FILM ? cells.reach : 140, k => ui.progress(.86 + .12 * k)); window.MARK?.('cells'); endPrefetch(); ui.progress(.98, 'Polishing the brass'); await world.preload(bike.pos.x, bike.pos.z); window.MARK?.('preloaded'); city.relief.fill(bike.pos.x, bike.pos.z); window.MARK?.('horizon'); for (const t = performance.now(); !city.surface.real && performance.now() - t < 3000;) await new Promise(r => setTimeout(r, 30)); window.MARK?.('walls ' + city.surface.real); await horizon.whole(); window.MARK?.('far city ' + horizon.done); await Promise.all([wardrobe.done, houseFront(streets).ready, car, lens]); await warm(); settleDown(scene, new THREE.Group(), [horizon.air]);
   if (!FILM) workingPort = harbour({ scene, streets, traffic, sound, life, bike });
   window.LDN = { get roadMaps() { return [surfaces.tStone.value,surfaces.tStoneN.value]; }, waterMirror, port, harbour: workingPort, press, farGround, firsts, play, walk, drive, warm: allWarm, waiting, cells, sound, light: lightState, get clock() { return clock; }, set clock(v) { clock = v; }, Props, world, life, game, act, set fly(v) { fly = v; }, get dock() { return dock; }, step: advance, see, hold(v) { frozen = v; }, A, bike, sky, streets, props, traffic, street, foot, city, ui, gps, pigeon, camera, scene, renderer, finish, I, K, ground, get mode() { return mode; }, set change(v) { change = v; }, go(lat, lon, yaw) { const [a, b] = project(lat, lon); A.land(a, b, yaw); fly = null; ui.riding(true); }, /** Resolves when everything round the rider stands. */ async there() { while (hold) await new Promise(r => setTimeout(r, 20)); const p = mode === 'still' ? camera.position : bike.pos; hold = true; await cells.whole(p.x, p.z, 2); hold = false; city.relief.fill(p.x, p.z); }, shot(lat, lon, y, yaw, pitch = 0, fov = 60) { const [a, b] = project(lat, lon); mode = 'still'; camera.position.set(a, y, b); camera.rotation.set(pitch, -yaw * Math.PI / 180, 0, 'YXZ'); camera.fov = fov; camera.updateProjectionMatrix(); }, ride() { mode = 'ride'; } };
   traffic.people.queue = new EntranceQueue(window.LDN);
@@ -304,7 +308,10 @@ function standIn(L, hers, by = new Map()) {
     while (back.size) {
       await new Promise(r => setTimeout(r, 120));
       if (late && [...hers].every(made) && [...hers].some(m => back.has(m))) {
-        const parts = []; bike.hero.root.traverse(o => { if (o.material) parts.push([o, o.material]); });
+        const parts = [];
+        for (const root of [bike.hero.root,...bike.ridingParts()]) root.traverse(o => {
+          for (const m of matsOf(o)) parts.push([o,m]);
+        });
         await firsts.make(parts, scene, true);
         for (const m of hers) { m.visible = true; waiting.delete(m); back.delete(m); }
       }
@@ -335,6 +342,26 @@ async function compileOpening(objects) {
     }
   }
 }
+async function primeLens() {
+  const { painter } = finish;
+  const passes = [finish.mZ,finish.mJoin,finish.mSteady,finish.mBounce,
+    finish.mDown,finish.mUp,finish.mEye,finish.mOut,finish.mEnd];
+  if (finish.ao) passes.push(finish.mAO,finish.mBlur);
+  if (sky.wet>.3 || finish.level>1) passes.push(finish.mMir,finish.mStreak);
+  await inTurn(passes, async material => {
+    const old = renderer.getRenderTarget();
+    const mesh = new THREE.Mesh(painter.mesh.geometry,material);
+    let linked;
+    try {
+      // Only the last pass uses the canvas colour space.
+      renderer.setRenderTarget(material===finish.mEnd ? null : finish.z);
+      linked = renderer.compileAsync(few([mesh]),painter.camera,painter.scene);
+    } finally { renderer.setRenderTarget(old); }
+    await linked;
+  });
+  window.MARK?.('lens');
+}
+
 // A cold street puts all remaining texture uploads in the first draw.
 // Stage the large static ones in small batches while the cover is up.
 async function primeStreet(materials) {
@@ -380,6 +407,11 @@ async function warm() {
     for (const m of matsOf(o)) if (m.name === 'car' || m.name === 'clear') openingMaterials.push(m);
   });
   const first = new Set(openingMaterials), P = new THREE.Vector3(), F = new THREE.Frustum(), V = new THREE.Matrix4(), look = () => { const h = lift(camera); F.setFromProjectionMatrix(V.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); scene.traverseVisible(o => { if (!o.material || o.count === 0) return; if (o.frustumCulled && o.geometry && !o.crowd && !o.isBatchedMesh) { if (!F.intersectsObject(o)) return; const b = o.geometry.boundingSphere, d = b && P.copy(b.center).applyMatrix4(o.matrixWorld).distanceTo(camera.position) - b.radius; if (b && d > 60 && b.radius / d < .045) return; } /* a few pixels on the skyline can wait */ for (const m of matsOf(o)) { first.add(m); } }); lower(camera, h); }, hers = bike.hero?.worn || new Set();
+  // Select exactly the bike used in play, including the first frame
+  // after the cover. Flat stand-ins cannot reproduce the moving cuffs.
+  for (const root of bike.ridingParts()) root.traverse(o => {
+    for (const m of matsOf(o)) hers.add(m);
+  });
   mode = 'ride'; dry = true; for (let i = 0; i < 60; i++) sim(1 / 30); for (const t of LITE ? [9] : [0, 1.6, 3.2, 4.8, 6, 6.4, 9]) { fly = t < 6.5 ? { ...intro(), t } : null; props.last = null; render(.001, .001); look(); } dry = false; fly = null; mode = 'load'; for (const m of hers) first.add(m); for (const root of [houseFront(streets).group, drive.tesla?.root]) root?.traverse(o => { for (const m of matsOf(o)) first.add(m); }); bike.hero?.face.paint(renderer);
   if (LITE) await through(renderer.getContext());
   window.MARK?.('looked'); const by = new Map(); scene.add(extra); scene.traverse(o => { if (o.isLight || !(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return; for (const m of matsOf(o)) { if (!by.has(m)) by.set(m, new Map()); const L = by.get(m), k = kindOf(o); if (!L.has(k)) L.set(k, o); } });

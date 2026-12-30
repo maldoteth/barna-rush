@@ -586,3 +586,46 @@ export async function pavement(world) {
   assert.deepEqual(metrics.scans,[[0,true,true],[0,true,true]]);
   assert.ok(metrics.tile && metrics.stone.every(Boolean));
 }
+
+// The story has paused the opening ride. Draw the same lens again while
+// the background queue is still busy. Count real colour draws, since a
+// loaded mesh can be hidden or waiting for its material.
+export async function handlebars(world) {
+  const shot = await world.evaluate(()=>{
+    const { renderer:r, scene, camera, sky, bike, finish, waiting } = window.LDN;
+    const gl = r.getContext(), original = r.renderBufferDirect;
+    const parts = new Set([bike.hands,bike.arms,...bike.m.meshes]);
+    const drawn = new Set(), pending = [], errors = [];
+    for (const mesh of parts) {
+      const m = mesh.material;
+      if (!m.visible || waiting.has(m) || m.isMeshLambertMaterial) pending.push(m.name || m.type);
+    }
+    r.renderBufferDirect = function(cam,world,geo,mat,mesh,group) {
+      const before = r.info.render.calls;
+      original.call(r,cam,world,geo,mat,mesh,group);
+      if (cam!==camera || !parts.has(mesh) || mat!==mesh.material || before===r.info.render.calls) return;
+      drawn.add(mat.name);
+      const program = r.properties.get(mat).currentProgram?.program;
+      if (!program || !gl.getProgramParameter(program,gl.LINK_STATUS)) {
+        errors.push([mat.name,program && gl.getProgramInfoLog(program)?.slice(0,200)]);
+      }
+    };
+    try {
+      finish.render(scene,camera,sky.exposure);
+      const photo = r.domElement.toDataURL('image/jpeg',.97).split(',')[1];
+      return { photo, drawn:[...drawn], pending, errors, remaining:waiting.size,
+        bike:bike.brand, detail:bike.both.indexOf(bike.m), rider:bike.view, level:finish.level,
+        linked:[finish.mZ,finish.mJoin,finish.mSteady,finish.mBounce,finish.mEnd].map(
+          m=>r.properties.get(m).programs?.size), lost:gl.isContextLost() };
+    } finally { r.renderBufferDirect=original; }
+  });
+  const {photo,...proof} = shot;
+  writeFileSync(jpeg('Handlebars').path,Buffer.from(photo,'base64'));
+  console.log('First ride', JSON.stringify(proof));
+  assert.deepEqual(proof.pending,[]);
+  assert.deepEqual(proof.errors,[]);
+  assert.ok(!proof.lost && proof.rider===0 && proof.detail===1 && proof.level===0);
+  for (const name of ['herHands','sleeve','paint','rubber'])
+    assert.ok(proof.drawn.includes(name),'Missing '+name+' on first ride');
+  assert.deepEqual(proof.linked,[1,1,1,1,1]);
+}

@@ -38,7 +38,23 @@ export class Bike {
     if (this.ready) for (const m of both) await this.ready(m); if (this.wanted !== brand) { for (const m of both) this.root.remove(m); return; } for (const m of this.both || []) this.root.remove(m); this.both = both; this.m = null; this.brand = brand; const { wheel, tray } = CAT[id].meta; this.radius = wheel || RW; this.tray = tray || [0, .925, -.505]; this.goods?.position.set(...this.tray); for (const o of [this.simple, this.rw, this.cr, this.simpleHead, this.fw]) o.visible = false; this.fine();
   }
   /** the fine bike at high quality, the ordinary one below that: the finer tray and strap are half a millisecond, which medium and low should not pay */
-  fine() { if (!this.both) return; const [a, b] = this.both, m = LOOK.level < 2 ? b : a; if (m === this.m) return; a.visible = m === a; b.visible = m === b; this.m = m; }
+  fine(level) {
+    // The finish pass updates LOOK only after the bike has been posed.
+    // Keep the selected level through that first frame and a bike change.
+    if (level !== undefined) this.detail = level;
+    if (!this.both) return;
+    const [a, b] = this.both, m = (this.detail ?? LOOK.level) < 2 ? b : a;
+    if (m === this.m) return;
+    a.visible = m === a;
+    b.visible = m === b;
+    this.m = m;
+  }
+  // The hero skeleton and these first-person meshes have different roots.
+  // Hands, sleeves, the fork and its grips must be ready together.
+  ridingParts() {
+    const frame = this.m ? [this.m] : [this.simple,this.simpleHead,this.cr,this.fw,this.rw];
+    return [...frame,this.hands,this.arms];
+  }
   /** Goods in the front tray. */
   carry(g) { this.goods = g; g.position.set(...(this.tray || [0, .925, -.505])); this.head.add(g); }
   /** The bike is stolen, or back. Its lamp stays in the scene without light: one lamp fewer, and every shader of the city would be built again. */
