@@ -63,6 +63,8 @@ body > .retry-city { position: fixed; z-index: 101; right: 24px; top: 24px; bord
 .cv:after{content:"";position:absolute;inset:0;background:linear-gradient(96deg,rgba(9,13,30,.66),rgba(9,13,30,.34) 32%,rgba(9,13,30,0) 56%),linear-gradient(0deg,rgba(9,13,30,.55),rgba(9,13,30,0) 20%);pointer-events:none}
 .cv .in{position:absolute;inset:0;z-index:1;padding:calc(var(--u)*5.2) calc(var(--u)*5.4);display:flex;flex-direction:column}
 .logo{display:flex;align-items:center;margin:0;height:calc(var(--u)*10.6);gap:calc(var(--u)*.7)}.logo{height:calc(var(--u)*7.6)}.logo b{font:700 calc(var(--u)*9.6)/.8 'Archivo Narrow','Arial Narrow',sans-serif;letter-spacing:-.03em;color:#fff;text-shadow:0 calc(var(--u)*.25) calc(var(--u)*.6) rgba(0,0,0,.35)}.logo .o{height:100%;aspect-ratio:1;position:relative}.logo canvas{position:absolute;inset:-8.14%;width:116.28%;height:116.28%}
+/* whose game it is, over its name */
+.orig{display:block;flex:none;align-self:flex-start;width:max(84px,calc(var(--u)*9));margin-bottom:calc(var(--u)*1.8);filter:drop-shadow(0 1px 6px rgba(0,0,0,.45))}
 .tag{margin:calc(var(--u)*1.6) 0 0;font-size:max(14px,calc(var(--u)*2.5));font-weight:600;letter-spacing:.005em}
 .menu{border:0;padding:0;margin:auto 0 calc(var(--u)*3.2);display:flex;flex-direction:column;align-items:flex-start;gap:calc(var(--u)*.35)}
 .menu label{cursor:pointer;position:relative;font-size:max(20px,calc(var(--u)*3));font-weight:700;line-height:1.35;color:rgba(255,255,255,.72);transition:color .2s,padding .2s;padding-left:0}.menu input{position:absolute;opacity:0}.menu label:hover{color:#fff}
