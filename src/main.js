@@ -18,6 +18,7 @@ import { Streets, lightState } from './streets.js';
 import { Props } from './props.js';
 import { Bike } from './bike.js';
 import { Traffic } from './traffic.js';
+import { bodies } from './people.js';
 import { Signs } from './signs.js';
 import { Sound } from './audio.js';
 import { UI } from './ui.js';
@@ -180,7 +181,13 @@ async function boot() {
   ui = new UI(root, A); wake(ui.saved); { const L = ui.loadEl, q = v => L.querySelector(`input[value=${v}]`); if (ui.saved.way && L.querySelector('input:checked')?.defaultChecked) { const way = q(ui.saved.way) || q('bike'); way.checked = true; way.dispatchEvent(new Event('change')); } } if (window.MARK) { const f = ui.progress.bind(ui); let l; ui.progress = (k, n) => { f(k, n); if (n !== l || !n) MARK((l = n) + ' ' + k.toFixed(2)); }; } renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.autoClear = false; renderer.info.autoReset = false; renderer.debug.checkShaderErrors = !import.meta.env?.PROD; // asking every program for its errors makes the graphics card finish it first
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(66, innerWidth / innerHeight, .08, 9000); finish = new Finish(renderer); finish.inStory = () => !!ui?.saved?.play?.story?.active; finish.remembers = !FILM; let got = 0; const total = 1.5e6, on = n => { got += n; ui.progress(Math.min(.6, got / total * .6), 'Unfolding the map'); };
   const fronts = Promise.all([loadBrands(), loadFronts(), loadChains()]); /* on their way beside the map */ const T = makeTextures(); T.wall = wallSurface(); /* brick and stone are unpacked beside all the rest */ setNoise(T.noise); early(); // work that needs no map is done while the map is on its way
-  await districtsReady; const berths = FILM ? null : harbourPlan(); const land = loadLand(), [sp, parked, zones] = await Promise.all([loadPack('./data/streets.json', on), fetch('./data/parked.json').then(r => r.json()), fetch('./data/zones.json').then(r => r.json()), loadArt()]); await land; mapHere(); ui.progress(.62, 'Mixing brick, stone and tarmac'); await wait(); sky = new Sky(renderer, scene, T.noise); await document.fonts?.ready; await fronts;
+  await districtsReady;
+  const berths = FILM ? null : harbourPlan();
+  const [sp, parked, zones] = await Promise.all([
+    loadPack('./data/streets.json', on), fetch('./data/parked.json').then(r => r.json()),
+    fetch('./data/zones.json').then(r => r.json()), loadArt(), loadLand()
+  ]);
+  mapHere(); ui.progress(.62, 'Mixing brick, stone and tarmac'); await wait(); sky = new Sky(renderer, scene, T.noise); await document.fonts?.ready; await fronts;
   scene.userData.berths = await berths;
   ground = buildGround(sp.head, T, scene); streets = new Streets(sp, ground); city = new Houses(streets, T, { tex: makeSigns() }, scene, renderer); cells = new Cells(scene, streets, sp.head, parked.cells, { top: WALL_H, col: COL }); cells.seen = new Seen(scene, camera, renderer);
   const s = STARTS[0], story = ui.saved.play?.story;
@@ -192,7 +199,16 @@ async function boot() {
   else cells.prime(x, z, 140);
   ui.progress(.66, 'Raising the landmarks'); await wait();
   bike = new Bike(scene, streets); world = new World(scene, streets); world.lean = lean; await world.build(f => ui.progress(.66 + f * .04)); for (const m of world.marks) for (const [outline, high] of m.meta.hides || []) cells.seen.hide(outline.map(([x, z]) => [x + m.x, z + m.z]), high); horizon = new Horizon(scene, sky, { renderer, ground, holes: footprints() }); horizon.hurry = true; horizon.start(); /* its worker lays out the far city while the near one is built */ let nn = 0; const step = name => () => { nn++; ui.progress(.7 + .16 * Math.min(1, nn / 70), name); };
-  props = new Props(sp, scene, T, streets, world); props.parked = parked.rows; props.zones = zones; if (!/[?&]film/.test(location.search)) props.live().catch(e => console.info('Bicing now: ' + e.message)); await props.build(step('Setting out the docks'), parked.used, renderer); const dress = new Roads(ground, { renderer, camera, finish, streets, props, sp, T, scene }); await dress.stones; traffic = new Traffic(scene, streets); await traffic.load(step('Starting the buses')); traffic.people.cam = camera; const quay = await new Quay({ scene, streets, world, props }).load(); const terraces = await new Terraces({ scene, streets, world, props }).load(); traffic.people.guests = key => terraces.seats(key); const signs = await new Signs(scene, streets).load(); if (signs) { world.fleets.push(signs); props.stills.push(signs); } life = await new Life(scene, streets, world, props).build(step('Feeding the pigeons')); await bike.load(); game = new Game({ scene, ui, bike, streets, props, traffic, world, life, sound, bounds: ground.bounds }); await game.build(); play = new Play({ scene, ui, bike, streets, props, traffic, world, life, game, sound, sky, camera, I, K, analog, A, mode: () => fly ? 'fly' : pigeon?.on ? 'pigeon' : drive?.on ? 'drive' : mode === 'ride' && (foot?.active || foot?.ask.open) ? 'foot' : mode, act: k => act(k), pause: () => mode === 'ride' ? A.pause() : A.resume() }); ui.build(streets, props); street = await new Street({ scene, sp, streets, traffic, life, sound, bike, camera, ui, props }).load();
+  // Decode passers-by while the street furniture is going in. Traffic
+  // consumes this same promise, in cast order, before its first draw.
+  bodies();
+  props = new Props(sp, scene, T, streets, world); props.parked = parked.rows; props.zones = zones; if (!/[?&]film/.test(location.search)) props.live().catch(e => console.info('Bicing now: ' + e.message)); await props.build(step('Setting out the docks'), parked.used, renderer);
+  window.MARK?.('props');
+  const dress = new Roads(ground, { renderer, camera, finish, streets, props, sp, T, scene }); await dress.stones; traffic = new Traffic(scene, streets); await traffic.load(step('Starting the buses')); traffic.people.cam = camera;
+  window.MARK?.('crowd');
+  const quay = await new Quay({ scene, streets, world, props }).load(); const terraces = await new Terraces({ scene, streets, world, props }).load(); traffic.people.guests = key => terraces.seats(key); const signs = await new Signs(scene, streets).load(); if (signs) { world.fleets.push(signs); props.stills.push(signs); } life = await new Life(scene, streets, world, props).build(step('Feeding the pigeons')); await bike.load();
+  window.MARK?.('rider');
+  game = new Game({ scene, ui, bike, streets, props, traffic, world, life, sound, bounds: ground.bounds }); await game.build(); play = new Play({ scene, ui, bike, streets, props, traffic, world, life, game, sound, sky, camera, I, K, analog, A, mode: () => fly ? 'fly' : pigeon?.on ? 'pigeon' : drive?.on ? 'drive' : mode === 'ride' && (foot?.active || foot?.ask.open) ? 'foot' : mode, act: k => act(k), pause: () => mode === 'ride' ? A.pause() : A.resume() }); ui.build(streets, props); street = await new Street({ scene, sp, streets, traffic, life, sound, bike, camera, ui, props }).load();
   foot = new Foot({ scene, bike, streets, game, ui, sound, traffic, people: traffic.people, props, street, camera, I, arrive, mode: m => m ? mode = m : mode }); /* after Street, whose bodies she needs, and after Play, so that she can take the bike's own update over */
   { const p = new Path2D(); for (const k of ['river', 'pond']) { const v = sp.get(k + '.v'), ix = sp.get(k + '.i'); for (let i = 0; i < ix.length; i += 3) { p.moveTo(v[ix[i] * 2], v[ix[i] * 2 + 1]); p.lineTo(v[ix[i + 1] * 2], v[ix[i + 1] * 2 + 1]); p.lineTo(v[ix[i + 2] * 2], v[ix[i + 2] * 2 + 1]); p.closePath(); } } ui.water = p; }
   A.interview = async (id, o) => { const [E, { face }] = await Promise.all([import('./play/interview/engine.js'), import('./people/face.js')]); E.setStage({ renderer, face, you: { person: me.person, name: me.name }, volume: () => ui.saved.vol, pause() { frozen = true; asleep(true); root.classList.add('off'); sound.volume(0); }, resume() { root.classList.remove('off'); sound.volume(ui.saved.vol); quality(quality.k); asleep(false); frozen = false; } }); return E.play(id, o); }; // a job interview; the city sleeps meanwhile
@@ -228,7 +244,13 @@ async function boot() {
   self.ARCADE.loading();
   drive.choose(self.FLOOR?.carModel, self.FLOOR?.carColour);
   if (ui.loadEl.querySelector('input:checked')?.value === 'car') await drive.tesla?.equip(drive.prepare);
-  await wardrobe.done; ui.progress(1, 'Ready'); firsts.on = sky.open = !/[?&]film/.test(location.search); mode = 'ride'; fly = LITE ? null : intro(); /* the city from the air is twice the work of the street */ prev = performance.now(); tick(prev); walk.first(ui.loadEl.querySelector('input:checked')?.value); requestAnimationFrame(() => { ui.ready(); self.COUNT?.('ride'); }); warmed(); if (document.querySelector('meta[name=rooms]')) import('./together/index.js').then(m => m.start(window.LDN)).catch(e => console.warn('together', e)); allWarm.then(() => { sky.prepare(); press.add(horizon.tex.fine, horizon.tex.coarse, rooms(), LOGO.tLogo.value, pic.tC.value, pic.tN.value); press.scan(scene); }); allWarm.then(() => import('./transit/index.js')).then(m => m.start(window.LDN)).then(b => { below = b; }).catch(e => console.error('transit', e)); setTimeout(() => ui.riding(mode === 'ride'), 6200);
+  await wardrobe.done; ui.progress(1, 'Ready'); firsts.on = sky.open = !/[?&]film/.test(location.search); mode = 'ride'; fly = LITE ? null : intro(); /* the city from the air is twice the work of the street */ prev = performance.now();
+  // Let the first street frame register all its drawn materials with
+  // Firsts. From the second frame the normal background queue takes over.
+  firsts.secret = LITE;
+  try { tick(prev); } finally { firsts.secret = false; }
+  window.MARK?.('drawn');
+  walk.first(ui.loadEl.querySelector('input:checked')?.value); requestAnimationFrame(() => { ui.ready(); self.COUNT?.('ride'); }); warmed(); if (document.querySelector('meta[name=rooms]')) import('./together/index.js').then(m => m.start(window.LDN)).catch(e => console.warn('together', e)); allWarm.then(() => { sky.prepare(); press.add(horizon.tex.fine, horizon.tex.coarse, rooms(), LOGO.tLogo.value, pic.tC.value, pic.tN.value); press.scan(scene); }); allWarm.then(() => import('./transit/index.js')).then(m => m.start(window.LDN)).then(b => { below = b; }).catch(e => console.error('transit', e)); setTimeout(() => ui.riding(mode === 'ride'), 6200);
 }
 /** Shaders are most of the wait on a first visit. So the loading screen only waits for what the opening flight can see; the rest is compiled in the background during the ride, and each thing appears once the graphics card is ready for it. Rosie does not wait: all of her is ready before the start, as she may be seen from outside at any moment. */
 const lean = !/[?&](film|keep)/.test(location.search), waiting = new Set(); let warmed = null, release; const allWarm = new Promise(r => release = r);
@@ -304,7 +326,7 @@ async function warm() {
     // A dry start can switch to a shower before the background queue drains.
     const soon = new Set([...openingMaterials, ...hers]);
     ground.group.traverse(o => { for (const m of matsOf(o)) if (mine.includes(m)) soon.add(m); });
-    for (const m of mine) if (m.name === 'hz-ground' || m.name === 'green' || m.name === 'car' || m.name === 'clear') soon.add(m);
+    for (const m of mine) if (m.name === 'hz-ground' || m.name === 'walls' || m.name === 'green' || m.name === 'car' || m.name === 'clear') soon.add(m);
     const start = standIn(mine.filter(m => !soon.has(m)), hers, by), kinds = new Map(), list = []; window.MARK?.('soon ' + [...soon].map(m => m.name || m.type)); for (const m of soon) if (by.has(m)) list.push(...by.get(m).values()); for (const o of start?.shown ?? []) { const k = o.material.uuid + kindOf(o); if (!kinds.has(k)) kinds.set(k, o); } list.push(...kinds.values());
     await inTurn(list, async o => { const t = renderer.getRenderTarget(); renderer.setRenderTarget(finish.rt); let p; try { p = renderer.compileAsync(few([o]), camera, scene); } finally { renderer.setRenderTarget(t); } await p; }, n => ui.progress(.98 + .018 * n / list.length)); behind = start; window.MARK?.(`quick ${list.length} made`);
   } else {
@@ -312,7 +334,19 @@ async function warm() {
   for (const t = performance.now(); mine.some(m => !made(m)) && performance.now() - t < PATIENCE;) await new Promise(r => setTimeout(r, 10)); behind = standIn(mine.filter(m => !made(m)), hers); window.MARK?.('compiled' + (behind ? ', some still to come' : ''));
   }
   if (FILM) scene.traverse(o => { if (o.isLight) return; if (!o.visible) { shown.push(o); o.visible = true; } if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } }); camera.position.set(bike.pos.x, 2, bike.pos.z); camera.updateMatrixWorld();
-  if (lean) shedAll(scene); finish.render(scene, camera, sky.exposure); waterMirror.warm(); if (lean) forget(); streets.tight(); window.MARK?.('drawn'); for (const o of shown) o.visible = false; for (const o of culled) o.frustumCulled = true; scene.remove(extra); await wait();
+  if (lean) shedAll(scene);
+  // Light mode already starts at street level. Draw it once at the real
+  // camera, with fresh exposure and no history from a hidden second view.
+  // The aerial approach and film tools retain their separate preflight.
+  if (LITE) finish.warm = false;
+  else {
+    finish.render(scene, camera, sky.exposure);
+    waterMirror.warm();
+  }
+  if (lean) forget();
+  streets.tight();
+  window.MARK?.('prepared');
+  for (const o of shown) o.visible = false; for (const o of culled) o.frustumCulled = true; scene.remove(extra); await wait();
   warmed = async () => { let i = 0, gate = Promise.resolve(); const turn = () => gate = gate.then(() => new Promise(r => document.hidden ? setTimeout(r) : requestAnimationFrame(() => r()))), one = async () => { while (i < late.length) { const [m, L] = late[i++]; if (waiting.has(m)) { await turn(); /* one a frame, so that riding stays smooth */ await firsts.make(L.map(o => [o, m]), scene); m.visible = true; waiting.delete(m); } await wait(); } }; if (QUICK) { await behind?.(); if (LITE) for (; i < late.length; i++) { const [m] = late[i]; m.visible = true; waiting.delete(m); } /* the guard in firsts.js makes these when they are first seen */ } await Promise.all([one(), one(), one(), QUICK ? null : behind]); g.dispose(); release(late.length); if (!FILM) sendRest(); };
 }
 /** What the opening did not show goes to the graphics card a little each frame while one rides, so that turning round does not stop the picture. */
