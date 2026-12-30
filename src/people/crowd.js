@@ -294,7 +294,7 @@ export class Crowd extends THREE.BatchedMesh {
     if (compact) d.defines = { ...d.defines, PACKED_CLOTH:1 };
   }
   use(l) { this._multiDrawStarts = l.s; this._multiDrawCounts = l.c; this._multiDrawCount = l.n; }
-  onBeforeRender() { this.drawn = true; this.use(this.main); } onBeforeShadow() { this.use(this.dark); }
+  onBeforeRender() { this.use(this.main); } onBeforeShadow() { this.use(this.dark); }
   layer(body, distance) {
     const index = this.close?.page(body, distance);
     return index === undefined ? body.layer : -(this.atlas.tiles+index+1);
@@ -303,6 +303,7 @@ export class Crowd extends THREE.BatchedMesh {
   /** Puts one drawing on the list. row: which person; part: {start, count}. */
   add(l, part, row) { if (!part.count || l.n >= this.maxDraw) return; l.s[l.n] = part.start; l.c[l.n] = part.count; this.ids[(l === this.dark ? this.maxDraw : 0) + l.n] = row; l.n++; if (l === this.main) this.tris += part.count / 3; }
   bonesOf(row) { return this.data.subarray(row * W * 4, row * W * 4 + NB * 12); }
+  placedLayer(row) { return this.data[(row * W + NB * 3) * 4 + 7]; }
   place(row, x, y, z, yaw, scale, wide, layer) { const o = (row * W + NB * 3) * 4, d = this.data, l = (row * W + LAST) * 4, known = this.placed[row] === this.turn - 1 && Math.abs(d[o] - x) + Math.abs(d[o + 2] - z) < 1; d[l] = known ? d[o] : x; d[l + 1] = known ? d[o + 1] + H(d[o], d[o + 2]) - H(x, z) : y; d[l + 2] = known ? d[o + 2] : z; this.placed[row] = this.turn; d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = scale; d[o + 4] = Math.cos(yaw); d[o + 5] = Math.sin(yaw); d[o + 6] = wide; d[o + 7] = layer; }
   /** The dark under both feet of the person in this row, and a wide faint one below the body. k: 0..1, how much of it is left at this distance. */
   stand(row, b, k, sit, push) { const o = (row * W + NB * 3) * 4, d = this.data, B = row * W * 4, X = d[o], Y = d[o + 1] + .036, Z = d[o + 2], s = d[o + 3], c = d[o + 4], q = d[o + 5], w = s * d[o + 6], J = b.J; let mx = 0, mz = 0; const at = (i, r) => { const e = B + i * 12 + r * 4, j = J[i]; return d[e] * j[0] + d[e + 1] * j[1] + d[e + 2] * j[2] + d[e + 3]; };
@@ -311,9 +312,12 @@ export class Crowd extends THREE.BatchedMesh {
   /** pal: 11 times [r, g, b, roughness] in linear light: slots, then two colours for held things. */
   colours(row, pal) { this.data.set(pal, (row * W + PAL) * 4); }
   end() {
-    if (this.drawn || !this.close) {
-      this.close?.end(performance.now());
+    // A shadow, prepass or offscreen camera can be the first to render a
+    // person. Start streaming once the street itself is ready.
+    if (!this.close || this.streetReady) {
+      if (this.close && !this.close.busy) this.clothReady = this.close.end(performance.now());
       this.wardrobe?.update();
-    } const u = this.under; u.visible = u.count > 0; if (u.count) { u.instanceMatrix.clearUpdateRanges(); u.instanceMatrix.addUpdateRange(0, u.count * 16); u.instanceMatrix.needsUpdate = true; u.instanceColor.clearUpdateRanges(); u.instanceColor.addUpdateRange(0, u.count * 3); u.instanceColor.needsUpdate = true; } this.bones.needsUpdate = true; this.list.needsUpdate = true; this.use(this.main); this.visible = this.main.n > 0 && this.material.visible; }
+    }
+    const u = this.under; u.visible = u.count > 0; if (u.count) { u.instanceMatrix.clearUpdateRanges(); u.instanceMatrix.addUpdateRange(0, u.count * 16); u.instanceMatrix.needsUpdate = true; u.instanceColor.clearUpdateRanges(); u.instanceColor.addUpdateRange(0, u.count * 3); u.instanceColor.needsUpdate = true; } this.bones.needsUpdate = true; this.list.needsUpdate = true; this.use(this.main); this.visible = this.main.n > 0 && this.material.visible; }
   copy() { return this; } raycast() {} computeBoundingSphere() {} computeBoundingBox() {}
 }

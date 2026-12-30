@@ -470,19 +470,27 @@ export async function pavement(world) {
       lens.updateMatrixWorld();
       lens.userData.studio = true;
       people.cam = lens;
-      let layer = 0;
+      let layer = 0, frames = 0, outfit;
       const start = performance.now();
       do {
         people.draw(0,bike.pos,clock);
-        const b = c.wardrobe.ready.get(p.outfit)?.body ?? p.body;
-        layer = c.layer(b,p.d);
-        if (layer < 0) break;
-        await new Promise(resolve=>requestAnimationFrame(resolve));
-      } while (performance.now()-start < 12000);
+        frames++;
+        // Read the same row as the vertex shader. Calling layer() here
+        // would mark the test subject as wanted even if the game did not.
+        layer = c.placedLayer(p.row);
+        outfit = c.wardrobe.ready.get(p.outfit)?.body ?? p.body;
+        if (layer < 0 && c.close.slots.has(outfit)) break;
+        // A software draw can occupy the compositor for seconds. Let the
+        // outstanding decode complete, then advance to the next pose.
+        await c.clothReady;
+        if (!c.close.pending) await new Promise(resolve=>setTimeout(resolve,80));
+      } while (frames<4 || performance.now()-start < 24000);
       finish.blank = true;
       finish.render(scene,lens,sky.exposure);
       const photo = renderer.domElement.toDataURL('image/jpeg',.97).split(',')[1];
-      return { photo, id:p.body.id, lod:p.lod, uploads:c.close.uploads,
+      return { photo, id:p.body.id, outfit:outfit.id, lod:p.lod, uploads:c.close.uploads,
+        frames, distance:p.d, ready:c.streetReady, wanted:c.close.want.size, bad:c.close.bad.size,
+        bound:c.close.slots.get(outfit) === -layer-c.atlas.tiles-1,
         resident:c.close.slots.size, layer, draws:c.main.n, contacts:c.under.count,
         lost:renderer.getContext().isContextLost() };
     } finally {
@@ -496,7 +504,7 @@ export async function pavement(world) {
   writeFileSync(jpeg('Pavement').path,Buffer.from(photo,'base64'));
   console.log('Close pedestrian',JSON.stringify(metrics));
   assert.ok(metrics.draws && metrics.contacts && !metrics.lost);
-  assert.ok(metrics.uploads && metrics.resident<=4);
+  assert.ok(metrics.ready && metrics.uploads && metrics.resident<=4 && metrics.bound);
   assert.equal(metrics.lod,0);
   assert.ok(metrics.layer>=-20 && metrics.layer<=-17);
 }
