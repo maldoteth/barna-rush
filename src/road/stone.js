@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { R } from './map.js';
 import { cityAsset } from '../net.js';
 import { LITE } from '../lite.js';
+import { TexturePages } from '../light/texture-pages.js';
 export const LAYER = { slab: 0, hex: 1, plank: 2, sett: 3, granite: 4, dirt: 5, stone: 6, mastic: 7, smooth: 8, panot: 9 }, TILE = [2.4, 2.25, 2.4, 3.2, 1.6, 4, 2.4, 1.6, 1.6, 1.6];
 export const PANOT = { flower: 0, rings: 2, four: 3, nine: 4, circles: 5, calavera: 6, diagonal: 7 };
 
@@ -164,19 +165,9 @@ export async function layStone(renderer) {
   const missing = sources.filter((i,j)=>i!==j).length;
   if (missing) console.warn('Using matching stone for '+missing+' missing street surfaces');
   window.MARK?.('stone files '+(N-missing));
-  const targets = [THREE.SRGBColorSpace,THREE.NoColorSpace].map(colorSpace=>{
-    const t = new THREE.WebGLArrayRenderTarget(1024,1024,N,{
-      depthBuffer:false, generateMipmaps:true, minFilter:THREE.LinearMipmapLinearFilter,
-      magFilter:THREE.LinearFilter, colorSpace
-    });
-    const {texture} = t;
-    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-    texture.anisotropy = 8;
-    texture.flipY = texture.premultiplyAlpha = false;
-    renderer.initRenderTarget(t);
-    return t;
-  });
-  const at = new THREE.Vector3();
+  const targets = [true,false].map(colour=>new TexturePages(1024,N,colour,true));
+  for (const book of targets) book.open(renderer);
+  window.MARK?.('stone storage');
   // Decode just two material pairs at a time. Never hold a render target
   // open while another part of the city may be drawing.
   try {
@@ -185,27 +176,20 @@ export async function layStone(renderer) {
       const batch = await Promise.allSettled(group.map(blob=>createImageBitmap(blob,{
         colorSpaceConversion:'none',premultiplyAlpha:'none'
       })));
-      const old = renderer.getRenderTarget();
       try {
         for (const [j,result] of batch.entries()) {
           if (result.status==='rejected') throw result.reason;
-          const i=first+Math.floor(j/2), texture=targets[j%2].texture;
-          const source = new THREE.Texture(result.value);
-          source.flipY = source.generateMipmaps = false;
-          source.colorSpace = texture.colorSpace;
-          source.needsUpdate = true;
-          texture.generateMipmaps = i===N-1;
-          try { renderer.copyTextureToTexture(source, texture, null, at.set(0,0,i)); }
-          finally { source.dispose(); }
+          targets[j%2].write(result.value,first+Math.floor(j/2));
         }
+        window.MARK?.('stone pair '+(first+2));
       } finally {
-        renderer.setRenderTarget(old);
         for (const page of batch) page.value?.close();
       }
     }
+    for (const book of targets) book.finish();
     [R.tStone.value,R.tStoneN.value] = targets.map(t=>t.texture);
   } catch (error) {
-    for (const t of targets) t.dispose();
+    for (const t of targets) t.texture.dispose();
     if (LITE) throw error;
     return bakeStone(renderer);
   }

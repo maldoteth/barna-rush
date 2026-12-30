@@ -24,7 +24,7 @@ try {
   await page.addInitScript(() => {
     const milestones = window.milestones = {};
     window.MARK = name => {
-      if (/^(props|street art|stone files|pavement|crowd|cloth|rider|cells|preloaded|far city|looked|quick|prepared|drawn)/.test(name))
+      if (/^(props|street art|stone |pavement|crowd|cloth|rider|cells|preloaded|far city|looked|quick|prepared|drawn)/.test(name))
         milestones[name] = Math.round(performance.now());
     };
   });
@@ -96,7 +96,10 @@ try {
       peak:cells.stats.peak, opening:cells.stats.opening, shared:finish.air === finish.mir,
       milestones:window.milestones, cast:people.bodies.length,
       depth:people.tex.map(t=>t.image.depth), atlas:people.atlas, slots:people.wardrobe.capacity,
-      crowdBytes:people.tex.reduce((n,t)=>n+t.image.data.byteLength,0),
+      crowdBytes:people.tex.reduce((n,t)=>n+t.image.width*t.image.height*t.image.depth*4,0),
+      cpuCopies:people.tex.filter(t=>t.image.data!=null).length,
+      uploads:people.maps.map(m=>[m.ready,m.bytes,m.queue.length]),
+      streetSize:window.LDN.roadMaps.map(t=>[t.image.width,t.image.height,t.image.depth]),
       portraitBytes:Math.max(...people.bodies.map(b=>b.portrait?.a.byteLength || 0)),
       outfits:people.bodies.filter(b=>b.a === null && b.x === null && b.expand).length,
       crowdPixels:people.tex.map(t=>t.image.width),
@@ -114,6 +117,9 @@ try {
   assert.deepEqual(opening.atlas,{tiles:16,close:4,faces:20,depth:26});
   assert.deepEqual(opening.depth,[26,26]);
   assert.equal(opening.crowdBytes,208*1024*1024);
+  assert.equal(opening.cpuCopies,0);
+  assert.deepEqual(opening.uploads,Array(2).fill([true,53*1024*1024,0]));
+  assert.deepEqual(opening.streetSize,[[1024,1024,10],[1024,1024,10]]);
   assert.ok(opening.milestones['stone files 10']>=opening.milestones['street art']);
   assert.ok(opening.milestones.pavement>=opening.milestones['stone files 10']);
   assert.ok(opening.milestones.cloth>=opening.milestones.crowd);
