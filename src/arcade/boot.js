@@ -8,7 +8,7 @@
   // details, account data or network requests are involved.
   if (framed && !self.MARK && self.performance?.now && self.console?.info) {
     const stages = new Set(['entry','map','light streets','full streets','props','pavement',
-      'crowd','cloth','rider','lens','cells','preloaded','looked','programs','textures','prepared','submitted','drawn','playing','graphics lost']);
+      'crowd','cloth','rider','lens','cells','preloaded','looked','links 25%','links 50%','links 75%','programs','textures','prepared','submitted','drawn','playing','graphics lost']);
     self.MARK = stage => {
       if (stages.has(stage)) console.info('Barca | '+stage+' | '+Math.round(performance.now())+' ms');
     };

@@ -40,6 +40,7 @@ import { EntranceQueue } from './inside/queue.js';
 import { Gps } from './play/gps.js'; import { Pigeon } from './pigeon/index.js'; import { Play } from './play/index.js'; import { Snatch } from './play/snatch.js'; import { wake } from './play/day.js'; import { Foot } from './play/foot.js'; import { Walk } from './play/walk.js'; import { Ghosts } from './play/ghosts.js'; import { Drive } from './drive/index.js'; import { After } from './play/interview/after.js'; import { Door } from './play/interview/door.js';
 import { setNoise, materials } from './kit.js';
 import { Horizon } from './horizon.js'; import { FarGround } from './far-ground.js';
+import { openingLinks } from './light/links.js';
 import { Pace } from './pace.js'; import { LITE, QUICK } from './lite.js'; import { Press } from './squeeze.js'; import { rooms } from './facade/shops.js'; import { LOGO } from './facade/brands.js'; import { pic } from './green/forest.js';
 import { shopDetail, wallSurface } from './facade/surface.js';
 import { settleDown, look as nearGround } from './settle.js';
@@ -427,8 +428,28 @@ async function warm() {
     const soon = new Set([...openingMaterials, ...hers]);
     ground.group.traverse(o => { for (const m of matsOf(o)) if (mine.includes(m)) soon.add(m); });
     for (const m of mine) if (m.name === 'hz-ground' || m.name === 'walls' || m.name === 'green' || m.name === 'car' || m.name === 'clear') soon.add(m);
-    const start = standIn(mine.filter(m => !soon.has(m)), hers, by), kinds = new Map(), list = []; window.MARK?.('soon ' + [...soon].map(m => m.name || m.type)); for (const m of soon) if (by.has(m)) list.push(...by.get(m).values()); for (const o of start?.shown ?? []) { const k = o.material.uuid + kindOf(o); if (!kinds.has(k)) kinds.set(k, o); } list.push(...kinds.values());
-    await inTurn(list, async o => { const t = renderer.getRenderTarget(); renderer.setRenderTarget(finish.rt); let p; try { p = renderer.compileAsync(few([o]), camera, scene); } finally { renderer.setRenderTarget(t); } await p; }, n => ui.progress(.98 + .018 * n / list.length)); behind = start; window.MARK?.(`quick ${list.length} made`);
+    const start = standIn(mine.filter(m => !soon.has(m)), hers, by), urgent = [];
+    for (const m of soon) if (by.has(m)) urgent.push(...by.get(m).values());
+    const batches = openingLinks(urgent,start?.shown ?? [],kindOf);
+    const count = batches.reduce((n,batch)=>n+batch.length,0);
+    window.MARK?.(`links ${count} objects in ${batches.length} batches`);
+    let mark = 0;
+    await inTurn(batches, async batch => {
+      const t = renderer.getRenderTarget();
+      renderer.setRenderTarget(finish.rt);
+      let promise;
+      try { promise = renderer.compileAsync(few(batch),camera,scene); }
+      finally { renderer.setRenderTarget(t); }
+      await promise;
+    }, n => {
+      const fraction = n/batches.length;
+      const next = Math.floor(fraction*4);
+      if (next>mark && next<4) window.MARK?.('links '+next*25+'%');
+      mark = next;
+      ui.progress(.98+.018*fraction);
+    });
+    behind = start;
+    window.MARK?.(`quick ${count} made`);
   } else {
     await compileOpening(opening);
   for (const t = performance.now(); mine.some(m => !made(m)) && performance.now() - t < PATIENCE;) await new Promise(r => setTimeout(r, 10)); behind = standIn(mine.filter(m => !made(m)), hers); window.MARK?.('compiled' + (behind ? ', some still to come' : ''));

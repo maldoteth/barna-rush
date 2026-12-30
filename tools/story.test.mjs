@@ -1,3 +1,4 @@
+import { openingLinks } from '../src/light/links.js';
 import { moisture } from '../src/people/rain.js';
 import { distanceMaps, firstMip } from '../src/light/distance.js';
 import { touches, nextCell } from '../src/stream.js';
@@ -854,4 +855,32 @@ test('pedestrian fabrics take on water faster than they dry, independent of fram
   assert.equal(moisture(soak,1,0),soak);
   assert.ok(moisture(soak,0,3)>.7);
   assert.equal(moisture(soak,0,300),0);
+});
+
+test('opening links share a job for colour changes and preserve each geometry binding',()=>{
+  const shape = o=>o.type;
+  const mesh = (i,type='mesh',flags={})=>({type,material:{uuid:String(i),side:0,...flags}});
+  const sky = mesh('sky'), bars = mesh('bike');
+  const paint = Array.from({length:27},(_,i)=>mesh(i));
+  const other = [mesh(27,'mesh',{side:2}),mesh(28,'mesh',{vertexColors:true}),
+    mesh(29,'mesh',{defines:{LAND_EACH:''}}),mesh(0,'instanced')];
+  const groups = openingLinks([sky,bars,bars],[...paint,...other,mesh(1),bars],shape);
+  assert.deepEqual(groups.map(g=>g.length),[1,1,24,3,1,1,1,1]);
+  assert.deepEqual(groups.flat(),[sky,bars,...paint,...other]);
+  assert.deepEqual(openingLinks([],[],shape),[]);
+});
+
+test('both leads focus at conversation distance and relax when the customer leaves',()=>{
+  for (const actor of [0,1]) {
+    const cue = new Attention(), counter = {x:.15,z:-.84};
+    for (let i=0;i<30;i++) cue.step(1/30,actor,0,0,0,0,0,[counter],true);
+    const pose=gait({actor,t:1,attention:cue});
+    assert.ok(Math.abs(1/(pose.face.focus+1/3)-Math.hypot(counter.x,counter.z))<.001);
+    const blend=mix(pose,gait({t:1}),.5);
+    assert.ok(Math.abs(blend.face.focus-pose.face.focus/2)<.00001);
+    for (let i=0;i<34;i++) cue.step(1/30,actor,0,0,0,0,0,[],true);
+    assert.ok(Math.abs(cue.focus)<.001);
+    cue.reset();
+    assert.equal(cue.focus,0);
+  }
 });
