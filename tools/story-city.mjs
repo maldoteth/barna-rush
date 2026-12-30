@@ -1,6 +1,6 @@
 // Exercise the compiled game in the same kind of closed frame as the Arcade.
 // The built files are served from memory by the browser fixture, never from a network.
-import { coverPair, streetPhotos, streetLight, pavement, driveThrough, snapshot, greeting } from './story-portraits.mjs';
+import { coverPair, streetPhotos, streetLight, handlebars, pavement, driveThrough, snapshot, greeting } from './story-portraits.mjs';
 import { openingStorage } from './story-storage.mjs';
 import { chromium } from 'playwright-core';
 import { resolve, sep } from 'node:path';
@@ -26,7 +26,7 @@ try {
   await page.addInitScript(() => {
     const milestones = window.milestones = {};
     window.MARK = name => {
-      if (/^(map$|props|street art|stone |pavement|crowd|cloth|rider|cells|preloaded|far city|looked|quick|programs|uploads |textures|prepared|submitted|drawn)/.test(name)) {
+      if (/^(map$|props|street art|stone |pavement|crowd|cloth|rider|lens|cells|preloaded|far city|looked|quick|programs|uploads |textures|prepared|submitted|drawn)/.test(name)) {
         milestones[name] = Math.round(performance.now());
         window.storageStage(name);
       }
@@ -164,6 +164,7 @@ try {
   for (const n of [2,4,6,8,10]) assert.ok(times['stone pair '+n]>=times['stone storage']);
   assert.ok(times.pavement>=times['stone pair 10'] && times.pavement>=times['street art']);
   assert.ok(opening.milestones.cloth>=opening.milestones.crowd);
+  assert.ok(times.lens>=times.rider && times.lens<=times.looked);
   assert.ok(times.textures>=times.programs && times.prepared>=times.textures);
   assert.ok(times.drawn>=times.submitted && times.submitted>=times.prepared);
   assert.ok(opening.visible && opening.crowdReady && !opening.queued && !opening.lost);
@@ -176,6 +177,7 @@ try {
   const paint = () => world.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))));
   await paint();
   await snapshot(page, 'Arrival');
+  await handlebars(world);
   await world.evaluate(() => window.LDN.A.when('noon'));
   await pick(/Start as Karl/);
   await pick(/Find Hostal Duna/);
