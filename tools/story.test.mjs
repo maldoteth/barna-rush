@@ -1,3 +1,5 @@
+import { moisture } from '../src/people/rain.js';
+import { distanceMaps, firstMip } from '../src/light/distance.js';
 import { touches, nextCell } from '../src/stream.js';
 import { unpack } from '../src/data.js';
 import { ClosePages, quarter, layout } from '../src/people/tiles.js';
@@ -827,4 +829,29 @@ test('a late close-up cannot overwrite a new outfit after leaving the view',asyn
   await rack.end(400);
   assert.ok(rack.bad.has(bad));
   assert.ok(!rack.busy);
+});
+
+test('only distant colour and shadow maps use the smaller Light grids',()=>{
+  assert.deepEqual(distanceMaps(false),{coarse:4096,sun:4096,tree:256,step:1});
+  assert.deepEqual(distanceMaps(true),{coarse:2048,sun:2048,tree:128,step:2});
+  const source = Uint8Array.from({length:64},(_,i)=>i);
+  const bytes = firstMip(source,4,4,4);
+  const a = [0,11,12,13,0,19,20,21], b = [0,43,44,45,0,51,52,53];
+  assert.deepEqual([...bytes],[...a,...b,...b,...b]);
+  assert.equal(source[63],63);
+  assert.throws(()=>firstMip(source,4,3),RangeError);
+  assert.throws(()=>firstMip(source,4,4,1),RangeError);
+});
+
+test('pedestrian fabrics take on water faster than they dry, independent of frame time',()=>{
+  assert.equal(moisture(null,2,0),1);
+  assert.equal(moisture(null,-1,0),0);
+  const soak = moisture(0,1,3);
+  assert.ok(soak>.8 && soak<1);
+  let many=0;
+  for(let i=0;i<180;i++) many=moisture(many,1,1/60);
+  assert.ok(Math.abs(soak-many)<1e-8);
+  assert.equal(moisture(soak,1,0),soak);
+  assert.ok(moisture(soak,0,3)>.7);
+  assert.equal(moisture(soak,0,300),0);
 });

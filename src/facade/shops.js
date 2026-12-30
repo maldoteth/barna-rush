@@ -2,6 +2,7 @@
 // The rooms, goods and bills are pictures on one sheet (public/data/shops.webp, made by work/bake; see docs/FACADES.md):
 // a room is one picture of a box 6 x 3 x 5 m as seen from 8 m in front of the glass, laid back on the walls of the box, with cut-out furniture and a cut-out display standing in it.
 import * as THREE from 'three';
+import { LITE } from '../lite.js';
 import { artwork } from '../lean.js';
 import { hash } from '../data.js';
 
@@ -15,7 +16,7 @@ export function look({ rooms, sells }, f, i) { const L = rooms ? rooms.split('|'
 let sheet;
 /** The sheet of pictures. Black until it has arrived; weak machines get it at half size. */
 export function rooms() {
-  if (sheet) return sheet; const t = sheet = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; let low = false; try { low = /"quality":"(low|medium)"/.test(Object.values(localStorage).join()); } catch {}
+  if (sheet) return sheet; const t = sheet = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; let low = LITE; try { low ||= /"quality":"(low|medium)"/.test(Object.values(localStorage).join()); } catch {}
   fetch(`./data/shops${low ? '-s' : ''}.webp`).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then(b => artwork(b)).then(b => { t.dispose(); t.isDataTexture = false; t.image = b; t.userData.size = [b.width, b.height]; t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.onUpdate = () => { b.close(); t.onUpdate = null; }; t.needsUpdate = true; }).catch(e => console.warn('Shops stay dark:', e.message)); return t;
 }
 

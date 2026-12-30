@@ -275,7 +275,14 @@ async function boot() {
   // Let the first street frame register all its drawn materials with
   // Firsts. From the second frame the normal background queue takes over.
   firsts.secret = LITE;
-  try { tick(prev); } finally { firsts.secret = false; }
+  try { tick(prev,true); } finally { firsts.secret = false; }
+  window.MARK?.('submitted');
+  // Give the driver a turn before the next street frame and background
+  // shader jobs. Context loss can arrive after render() has returned.
+  if (LITE) await through(renderer.getContext());
+  if (self.ARCADE.stopped || renderer.getContext().isContextLost()) return;
+  prev = performance.now();
+  requestAnimationFrame(tick);
   traffic.people.crowd.streetReady = true;
   window.MARK?.('drawn');
   walk.first(ui.loadEl.querySelector('input:checked')?.value); requestAnimationFrame(() => { ui.ready(); window.MARK?.('playing'); self.COUNT?.('ride'); }); warmed(); if (document.querySelector('meta[name=rooms]')) import('./together/index.js').then(m => m.start(window.LDN)).catch(e => console.warn('together', e)); allWarm.then(() => { sky.prepare(); press.add(horizon.tex.fine, horizon.tex.coarse, rooms(), LOGO.tLogo.value, pic.tC.value, pic.tN.value); press.scan(scene); }); allWarm.then(() => import('./transit/index.js')).then(m => m.start(window.LDN)).then(b => { below = b; }).catch(e => console.error('transit', e)); setTimeout(() => ui.riding(mode === 'ride'), 6200);
@@ -328,6 +335,38 @@ async function compileOpening(objects) {
     }
   }
 }
+// A cold street puts all remaining texture uploads in the first draw.
+// Stage the large static ones in small batches while the cover is up.
+async function primeStreet(materials) {
+  const pending = new Set();
+  function add(t) {
+    if (!t?.isTexture || t.isRenderTargetTexture || t.isDepthTexture || t.isVideoTexture ||
+        t.isCubeTexture || !t.version || t.source?.dataReady === false ||
+        renderer.properties.get(t).__webglTexture) return;
+    const image = t.image;
+    if (!image || image.width*image.height < 512*512 ||
+        (t.isDataTexture && !image.data) || image.complete === false) return;
+    pending.add(t);
+  }
+  for (const m of materials) {
+    if (!m.visible) continue;
+    add(m.map); add(m.normalMap); add(m.roughnessMap); add(m.alphaMap);
+    const uniforms = renderer.properties.get(m).uniforms ?? m.uniforms;
+    for (const key in uniforms) add(uniforms[key]?.value);
+  }
+  let dots = 0;
+  const gl = renderer.getContext();
+  for (const t of pending) {
+    if (gl.isContextLost()) return;
+    const { width, height, depth=1 } = t.image;
+    renderer.initTexture(t);
+    dots += width * height * depth;
+    if (dots >= 4194304) { await through(gl); dots = 0; }
+  }
+  if (dots) await through(gl);
+  window.MARK?.('uploads '+pending.size);
+}
+
 async function warm() {
   const M = materials(), g = new THREE.BoxGeometry(.01, .01, .01).toNonIndexed(), n = g.attributes.position.count, extra = new THREE.Group(), shown = [], culled = []; g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3)); for (const k in M) { const m = new THREE.Mesh(g, M[k]); m.castShadow = m.receiveShadow = true; extra.add(m); }
   // fly the opening once without drawing, and note every material that comes into the picture
@@ -362,6 +401,9 @@ async function warm() {
     await compileOpening(opening);
   for (const t = performance.now(); mine.some(m => !made(m)) && performance.now() - t < PATIENCE;) await new Promise(r => setTimeout(r, 10)); behind = standIn(mine.filter(m => !made(m)), hers); window.MARK?.('compiled' + (behind ? ', some still to come' : ''));
   }
+  window.MARK?.('programs');
+  if (LITE) await primeStreet(first);
+  window.MARK?.('textures');
   if (FILM) scene.traverse(o => { if (o.isLight) return; if (!o.visible) { shown.push(o); o.visible = true; } if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } }); camera.position.set(bike.pos.x, 2, bike.pos.z); camera.updateMatrixWorld();
   if (lean) shedAll(scene);
   // Light mode already starts at street level. Draw it once at the real
@@ -393,10 +435,10 @@ function roadMap() { // pale street lines, only seen from the city map
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); const m = new THREE.Mesh(g, lies(new THREE.MeshBasicMaterial({ color: 0xf2ead6, side: THREE.DoubleSide, fog: false, depthTest: false }))); m.renderOrder = 15; m.visible = false; m.frustumCulled = false; scene.add(m); return m; }
 const ease = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 let prev = 0;
-function tick(now) {
+function tick(now, opening = false) {
   if (self.ARCADE.stopped) return;
-  const raw = Math.min(.1, (now - prev) / 1000 || .016), dt = Math.min(.05, raw) * (drive?.boost.pace ?? 1); prev = now; if (frozen || hold) return requestAnimationFrame(tick); sim(dt);
-  render(raw, dt); requestAnimationFrame(tick);
+  const raw = Math.min(.1, (now - prev) / 1000 || .016), dt = Math.min(.05, raw) * (drive?.boost.pace ?? 1); prev = now; if (!frozen && !hold) { sim(dt); render(raw, dt); }
+  if (!opening) requestAnimationFrame(tick);
 }
 let frozen = false, dry = false;
 /** Tests run the world quickly through this: same rules, no pictures. */

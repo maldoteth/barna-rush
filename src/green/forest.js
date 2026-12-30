@@ -1,6 +1,8 @@
 // Draws every tree and plant in town. Close by: the full shape. A little further: the same shape with fewer, larger leaf cards (they shrink and grow smoothly).
 // Beyond that: pictures of the tree taken at load from eight sides and from above, lit like the real thing. One draw call per kind, and one for all the pictures.
 import * as THREE from 'three';
+import { LITE } from '../lite.js';
+import { distanceMaps } from '../light/distance.js';
 import { U, clamp, hash } from '../data.js';
 import { MASK, IN_TOWN } from '../cells.js';
 import { Grid } from '../streets.js';
@@ -10,7 +12,7 @@ import { woodUniforms, uGrid, WOODS_GROUND, WOOD_TREE, YOUNG } from './woods.js'
 import { mat, depthMat, load, G, FAR, WOOD, DRY, MOONLIT, LIGHT, NOISE, TINT } from './mat.js';
 import { SMALL } from './wild.js';
 import { above, reachFrom } from '../sticky.js';
-const FILM = /[?&]film/.test(globalThis.location?.search || ''), AHEAD = new THREE.Vector3(), VIEWS = 8, PX = 256, COLS = 16, ROWS = 15; export const SHADE = 178; // pictures per tree, their size, the sheet; how far trees still throw a shadow
+const FILM = /[?&]film/.test(globalThis.location?.search || ''), AHEAD = new THREE.Vector3(), VIEWS = 8, PX = distanceMaps(LITE).tree, COLS = 16, ROWS = 15; export const SHADE = 178; // pictures per tree, their size, the sheet; how far trees still throw a shadow
 
 const view = (geo, [s, n]) => { const g = new THREE.BufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setIndex(geo.index); g.setDrawRange(s, n); g.boundingSphere = geo.boundingSphere; g.boundingBox = geo.boundingBox; return g; };
 export class Copies { // one InstancedMesh with a tint, a reach and a wind phase for each copy
@@ -33,11 +35,14 @@ class Kind {
 
 // ---------- the pictures. Colour is kept multiplied by its cover, so that small versions average correctly; the shader divides it again
 export const pic = { tC: { value: null }, tN: { value: null }, uSun: { value: new THREE.Vector3(0, 1, 0) } };
-const bakeMat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { mode: { value: 0 }, tLeaf: G.tLeaf, tTilt: G.tTilt, tBark: G.tBark },
+const bakeMat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { tLeaf: G.tLeaf, tTilt: G.tTilt, tBark: G.tBark },
   vertexShader: 'in vec3 aC; in vec4 aT, aG; out vec2 vU, vB; out vec3 vN, vP; out vec4 vT; flat out float vK; void main() { vU = uv; vB = aC.xy; vN = normal; vT = vec4(aT.rgb * aT.rgb * 2., aT.a); vK = aG.x; vec4 p = modelViewMatrix * vec4(position, 1.); vP = p.xyz; gl_Position = projectionMatrix * p; }',
-  fragmentShader: `precision highp sampler2DArray; in vec2 vU, vB; in vec3 vN, vP; in vec4 vT; flat in float vK; out vec4 o; uniform float mode; uniform sampler2D tLeaf, tTilt; uniform sampler2DArray tBark;
+  fragmentShader: `precision highp sampler2DArray; in vec2 vU, vB; in vec3 vN, vP; in vec4 vT; flat in float vK;
+    layout(location=0) out vec4 colour;
+    layout(location=1) out vec4 surface; uniform sampler2D tLeaf, tTilt; uniform sampler2DArray tBark;
     void main() { vec3 c = vT.rgb, n = normalize(vN); if (vK < .5) { vec4 t = texture(tLeaf, vU); vec3 fn = normalize(cross(dFdx(vP), dFdy(vP))); if (t.a * smoothstep(.0, .3, abs(fn.z)) < .4) discard; c *= t.rgb; vec3 k = texture(tTilt, vU).rgb; n = normalize(n + vec3(k.x * 2. - 1., 0., k.y * 2. - 1.) * .5); } else if (vK < 6.5) c *= texture(tBark, vec3(vB, vK - 1.)).rgb;
-      o = mode < .5 ? vec4(sqrt(clamp(c, 0., 1.)), 1.) : vec4(n * .5 + .5, max(vT.a, .06)); }` });
+      colour = vec4(sqrt(clamp(c, 0., 1.)), 1.);
+      surface = vec4(n * .5 + .5, max(vT.a, .06)); }` });
 /** wood: the trees are read out of the bytes of woods.js by the graphics card, a square of uGrid.z trees a side round uGrid.xy, instead of coming as attributes. */
 const uKinds = { value: Array.from({ length: 24 }, () => new THREE.Vector4(1, 1, 1, 0)) };
 const pictureMat = wood => { const farMat = owns(new THREE.MeshStandardMaterial({ roughness: 1, alphaToCoverage: true, side: THREE.DoubleSide })); farMat.name = wood ? 'green-wood-far' : 'green-far';
@@ -54,11 +59,11 @@ farMat.onBeforeCompile = s => {
       ${wood ? 'if (k7 && top) { float l = length(vec2(up, flat_)); vec3 v = vec3(-dir.x * up, flat_, -dir.y * up) / l; transformed = aP.xyz + vec3(0., h * .4, 0.) + (vec3(dir.y, 0., -dir.x) * (cos(aP.w) * c.x - sin(aP.w) * (c.y - .5)) + v * (sin(aP.w) * c.x + cos(aP.w) * (c.y - .5))) * w * 1.3; } // bushes from the air: round heads turned to the eye' : ''}
       ${wood ? 'transformed += normalize(cameraPosition - transformed - vec3(0., landOwn, 0.)) * aR.y * aQ.x * 1.1;' : ''} // forward along the line of sight by the depth of its crown, or a slope behind it swallows half
       if (vFade <= 0. || d > 2600. || abs(aR.z - 1.) < .5 && inTown(aP.xz)) transformed = vec3(0., -900., 0.);
-      float t0 = row + f0, t1 = row + (top ? f0 : mod(f0 + 1., ${VIEWS.toFixed(1)})); vec2 g = vec2(${COLS.toFixed(1)}, ${ROWS.toFixed(1)}), e = clamp(q, .004, .996); vA = (vec2(mod(t0, g.x), floor(t0 / g.x)) + e) / g; vA2 = (vec2(mod(t1, g.x), floor(t1 / g.x)) + e) / g;`)
+      float t0 = row + f0, t1 = row + (top ? f0 : mod(f0 + 1., ${VIEWS.toFixed(1)})); vec2 g = vec2(${COLS.toFixed(1)}, ${ROWS.toFixed(1)}), e = clamp(q, 1. / ${PX}., 1. - 1. / ${PX}.); vA = (vec2(mod(t0, g.x), floor(t0 / g.x)) + e) / g; vA2 = (vec2(mod(t1, g.x), floor(t1 / g.x)) + e) / g;`)
     .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0., 1., 0.);').replace('#include <worldpos_vertex>', 'vOut = uSun * aR.y * aQ.x * 1.25; vec4 worldPosition = vec4(transformed + vOut + vec3(0., vLand, 0.), 1.);');
   s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n uniform sampler2D tC, tN; uniform float uNight, uWet; varying vec2 vA, vA2; varying float vMix, vFade, vTint, vYaw; varying vec3 vOut; ${wood ? 'varying float vBush;' : ''} vec4 gN; float gLeafy; ${NOISE} ${TINT}`).replace('#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>\n' + LIGHT)
     .replace('#include <map_fragment>', `
-      if (vFade < 1. && lGrain(lDot) < 1. - vFade) discard; /* the dots that mat.js gives up, not the same ones: or one saw through every tree between the two distances */ vec4 c = mix(texture2D(tC, vA, -.4), texture2D(tC, vA2, -.4), vMix); if (c.a < .08) discard; vec2 px = dFdx(vA) * vec2(${COLS * PX}., ${ROWS * PX}.), py = dFdy(vA) * vec2(${COLS * PX}., ${ROWS * PX}.); float lod = max(0., .5 * log2(max(dot(px, px), dot(py, py))) - .6);
+      if (vFade < 1. && lGrain(lDot) < 1. - vFade) discard; /* the dots that mat.js gives up, not the same ones: or one saw through every tree between the two distances */ vec4 c = mix(texture2D(tC, vA, -.4), texture2D(tC, vA2, -.4), vMix); if (c.a < .08) discard; vec2 px = dFdx(vA) * vec2(${COLS * PX}., ${ROWS * PX}.), py = dFdy(vA) * vec2(${COLS * PX}., ${ROWS * PX}.); float lod = max(0., .5 * log2(max(dot(px, px), dot(py, py))) - .6 + ${LITE ? '1.' : '0.'});
       gN = mix(texture2D(tN, vA, -.4), texture2D(tN, vA2, -.4), vMix) / c.a; c.rgb /= c.a; float a = clamp((c.a - max(.22, .42 - lod * .05)) / max(fwidth(c.a), .25) + .5, 0., 1.); if (a < .05) discard; c.rgb *= c.rgb; gLeafy = smoothstep(.03, .13, (c.g - c.r) / max(c.g, .01)); diffuseColor = vec4(c.rgb * mix(vec3(1.), treeTint(vTint) * mix(1., .82, uWet)${wood ? ` * mix(${DRY}, vec3(1.), vBush) * ${MOONLIT}` : ''}, gLeafy), a); // the tint of a tree is for its leaves, not for the trunk`)
     .replace('#include <alphatest_fragment>', '').replace('#include <normal_fragment_begin>', 'vec3 wn = normalize(gN.xyz * 2. - 1.); { float cs = cos(vYaw), sn = sin(vYaw); wn = vec3(cs * wn.x - sn * wn.z, wn.y, sn * wn.x + cs * wn.z); } vec3 normal = normalize((viewMatrix * vec4(wn, 0.)).xyz), nonPerturbedNormal = normal; float faceDirection = 1.;')
     .replace('#include <lights_physical_fragment>', '').replace('#include <lights_fragment_begin>', `float leafy = gLeafy; gOut = vOut; ${wood ? 'gWild = 1.;' : ''} // trunks and limbs do not glow, and stand in the shade of the crown
@@ -78,12 +83,52 @@ export class Forest {
   /** Photographs every kind of tree. Called once, while the loading screen is up. */
   bake(r) {
     const K = this.kinds.filter(k => k.o.pic); if (!K.length || pic.tC.value) return; const was = r.getRenderTarget(), auto = r.autoClear, tone = r.toneMapping, col = r.getClearColor(new THREE.Color()), al = r.getClearAlpha(), sh = r.shadowMap.enabled; r.autoClear = false; r.shadowMap.enabled = false; r.setClearColor(0, 0);
-    const mk = () => { const t = new THREE.WebGLRenderTarget(COLS * PX, ROWS * PX, { depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 4 }); r.setRenderTarget(t); r.clear(); return t; }, sheets = [mk(), mk()], S = PX * 2, tmp = new THREE.WebGLRenderTarget(S, S, { minFilter: THREE.LinearFilter }), one = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, -200, 200), tri = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms: { t: { value: tmp.texture } }, vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'varying vec2 u; uniform sampler2D t; void main() { gl_FragColor = texture2D(t, u); }' })), flat = new THREE.Scene(); tri.frustumCulled = false; flat.add(tri); const oc = new THREE.Camera();
+    // The same leaves win the depth test in both attachments. Resolve
+    // four samples of colour and normals together, once per direction.
+    const S = PX * 2;
+    const tmp = new THREE.WebGLRenderTarget(S,S,{ count:2, minFilter:THREE.LinearFilter });
+    const atlas = new THREE.WebGLRenderTarget(COLS*PX,ROWS*PX,{
+      count:2, depthBuffer:false, generateMipmaps:true,
+      minFilter:THREE.LinearMipmapLinearFilter, magFilter:THREE.LinearFilter, anisotropy:4
+    });
+    r.setRenderTarget(atlas);
+    for (const t of atlas.textures) t.generateMipmaps = false;
+    r.clear();
+    const one = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1,1,1,-1,-200,200);
+    const tri = new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
+      glslVersion:THREE.GLSL3, depthTest:false, depthWrite:false, blending:THREE.NoBlending,
+      uniforms:{ tC:{value:tmp.textures[0]}, tN:{value:tmp.textures[1]} },
+      vertexShader:'out vec2 u; void main() { u=uv; gl_Position=vec4(position.xy,0.,1.); }',
+      fragmentShader:`in vec2 u;
+        uniform sampler2D tC, tN;
+        layout(location=0) out vec4 colour;
+        layout(location=1) out vec4 surface;
+        void main() { colour=texture(tC,u); surface=texture(tN,u); }`
+    }));
+    const flat = new THREE.Scene(), oc = new THREE.Camera();
+    tri.frustumCulled = false;
+    flat.add(tri);
+    let views = 0;
     for (const k of K) { const b = k.geo.boundingBox, R = Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z), size = k.size = Math.max(R * 2, b.max.y) * 1.03, g = view(k.geo, k.geo.userData.a), m = new THREE.Mesh(g, bakeMat); m.frustumCulled = false; one.add(m);
-      for (const mode of [0, 1]) { bakeMat.uniforms.mode.value = mode; for (let v = 0; v <= VIEWS; v++) { const a = v / VIEWS * Math.PI * 2, h = size / 2, tile = k.row * (VIEWS + 1) + v; if (v < VIEWS) { cam.position.set(Math.sin(a) * 60, h * .96, Math.cos(a) * 60); cam.up.set(0, 1, 0); cam.lookAt(0, h * .96, 0); } else { cam.position.set(0, 60, 0); cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0); } cam.left = cam.bottom = -h; cam.right = cam.top = h; cam.near = -200; cam.far = 200; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-        r.setRenderTarget(tmp); r.clear(); r.render(one, cam); const t = sheets[mode], X = (tile % COLS) * PX, Y = Math.floor(tile / COLS) * PX; t.viewport.set(X, Y, PX, PX); t.scissor.set(X, Y, PX, PX); t.scissorTest = true; r.setRenderTarget(t); r.render(flat, oc); } }
-      one.remove(m); }
-    for (const t of sheets) { t.viewport.set(0, 0, 1, 1); t.scissor.set(0, 0, 1, 1); t.texture.generateMipmaps = true; r.setRenderTarget(t); r.render(new THREE.Scene(), oc); } pic.tC.value = sheets[0].texture; pic.tN.value = sheets[1].texture; tmp.dispose(); tri.geometry.dispose(); tri.material.dispose(); bakeMat.dispose();
+      for (let v = 0; v <= VIEWS; v++) { const a = v / VIEWS * Math.PI * 2, h = size / 2, tile = k.row * (VIEWS + 1) + v; if (v < VIEWS) { cam.position.set(Math.sin(a) * 60, h * .96, Math.cos(a) * 60); cam.up.set(0, 1, 0); cam.lookAt(0, h * .96, 0); } else { cam.position.set(0, 60, 0); cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0); } cam.left = cam.bottom = -h; cam.right = cam.top = h; cam.near = -200; cam.far = 200; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+        r.setRenderTarget(tmp);
+        r.clear();
+        r.render(one,cam);
+        const X = (tile % COLS)*PX, Y = Math.floor(tile/COLS)*PX;
+        atlas.viewport.set(X,Y,PX,PX);
+        atlas.scissor.set(X,Y,PX,PX);
+        atlas.scissorTest = true;
+        r.setRenderTarget(atlas);
+        r.render(flat,oc);
+        views++;
+      }
+      one.remove(m);
+    }
+    for (const t of atlas.textures) t.generateMipmaps = true;
+    r.render(new THREE.Scene(),oc);
+    [pic.tC.value,pic.tN.value] = atlas.textures;
+    this.scene.userData.treeViews = { views, kinds:K.length, maps:atlas.textures };
+    tmp.dispose(); tri.geometry.dispose(); tri.material.dispose(); bakeMat.dispose();
     r.setRenderTarget(was); r.autoClear = auto; r.toneMapping = tone; r.shadowMap.enabled = sh; r.setClearColor(col, al);
   }
   /** Beyond the edge of the city horizon.js stands every tree as a round lump, which is right from the air and looks like a row of green balls from the saddle. Near the edge, and only from the street, the same trees get our pictures instead. */

@@ -99,7 +99,7 @@ export async function streetLight(world) {
         return { ms, withoutBounceMs, calls:r.info.render.calls, triangles:r.info.render.triangles,
           people:window.LDN.traffic.people.p.length, crowdDraws:window.LDN.traffic.people.crowd.main.n,
           bounceMs:finish.lightBudget.ms, ground:finish.contactKind, bounce:finish.mJoin.uniforms.indirectOn.value, taps:finish.mBounce.uniforms.taps.value,
-          programs:r.info.programs.length, waiting:window.LDN.waiting.size, wet:sky.wet,
+          programs:r.info.programs.length, waiting:window.LDN.waiting.size, wet:sky.wet, fabric:window.LDN.traffic.people.crowd.moisture.value,
           drops:sky.rain.visible && sky.rain.material.visible && !window.LDN.waiting.has(sky.rain.material),
           reflection:finish.mJoin.uniforms.gloss.value, sky:sky.dome.material.visible && sky.dome.visible, lost:gl.isContextLost(),
           photo:r.domElement.toDataURL('image/jpeg',.965).split(',')[1] };
@@ -115,7 +115,10 @@ export async function streetLight(world) {
       assert.equal(stats.ground,1);
       assert.equal(stats.bounce,1);
       assert.ok(stats.taps>=4 && stats.taps<=16 && !(stats.taps%2));
-      if (rain) assert.ok(stats.drops && stats.reflection,'Rain and pavement reflections must both render');
+      if (rain) {
+        assert.ok(stats.drops && stats.reflection,'Rain and pavement reflections must both render');
+        assert.ok(stats.fabric>0 && stats.fabric<=1);
+      }
       samples.push(mean);
     }
     assert.ok(samples[0].some((value,i) => Math.abs(value-samples[2][i])>14),'Day and night should look different');
@@ -478,7 +481,7 @@ export async function pavement(world) {
     const p = people.p.find(q=>q.body.portrait && !q.sit && !q.gone) ||
       people.p.find(q=>!q.sit && !q.gone);
     if (!p) throw Error('Empty street');
-    const before = people.cam;
+    const before = people.cam, damp = c.moisture.value;
     hold(true);
     try {
       const yaw = p.yaw + .19, y = p.y+p.scale*1.35;
@@ -505,9 +508,15 @@ export async function pavement(world) {
         await c.clothReady;
         if (!c.close.pending) await new Promise(resolve=>setTimeout(resolve,80));
       } while (frames<4 || performance.now()-start < 24000);
-      finish.blank = true;
-      finish.render(scene,lens,sky.exposure);
-      const photo = renderer.domElement.toDataURL('image/jpeg',.97).split(',')[1];
+      // Hold weather, pose and lighting steady. Vary just the water
+      // retained by the clothing and hair after a shower.
+      const capture = water => {
+        c.moisture.value = water;
+        finish.blank = finish.fresh = true;
+        finish.render(scene,lens,sky.exposure);
+        return renderer.domElement.toDataURL('image/jpeg',.97).split(',')[1];
+      };
+      const photo = capture(0), soaked = capture(1);
       // Read the actual array layers. Checking only the uniform indices
       // would miss a blank upload or an incomplete mip chain.
       const gl=renderer.getContext(), state=renderer.state, fb=gl.createFramebuffer();
@@ -546,20 +555,29 @@ export async function pavement(world) {
         state.bindFramebuffer(gl.READ_FRAMEBUFFER,null);
         gl.deleteFramebuffer(fb);
       }
-      return { photo, scans, stone, tile, id:p.body.id, outfit:outfit.id, lod:p.lod, uploads:c.close.uploads,
+      return { photo, soaked, scans, stone, tile, id:p.body.id, outfit:outfit.id, lod:p.lod, uploads:c.close.uploads,
         frames, distance:p.d, ready:c.streetReady, wanted:c.close.want.size, bad:c.close.bad.size,
         bound:c.close.slots.get(outfit) === -layer-c.atlas.tiles-1,
         resident:c.close.slots.size, layer, draws:c.main.n, contacts:c.under.count,
         lost:renderer.getContext().isContextLost() };
     } finally {
       people.cam = before;
+      c.moisture.value = damp;
       people.draw(0,bike.pos,clock);
       finish.blank = true;
       hold(false);
     }
   });
-  const {photo,...metrics} = view;
+  const {photo,soaked,...metrics} = view;
   writeFileSync(jpeg('Pavement').path,Buffer.from(photo,'base64'));
+  writeFileSync(jpeg('Pavement-damp').path,Buffer.from(soaked,'base64'));
+  const subject = async data => {
+    const crop = await sharp(Buffer.from(data,'base64')).extract({left:384,top:172,width:112,height:320})
+      .greyscale().raw().toBuffer();
+    return crop.reduce((sum,n)=>sum+n,0)/crop.length;
+  };
+  metrics.dry=await subject(photo);
+  metrics.damp=await subject(soaked);
   console.log('Close pedestrian',JSON.stringify(metrics));
   assert.ok(metrics.draws && metrics.contacts && !metrics.lost);
   assert.ok(metrics.ready && metrics.uploads && metrics.resident<=4 && metrics.bound);
