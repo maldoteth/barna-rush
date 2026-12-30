@@ -21,7 +21,17 @@ function start(html) {
   };
   if (!self.DecompressionStream) return fail('This browser is too old for the ride. Please update it, or try another one.');
   self.ARCADE.loading();
-  try { await self.BOOT; await import('${app}'); }
+  try {
+    await self.BOOT;
+    try { await import('${app}'); }
+    catch (e) {
+      // The document remembers the rejected URL. Retry the same hashed
+      // file once under a fresh URL, only for a module network failure.
+      if (!(e instanceof TypeError) || !/failed to fetch dynamically imported module|importing a module script failed|error loading dynamically imported module/i.test(e.message)) throw e;
+      await new Promise(resolve => setTimeout(resolve, 750));
+      if (!self.ARCADE.stopped) await import('${app}?retry=1');
+    }
+  }
   catch (e) { console.error(e); self.ARCADE.recover('Barcelona could not load. Check your connection.'); }
 })();`;
   return html.replace(tag, '').replace('</body>', () => `<script>${script}</script>\n</body>`);
