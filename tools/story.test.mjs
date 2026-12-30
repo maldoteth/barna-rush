@@ -1,6 +1,7 @@
 import { touches, nextCell } from '../src/stream.js';
 import { unpack } from '../src/data.js';
-import { cityAsset } from '../src/net.js';
+import { readCast, sharePages } from '../src/people/pages.js';
+import { cityAsset, playerFile } from '../src/net.js';
 import { LightBudget } from '../src/light/budget.js';
 import { contactUniforms, groundContact } from '../src/light/contact.js';
 import { groomField } from '../src/hero/groom.js';
@@ -709,4 +710,48 @@ test('temporary street outages retry once, permanent errors and cancellations st
   calls = 0;
   await assert.rejects(cityAsset(async () => { calls++; throw new TypeError('offline'); }, '/street'), /offline/);
   assert.equal(calls,2);
+});
+
+test('a shared face follows the default bodies and all wardrobe slots', () => {
+  const page = () => ({ a:new Uint8ClampedArray(16), x:new Uint8Array(4) });
+  const a = { id:'a', ...page() }, b = { id:'b', ...page() };
+  const cast = [a,b,a].map(portrait => ({ ...page(), portrait }));
+  const textures = [2,1].map(width => {
+    const stride = 4*width*width, depth = 8;
+    const data = new Uint8Array(depth*stride+7).subarray(7);
+    for(let i=0;i<depth;i++) data.fill(i+1,i*stride,(i+1)*stride);
+    return {image:{data,width,height:width,depth}};
+  });
+  assert.equal(sharePages(cast,textures,2),100);
+  assert.equal(cast[2].portrait,a);
+  assert.ok(cast[1].a instanceof Uint8ClampedArray);
+  assert.equal(cast[0].a.buffer,textures[0].image.data.buffer);
+  assert.equal(cast[2].x.buffer,textures[1].image.data.buffer);
+  for (const {image} of textures) {
+    const size = image.width*image.height*4;
+    image.data.fill(88,3*size,5*size);
+  }
+  assert.deepEqual([...cast,a,b].map(p=>[p.a[0],p.x.at(-1)]),[[1,1],[2,2],[3,3],[6,6],[7,7]]);
+});
+
+test('cast preparation keeps order while limiting simultaneous decoders', async () => {
+  let active=0, peak=0;
+  const result = await readCast([0,1,2,3,4,5],async id => {
+    peak=Math.max(peak,++active);
+    if(!id) await new Promise(resolve=>setImmediate(resolve));
+    active--;
+    return id===3 ? null : {id};
+  },2);
+  assert.equal(peak,2);
+  assert.deepEqual(result.map(q=>q.id),[0,1,2,4,5]);
+  assert.deepEqual(await readCast([],()=>assert.fail()),[]);
+});
+
+test('only reusable binary player assets enter the opening cache',()=>{
+  const take = path => playerFile('./data-e91c5/' + path);
+  for(const name of ['heads/m12.bin','wear/jumper-m.webp','hero-grip.webp','hero-sleeve-n.webp'])
+    assert.ok(take(name));
+  for(const name of ['wall-brick.webp','tx-asphalt.webp','art/heads/a.bin','heads/test.webp','wear/jumper.json'])
+    assert.ok(!take(name));
+  assert.ok(!playerFile('./cover/heads/m12.bin'));
 });

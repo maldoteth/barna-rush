@@ -15,6 +15,19 @@ try {
   const page = await browser.newPage({ viewport: { width: 880, height: 600 }, reducedMotion: 'reduce' });
   page.setDefaultTimeout(90000);
   const errors = [];
+  const files = new Map();
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (/^\/data-\w+\/(?:tx-|heads\/.*\.bin$)/.test(path))
+      files.set(path,(files.get(path) || 0)+1);
+  });
+  await page.addInitScript(() => {
+    const milestones = window.milestones = {};
+    window.MARK = name => {
+      if (/^(props|crowd|rider|cells|preloaded|far city|looked|quick|prepared|drawn)/.test(name))
+        milestones[name] = Math.round(performance.now());
+    };
+  });
   page.on('pageerror', e => { errors.push(e.message); console.error(e.message.slice(0, 240)); });
   page.on('console', m => { if ((m.type() === 'error' || m.text().includes('Shopkeeper unavailable')) && errors.length < 6) console.log(m.text().slice(0, 200)); });
   const shell = `<!doctype html><style>*{margin:0;border:0}</style><script>
@@ -63,9 +76,18 @@ try {
       queued:waiting.has(sky.dome.material), remaining:waiting.size,
       crowdReady:people.material.visible && !waiting.has(people.material) && !waiting.has(people.under.material),
       peak:cells.stats.peak, opening:cells.stats.opening, shared:finish.air === finish.mir,
+      milestones:window.milestones, cast:people.bodies.length, sharedBytes:people.sharedBytes,
+      crowdPixels:people.tex.map(t=>t.image.width),
       startupMs:Math.round(performance.now()), lost:renderer.getContext().isContextLost() };
   });
   console.log('Opening sky',JSON.stringify(opening));
+  console.log('Opening surfaces and heads',files.size,'duplicates',[...files].filter(([,n])=>n>1));
+  assert.ok(files.size>1);
+  assert.deepEqual([...files].filter(([,n])=>n>1),[]);
+  assert.equal(opening.cast,29);
+  assert.deepEqual(opening.crowdPixels,[1024,1024]);
+  assert.ok(opening.sharedBytes>=opening.cast*2*1024*1024*4);
+  assert.ok(opening.milestones.drawn>=opening.milestones.prepared);
   assert.ok(opening.visible && opening.crowdReady && !opening.queued && !opening.lost);
   assert.ok(opening.peak > 0 && opening.peak <= 2 && opening.opening > 0 && opening.opening <= 4 && opening.shared);
   console.log('The compiled light city rendered its mission panel.');

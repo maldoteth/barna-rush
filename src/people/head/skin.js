@@ -27,25 +27,100 @@ void main() { Spot s = where_(); vec3 c = s.c, q = s.q; float lip = smoothstep(-
   float lines = n3(vec3(c.x * 1.6, (c.y + .12 * (s.x - 3.) * (s.x - 3.)) * 13., uSeed)); h -= 26. * (s.lidUp * .6 + s.lidLow * (.5 + uAge)) * smoothstep(.45, .75, lines);
   // lips: folds from the seam outwards
   float fo = n3(vec3(c.x * 7. + .5 * n3(q * 2.), c.y * .9, uSeed + 3.)), fi = n3(vec3(c.x * 17., c.y * 1.8, uSeed)); h -= lip * (34. * smoothstep(.55, .25, fo) + 26. * smoothstep(.5, .25, fi));
-  oC = vec4(h * 1e-6, 0., 0., 1.); }`;
+  oC = vec4(.001 + h * 1e-6, 0., 0., 1.); }`;
 const FOLD = /* glsl */`
 layout(location = 0) out vec4 oC;
 /* what appears only when the face moves: forehead, frown, crow's feet with the lower lid, cheek fold. 1 = 0.7 mm deep */
-void main() { Spot s = where_(); vec3 c = s.c, q = s.q; vec2 p = vec2(s.x, c.y); float a = 0., f = 0., e = 0., m = 0., wob = .22 * sin(s.x * .9 + uSeed) + .5 * (n3(q * .5) - .5); for (int i = 0; i < 5; i++) { float y = 6.9 + float(i) * .8 + wob - .035 * s.x * s.x + .1 * (n3(vec3(c.x * 1.5, float(i), uSeed)) - .5), k = smoothstep(.2, .65, n3(vec3(c.x * .6 + float(i) * 5., 1., uSeed))); a += k * (bell(c.y - y, .10) - .5 * bell(c.y - y - .3, .22)); } a *= smoothstep(5., 2.8, s.x) * s.front;
+void main() { Spot s = where_();
+  if (s.front <= 0.) { oC = vec4(.5); return; }
+  vec3 c = s.c, q = s.q; vec2 p = vec2(s.x, c.y); float a = 0., f = 0., e = 0., m = 0., wob = .22 * sin(s.x * .9 + uSeed) + .5 * (n3(q * .5) - .5); for (int i = 0; i < 5; i++) { float y = 6.9 + float(i) * .8 + wob - .035 * s.x * s.x + .1 * (n3(vec3(c.x * 1.5, float(i), uSeed)) - .5), k = smoothstep(.2, .65, n3(vec3(c.x * .6 + float(i) * 5., 1., uSeed))); a += k * (bell(c.y - y, .10) - .5 * bell(c.y - y - .3, .22)); } a *= smoothstep(5., 2.8, s.x) * s.front;
   f = bell(along(p, vec2(.62, 4.7), vec2(.95, 6.6)).x + .05 * wob, .10) + .5 * bell(along(p, vec2(.1, 5.), vec2(.25, 6.)).x, .08) + .6 * bell(c.y - 3.9 - .3 * s.x, .09) * smoothstep(1., .6, s.x) + .4 * bell(c.y - 3.4 - .3 * s.x, .08) * smoothstep(1., .6, s.x); f *= s.front;
   for (int i = 0; i < 5; i++) { float k = float(i); vec2 l = along(p, vec2(4.8, 3.9 - k * .3), vec2(6.1, 4.7 - k * .75)); e += (.35 + .3 * sin(k * 2.3 + uSeed)) * bell(l.x + .16 * (n3(q * 1.8) - .5), .08) * smoothstep(1., .35, l.y); } for (int i = 0; i < 3; i++) { float k = float(i); e += .45 * bell(c.y - 2.35 + k * .32 - .13 * (s.x - 3.) * (s.x - 3.) + .1 * (n3(q * 2.) - .5), .06) * bell(s.x - 3.2, 1.3); } e *= s.front; vec2 nl = along(p, vec2(1.95, -.2), vec2(3.35, -3.6)); m = bell(nl.x, .16) * smoothstep(0., .2, nl.y) * smoothstep(1., .75, nl.y) * s.front; oC = vec4(clamp(vec4(a, f, e, m) * .5 + .5, 0., 1.)); }`;
-const PRINT = 'layout(location = 0) in vec3 position; in vec2 uv; in vec3 canon; uniform vec2 uShift; out vec3 vC, vP; out vec2 vU; void main() { vC = canon; vP = position; vU = uv; gl_Position = vec4((uv + uShift) * 2. - 1., 0., 1.); }';
+const PRINT = /* glsl */`
+  layout(location = 0) in vec3 position;
+  in vec2 uv;
+  in vec3 canon;
+  uniform float uBorder;
+  out vec3 vC, vP;
+  out vec2 vU;
+  const vec2 pad[5] = vec2[5](vec2(-1,0), vec2(1,0), vec2(0,-1), vec2(0,1), vec2(0));
+  void main() {
+    vC = canon;
+    vP = position;
+    vU = uv;
+    gl_Position = vec4((uv + uBorder * pad[gl_InstanceID]) * 2. - 1., 0., 1.);
+  }`;
 const lin = h => { const c = new THREE.Color(h); return new THREE.Vector3(c.r, c.g, c.b); };
 /** A picture of the person's file as a texture. */
 export const sheet = (bitmap, seen) => { const t = new THREE.Texture(bitmap); t.flipY = false; t.anisotropy = 8; t.minFilter = THREE.LinearMipmapLinearFilter; if (seen) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
 /** Two sheets of one person, on the unrolled face: pores (tilt x and y, free, cavity) and fold (four sets of lines that come with the expression). */
 export function paintSkin(r, h, { size = 2048 } = {}) {
-  const L = h.look_, u = { uShift: { value: new THREE.Vector2() }, uSeed: { value: L.seed || 1 }, uAge: { value: Math.max(0, Math.min(1, ((L.years || 35) - 22) / 42)) }, tH: { value: null }, uPx: { value: 1 / size } }, mk = fs => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: u, vertexShader: 'precision highp float;\n' + PRINT, fragmentShader: 'precision highp float; precision highp int;\n' + fs.replace(/varying/g, 'in'), depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.NoBlending });
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(h.rest, 3)); g.setAttribute('uv', h.near.attributes.uv); g.setAttribute('canon', h.near.attributes.canon); g.setIndex(h.near.index); const mesh = new THREE.Mesh(g), sc = new THREE.Scene(), cam = new THREE.Camera(); mesh.frustumCulled = false; sc.add(mesh); const T = (n, o) => new THREE.WebGLRenderTarget(n, n, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 8, ...o }), height = T(size, { type: THREE.FloatType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false }), pores = T(size, {}), fold = T(1024, {}); const old = r.getRenderTarget(), ac = r.autoClear, cc = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha(), sh = r.shadowMap.autoUpdate; r.autoClear = false; r.shadowMap.autoUpdate = false;
-  const run = (fs, to, clear, a) => { const m = mesh.material = mk(fs); r.setRenderTarget(to); r.setClearColor(clear, a); r.clear(); const px = 1 / to.width; for (const [x, y] of [[-3, 0], [3, 0], [0, -3], [0, 3], [0, 0]]) { u.uShift.value.set(x * px, y * px); r.render(sc, cam); } m.dispose(); };
-  run(NOISE + FACE + HEIGHT, height, 0, 0); u.tH.value = height.texture;
-  run(/* glsl */`uniform highp sampler2D tH; uniform float uPx; in vec3 vP; in vec2 vU; layout(location = 0) out vec4 oC; float h(vec2 o) { return texture(tH, vU + o * uPx).r; } void main() { vec3 a = dFdx(vP), b = dFdy(vP); float l = h(vec2(-1., 0.)), r = h(vec2(1., 0.)), d = h(vec2(0., -1.)), t = h(vec2(0., 1.)), m = h(vec2(0.)); vec2 g = vec2((r - l) / (2. * length(a)), (t - d) / (2. * length(b))); float wide = (h(vec2(-3., 0.)) + h(vec2(3., 0.)) + h(vec2(0., -3.)) + h(vec2(0., 3.))) * .25; oC = vec4(clamp(-g * 1.2 + .5, 0., 1.), .5, clamp(.75 + (m - wide) * 9e3, 0., 1.)); }`, pores, 0x8080ff, .75); run(NOISE + FACE + FOLD, fold, 0x808080, .5);
-  g.dispose(); height.dispose(); r.setRenderTarget(old); r.autoClear = ac; r.shadowMap.autoUpdate = sh; r.setClearColor(cc, ca); return { pores: pores.texture, fold: fold.texture, dispose() { pores.dispose(); fold.dispose(); } }; }
+  const L = h.look_, u = { uBorder: { value: 0 }, uSeed: { value: L.seed || 1 }, uAge: { value: Math.max(0, Math.min(1, ((L.years || 35) - 22) / 42)) }, tH: { value: null }, uPx: { value: 1 / size } }, mk = fs => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: u, vertexShader: 'precision highp float;\n' + PRINT, fragmentShader: 'precision highp float; precision highp int;\n' + fs.replace(/varying/g, 'in'), depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.NoBlending });
+  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(h.rest, 3)); g.setAttribute('uv', h.near.attributes.uv); g.setAttribute('canon', h.near.attributes.canon); g.setIndex(h.near.index); const mesh = new THREE.Mesh(g), sc = new THREE.Scene(), cam = new THREE.Camera(); mesh.frustumCulled = false; sc.add(mesh); const T = (n, o) => new THREE.WebGLRenderTarget(n, n, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 8, ...o }), height = T(size, { type: THREE.FloatType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false }), pores = T(size, {}), fold = T(1024, {}); const old = r.getRenderTarget(), ac = r.autoClear, cc = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha(), sh = r.shadowMap.autoUpdate; r.autoClear = false; r.shadowMap.autoUpdate = false;
+  // Each map gets a single draw and at most one mip chain. The outer
+  // copies only pad the finished maps, with the original UVs drawn last.
+  // Read the unshifted height once per texel and resolve its border on
+  // demand instead of computing the full 3D pore field five times.
+  const run = (fs, to, clear, alpha, padding) => {
+    const m = mesh.material = mk(fs);
+    try {
+      g.instanceCount = padding ? 5 : 1;
+      u.uBorder.value = padding ? 3 / to.width : 0;
+      r.setRenderTarget(to);
+      r.setClearColor(clear, alpha);
+      r.clear();
+      r.render(sc, cam);
+    } finally { m.dispose(); }
+  };
+  try {
+    run(NOISE + FACE + HEIGHT, height, 0, 0, false);
+    u.tH.value = height.texture;
+    run(/* glsl */`
+      uniform highp sampler2D tH;
+      uniform float uPx;
+      in vec3 vP;
+      in vec2 vU;
+      layout(location = 0) out vec4 oC;
+
+      // A zero marks empty UV space. Match the original overlap order
+      // along island edges. The 1 mm offset cancels in every difference.
+      float h(vec2 offset, float center) {
+        vec2 p = vU + offset * uPx;
+        float z = textureLod(tH, p, 0.).r;
+        if (z > 0.) return z;
+        vec2 d = vec2(3. * uPx, 0.);
+        z = textureLod(tH, p - d.yx, 0.).r;
+        if (z <= 0.) z = textureLod(tH, p + d.yx, 0.).r;
+        if (z <= 0.) z = textureLod(tH, p - d, 0.).r;
+        if (z <= 0.) z = textureLod(tH, p + d, 0.).r;
+        return z > 0. ? z : center;
+      }
+      void main() {
+        vec3 a = dFdx(vP), b = dFdy(vP);
+        float m = textureLod(tH, vU, 0.).r;
+        float l = h(vec2(-1., 0.), m), r = h(vec2(1., 0.), m);
+        float d = h(vec2(0., -1.), m), t = h(vec2(0., 1.), m);
+        vec2 g = vec2(r - l, t - d) / max(vec2(1e-8), 2. * vec2(length(a), length(b)));
+        float wide = (h(vec2(-3., 0.), m) + h(vec2(3., 0.), m) +
+                      h(vec2(0., -3.), m) + h(vec2(0., 3.), m)) * .25;
+        oC = vec4(clamp(-g * 1.2 + .5, 0., 1.), .5, clamp(.75 + (m - wide) * 9e3, 0., 1.));
+      }`, pores, 0x8080ff, .75, true);
+    run(NOISE + FACE + FOLD, fold, 0x808080, .5, true);
+    return { pores: pores.texture, fold: fold.texture, targets: [pores, fold],
+      dispose() { pores.dispose(); fold.dispose(); } };
+  } catch (error) {
+    pores.dispose();
+    fold.dispose();
+    throw error;
+  } finally {
+    r.setRenderTarget(old);
+    r.autoClear = ac;
+    r.shadowMap.autoUpdate = sh;
+    r.setClearColor(cc, ca);
+    g.dispose();
+    height.dispose();
+  }
+}
 
 /** Light that has walked through the skin, for each angle (across) and each bend of the surface (up): Penner's table with the six widths of d'Eon and Luebke. */
 let table; const scatter = () => { if (table) return table; const W = 64, H = 24, G = [[.0064, .233, .455, .649], [.0484, .1, .336, .344], [.187, .118, .198, 0], [.567, .113, .007, .007], [1.99, .358, .004, 0], [7.41, .078, 0, 0]], d = new Uint8Array(W * H * 4); for (let j = 0; j < H; j++) { const R = 10 / Math.max(.02, (j + .5) / H * 1.5), n = 80, k = []; for (let i = 0; i < n; i++) { const x = -Math.PI + (i + .5) / n * Math.PI * 2, q = 2 * R * Math.sin(x / 2); k.push([x, ...[1, 2, 3].map(c => G.reduce((s, g) => s + g[c] * Math.exp(-q * q / (2 * g[0])) / g[0], 0))]); } for (let i = 0; i < W; i++) { const t = Math.acos(Math.max(-1, Math.min(1, (i + .5) / W * 2 - 1))); for (let c = 1; c < 4; c++) { let s = 0, w = 0; const fine = 2 * Math.PI * R / n; if (fine > .35) { /* flat places: the light walks much less than the surface bends */ for (const g of G) for (let z = -3; z <= 3; z++) { const x = z * Math.sqrt(g[0]) / R, q = g[c] * Math.exp(-z * z / 2); s += q * Math.max(0, Math.cos(t + x)); w += q; } } else for (const q of k) { s += q[c] * Math.max(0, Math.cos(t + q[0])); w += q[c]; } d[(j * W + i) * 4 + c - 1] = Math.sqrt(s / w) * 255; } d[(j * W + i) * 4 + 3] = 255; } } table = new THREE.DataTexture(d, W, H); table.magFilter = table.minFilter = THREE.LinearFilter; table.needsUpdate = true; return table; };
@@ -94,21 +169,37 @@ gHair = mk.g;
  float rootMask = textureLod(tMask, vMapUv, 4.5).g;
  gHem = smoothstep(.02, .35, rootMask);
 #ifdef CLOSE_CUT
- // Match the narrow strip between the skin and short curls to the
- // broader colour around it. Keep the fine flow mask for specular light.
+ // Estimate the taper across the whole scalp before applying the fine
+ // direction map. The colour scan includes a sunlit strip just outside
+ // its hair mask. Rebuild the roots from the local skin tone there.
  {
-   float temple = smoothstep(.05,.074,abs(vCanon.x))*smoothstep(.02,.05,vCanon.y);
-   float crown = max(smoothstep(.049,.074,vCanon.y),temple);
-   float edge = crown * smoothstep(.002,.25,rootMask) * (1.-smoothstep(.50,.97,gHair));
-   vec3 local = textureLod(map,vMapUv,5.25).rgb;
-   vec3 under = min(local,uThrough)*vec3(.69,.75,.79);
+   vec3 p = vCanon * 1000.;
+   float x = abs(p.x);
+   float temple = smoothstep(44.,67.,x)*smoothstep(25.,57.,p.y);
+   float scalp = max(smoothstep(65.,88.,p.y),temple);
+   float border = textureLod(tMask,vMapUv,6.).g;
+   float coverage = max(rootMask,border*.64);
+   vec3 avg = textureLod(map,vMapUv,5.25).rgb;
    vec3 base = diffuseColor.rgb;
-   float tips = textureLod(tMask,vMapUv,2.1).g;
-   float taper = smoothstep(.04,.77,max(tips,mk.g));
-   diffuseColor.rgb = mix(base, min(base,under), edge*(.7+.3*taper));
-   // Do not generate strand reflections where the skin is still visible.
-   gHair *= mix(1.,smoothstep(.08,.52,mk.g),edge);
-   gHem = max(gHem,edge);
+   float warm = smoothstep(1.86,3.8,base.r/max(.004,base.g));
+   float sun = smoothstep(1.04,1.58,base.r/max(.009,avg.r));
+   float roots = smoothstep(.015,.39,coverage);
+   float touch = scalp*max(roots,sun*warm);
+   // Follow the head in millimetres. Fade the shortest tufts when a
+   // pixel covers several hairs to avoid a moving moire pattern.
+   vec2 st = vec2(p.x + p.z*.67,p.y + p.z*.36);
+   float fade = 1.-smoothstep(.65,2.4,length(fwidth(st)));
+   vec2 curl = sin(st*vec2(2.4,1.8) + 1.65*sin(st.yx*vec2(.9,1.45)));
+   float tufts = dot(curl,vec2(.27,.21))*fade;
+   float taper = smoothstep(.025,.75,coverage + tufts*.22*roots);
+   vec3 colour = min(avg,uThrough)*vec3(.78,.83,.88);
+   vec3 dark = colour * (.21 + tufts*.21);
+   float defect = scalp*max(warm,sun)*smoothstep(.006,.17,coverage);
+   vec3 fixedRoot = mix(colour,dark,taper);
+   diffuseColor.rgb = mix(base,min(base,fixedRoot),max(defect,touch));
+   gHair = max(gHair*smoothstep(.04,.5,mk.g),scalp*taper*.78);
+   gHem = max(gHem,touch);
+   gRel.xy += curl * (.047*fade*touch);
  }
 #endif
  if (gHair > .01) { gOwn = strandOwn(diffuseColor.rgb, textureLod(map, vMapUv, 6.).rgb); diffuseColor.rgb = mix(diffuseColor.rgb, strandColour(diffuseColor.rgb), gHair); } float beard = smoothstep(.62, .30, dot(diffuseColor.rgb, vec3(.3, .59, .11)) / dot(uThrough, vec3(.3, .59, .11))) * (1. - gHair); gHem = max(gHem, beard); float roughnessFactor = mix(mix(.59, .43, smoothstep(.0, .55, mk.r)), .62, gHair);

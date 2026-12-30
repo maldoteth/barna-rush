@@ -22,11 +22,13 @@ export async function cityAsset(read, url, options) {
 }
 let complete = false;
 export function endPrefetch() { complete = true; early.clear(); asked.clear(); }
-const garment = u => /\/data-\w+\/wear\/[^/]+\.webp$/.test(u);
+// Match only files fetched as buffers by the player. Surface textures
+// and worker-owned wall maps have their own early readers.
+export const playerFile = u => /\/data-\w+\/(?:wear\/[^/]+\.webp|heads\/[^/]+\.bin|hero-(?:grip|sleeve)(?:-n)?\.webp)$/.test(u);
 if (import.meta.env?.PROD) self.fetch = (u, o) => {
   if (typeof u !== 'string') return real(u, o);
   const m = Z.exec(u);
-  if (!m && !garment(u)) return real(u, o);
+  if (!m && !playerFile(u)) return real(u, o);
   const k = m ? m[1] + '.z' : u, e = early.get(k);
   early.delete(k);
   if (!complete) asked.add(k);
@@ -41,14 +43,16 @@ if (import.meta.env?.PROD) self.fetch = (u, o) => {
 export { mapHere };
 /** Fetches the files needed first in small batches. Keep compressed data and the selected outfit for the first reader. */
 export async function ahead(base, names) {
-  if (!import.meta.env?.PROD) return; const wave = n => /^(tx-|wall-|streets|parked)/.test(n) ? 0 : /^(people|hero|wear|heads|sky|shops|riders)|\.car\.json$|mini|british|police/.test(n) ? 2 : 1; // 0: the streets, 1: what stands on them, 2: who moves about
+  if (!import.meta.env?.PROD) return;
+  const wave = n => /^(districts|land|streets|parked|zones)\.json$/.test(n) ? 0
+    : /^(people|hero|wear|heads)|\.car\.json$/.test(n) ? 2 : 1;
   const one = async n => {
     const u = base + n, zipped = n.endsWith('.json');
     try {
-      if (!zipped && !garment(u)) return await (await real(u, { priority: 'low' })).blob();
+      if (!zipped && !playerFile(u)) return;
       const k = zipped ? u.slice(0, -5) + '.z' : u;
       if (asked.has(k) || early.has(k)) return;
-      const p = real(k).then(r => r.ok ? r.blob() : null).catch(() => null);
+      const p = real(k, { priority: wave(n) === 0 ? 'high' : 'auto' }).then(r => r.ok ? r.blob() : null).catch(() => null);
       early.set(k, p);
       await p;
     } catch {}

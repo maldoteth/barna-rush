@@ -180,6 +180,23 @@ export async function streetPhotos(page, world, name, id) {
       }, portrait);
       writeFileSync(jpeg(name + (portrait ? '-close' : '-street')).path, Buffer.from(frame,'base64'));
     }
+    const maps = await world.evaluate(() => {
+      const {renderer,bike} = window.LDN;
+      const {paper} = bike.hero.face.h;
+      return paper.targets.map(target=>{
+        const {width,height} = target;
+        const pixels = new Uint8Array(4 * width * height);
+        renderer.readRenderTargetPixels(target,0,0,width,height,pixels);
+        let textured = 0;
+        for(let i=0;i<pixels.length;i+=4)
+          if (pixels[i+2] > 4 && pixels[i+2] < 248 &&
+              (Math.abs(pixels[i]-128)>5 || Math.abs(pixels[i+1]-128)>5)) textured++;
+        return [width,height,textured];
+      });
+    });
+    console.log(name,'skin maps',JSON.stringify(maps));
+    assert.deepEqual(maps.map(m=>m.slice(0,2)),[[2048,2048],[1024,1024]]);
+    assert.ok(maps.every(m=>m[2]>500));
     // Hold motion and exposure fixed. Compare two composites of exactly
     // the same buffers before temporal filtering or JPEG encoding.
     const light = await world.evaluate(() => {
