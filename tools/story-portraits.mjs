@@ -277,9 +277,22 @@ export async function streetPhotos(page, world, name, id) {
       lens.updateProjectionMatrix();
       lens.updateMatrixWorld();
       lens.userData.studio=true;
+      const curls=bike.hero.face.coils, original=curls?.onBeforeRender;
+      let draws=0;
+      if(curls) curls.onBeforeRender=()=>draws++;
       finish.blank=true;
-      finish.render(scene,lens,sky.exposure);
+      try { finish.render(scene,lens,sky.exposure); }
+      finally { if(curls) curls.onBeforeRender=original; }
       const photo=r.domElement.toDataURL('image/jpeg',.97).split(',')[1];
+      const program=curls && r.properties.get(curls.material).currentProgram?.program;
+      const crown=curls && {
+        draws, vertices:curls.geometry.attributes.position.count,
+        triangles:curls.geometry.index.count/3,
+        linked:!!program && gl.getProgramParameter(program,gl.LINK_STATUS) &&
+          gl.getAttribLocation(program,'aCoil')>=0,
+        rig:curls.skeleton===h.parts.hair.skeleton,
+        shared:curls.material===h.parts.hair.material
+      };
       const saved=h.aim;
       function separation(d) {
         const point=face.clone().set(0,0,-d).applyMatrix4(h.skull.matrixWorld);
@@ -291,7 +304,7 @@ export async function streetPhotos(page, world, name, id) {
         return Math.min(...turns);
       }
       try {
-        return {photo,linked,near:separation(.8),far:separation(4),
+        return {photo,linked,crown,near:separation(.8),far:separation(4),
           daylight:h.eyes.balls[0].material.uniforms.uDaylight.value};
       } finally {
         h.look(...(saved || [null])).tick();
@@ -303,6 +316,24 @@ export async function streetPhotos(page, world, name, id) {
     console.log(name,'eye focus',JSON.stringify(fixation));
     assert.ok(eyes.linked && eyes.near>eyes.far*3 && eyes.far>0);
     assert.ok(eyes.daylight>0 && eyes.daylight<=1);
+    if (name==='Jinny') {
+      assert.ok(eyes.crown?.draws>0 && eyes.crown.linked && eyes.crown.rig && eyes.crown.shared);
+      assert.ok(eyes.crown.vertices>5000 && eyes.crown.vertices<65535);
+      const curls=await world.evaluate(()=>{
+        const { bike, camera, scene, finish, sky, renderer:r }=window.LDN;
+        const face=bike.hero.face.h.middle(), lens=camera.clone();
+        lens.fov=8;
+        lens.lookAt(face.x,face.y+.077,face.z);
+        lens.updateProjectionMatrix();
+        lens.updateMatrixWorld();
+        lens.userData.studio=true;
+        finish.blank=true;
+        finish.render(scene,lens,sky.exposure);
+        finish.blank=true;
+        return r.domElement.toDataURL('image/jpeg',.97).split(',')[1];
+      });
+      writeFileSync(jpeg('Jinny-curls').path,Buffer.from(curls,'base64'));
+    }
     console.log(name, 'street and close-up captured');
     const frames = [];
     for (let i=0;i<8;i++) {

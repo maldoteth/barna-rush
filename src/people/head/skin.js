@@ -259,8 +259,55 @@ const ROUND = 'vMidH = position - vec3(0., .01, .085);', TURNED = '#include <pro
 /** Writes alpha below nought, the sign for src/light/finish.js to leave out corner shade, while the coverage still comes from alpha itself. */
 const OPEN = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.ZeroFactor, blendEquation: THREE.AddEquation, blendEquationAlpha: THREE.ReverseSubtractEquation };
 /** Hair cards, lit like the hair painted below them. Where there is no hair there is no shine, or the cards show as grey sheets. */
-export function cardLook(pic, L) { const m = new THREE.MeshStandardMaterial({ map: pic.hair, roughness: .55, side: THREE.DoubleSide, alphaTest: .02, alphaToCoverage: true, ...(L.airy ? OPEN : {}) }); m.shadowSide = THREE.DoubleSide; m.name = 'headCards'; if (L.airy) m.defines = { ...m.defines, AIRY: 1 }; m.uniforms = { tRun: { value: pic.hairFlow }, uDye: { value: new THREE.Vector2(...L.dye || [1, 0]) } }; m.customProgramCacheKey = () => 'headCards4'; m.onBeforeCompile = s => { Object.assign(s.uniforms, m.uniforms); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMidH;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + ROUND).replace('#include <project_vertex>', TURNED).replace('#include <shadowmap_vertex>', '#ifdef USE_SHADOWMAP\nworldPosition.xyz += normalize(mat3(modelMatrix) * (position - vec3(0., .01, .085))) * .006;\n#endif\n#include <shadowmap_vertex>');
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vMidH; uniform sampler2D tRun; vec3 gRun; float gOwn; ${TILT} ${STRANDS}`).replace('#include <alphatest_fragment>', '{ float a = texture2D(map, vMapUv, -1.).a; diffuseColor.a = clamp((a - .36) / max(fwidth(a), .14) + .5, 0., 1.); if (diffuseColor.a < .05) discard; vec4 far = textureLod(map, vMapUv, 5.); gOwn = strandOwn(diffuseColor.rgb, far.rgb / max(far.a, .2)); diffuseColor.rgb = strandColour(diffuseColor.rgb); }')
-    .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(normalize(vMidH) + normal * .25); { vec3 T, B; frame(normal, vMapUv, vViewPosition, T, B); gRun = strandWay(texture2D(tRun, vMapUv).rg - .502, T, B, normal); }')
+export function cardLook(pic, L) { const m = new THREE.MeshStandardMaterial({ map: pic.hair, roughness: .55, side: THREE.DoubleSide, alphaTest: .02, alphaToCoverage: true, ...(L.airy ? OPEN : {}) }); m.shadowSide = THREE.DoubleSide; m.name = 'headCards'; if (L.airy) m.defines = { ...m.defines, AIRY: 1 }; m.uniforms = { tRun: { value: pic.hairFlow }, uDye: { value: new THREE.Vector2(...L.dye || [1, 0]) } }; m.customProgramCacheKey = () => 'headCards4'; m.onBeforeCompile = s => { Object.assign(s.uniforms, m.uniforms); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+    varying vec3 vMidH;
+    #ifdef CROWN_FIBRES
+    attribute vec3 aCoil;
+    varying vec3 vCoil;
+    #endif
+  `).replace('#include <begin_vertex>', `#include <begin_vertex>
+    #ifdef CROWN_FIBRES
+    vCoil=aCoil;
+    #endif
+  ` + ROUND).replace('#include <project_vertex>', TURNED).replace('#include <shadowmap_vertex>', '#ifdef USE_SHADOWMAP\nworldPosition.xyz += normalize(mat3(modelMatrix) * (position - vec3(0., .01, .085))) * .006;\n#endif\n#include <shadowmap_vertex>');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vMidH;
+    #ifdef CROWN_FIBRES
+    varying vec3 vCoil;
+    #endif
+    uniform sampler2D tRun; vec3 gRun; float gOwn; ${TILT} ${STRANDS}`).replace('#include <alphatest_fragment>', /* glsl */`
+    #ifdef CROWN_FIBRES
+      if (vCoil.x>.5) {
+        float widthAt = 2.*vMapUv.x-1.;
+        float phase = widthAt*11.+vMapUv.y*8.+vCoil.y*47.;
+        float strand = sin(phase+.72*sin(phase*.67));
+        float fine = vCoil.z*(1.-smoothstep(.45,2.,fwidth(phase)));
+        float middle = 1.-abs(widthAt);
+        float streak = .44+.86*vCoil.y+.15*strand*fine;
+        vec3 base = vec3(.032,.012,.0058)*streak*mix(.63,1.28,middle);
+        diffuseColor.rgb=base*(.77+.31*vMapUv.y);
+        diffuseColor.a=1.;
+        gOwn = clamp(.19+.44*vCoil.y+.23*middle+.18*fine*strand,0.,1.);
+      } else
+    #endif
+    {
+      float a = texture2D(map, vMapUv, -1.).a;
+      diffuseColor.a = clamp((a - .36) / max(fwidth(a), .14) + .5, 0., 1.);
+      if (diffuseColor.a < .05) discard;
+      vec4 far = textureLod(map, vMapUv, 5.);
+      gOwn = strandOwn(diffuseColor.rgb, far.rgb / max(far.a, .2));
+    }
+    diffuseColor.rgb = strandColour(diffuseColor.rgb);
+  `)
+    .replace('#include <normal_fragment_begin>', /* glsl */`#include <normal_fragment_begin>
+      normal = normalize(normalize(vMidH) + normal * .25);
+      {
+        vec3 T, B;
+        frame(normal, vMapUv, vViewPosition, T, B);
+        vec2 way = texture2D(tRun, vMapUv).rg - .502;
+        #ifdef CROWN_FIBRES
+        if (vCoil.x>.5) way=vec2(-1.,.001);
+        #endif
+        gRun = strandWay(way, T, B, normal);
+      }`)
     .replace('#include <lights_physical_pars_fragment>', litParts('RE_Direct_Card', 'void RE_Direct_Card(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) { strandLight(directLight.color, directLight.direction, geometryViewDir, geometryNormal, gRun, material.diffuseColor, gOwn, 1., reflectedLight.directDiffuse, reflectedLight.directSpecular); }'))
     .replace('#include <aomap_fragment>', '{ vec3 lit = reflectedLight.indirectDiffuse / max(material.diffuseColor, vec3(.004)); reflectedLight.indirectSpecular *= 0.; reflectedLight.indirectDiffuse *= 1.35; reflectedLight.indirectDiffuse += strandSky(lit, normalize(vViewPosition), normal, gRun, material.diffuseColor, gOwn); }').replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = diffuseColor.a;'); }; return m; }
