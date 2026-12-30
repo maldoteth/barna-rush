@@ -3,6 +3,7 @@
 //   play(name, o)   knock, tackle, fall, sit, rise: resolves when it is done; sit lasts until rise      busy   she is in the middle of one
 // land(floor, x, z, y, yaw)   stands her on a floor (null: the street)      board(carrier)   alight(floor)      deep   y is a true height, not the flat town's (docs/TRANSIT.md)
 // Tells the bus: onfoot {on}, parked {dock}, dropped {x, z}; src/play/bikeloss.js adds bikestolen, bikeback and bikelost.
+import { Attention } from './attention.js';
 import * as THREE from 'three'; import { clamp, damp, lerp, angleTo } from '../data.js'; import { KERB } from '../ground.js'; import { solve, mix, carry } from '../hero/acts.js';
 import { H } from '../land.js'; import { emit } from './bus.js'; import { Ask } from './ask.js'; import { BikeLoss, euro } from './bikeloss.js';
 import { dismount, handling, knock, tackle, fall, sit, BESIDE, LONG } from './moves.js'; import { hire, mine } from '../hire/brands.js'; import { PENALTY } from '../hire/penalty.js'; import { draft, finish, gait, strideOf, dutyOf, flight, SPRING, GATHER } from './gait.js'; import { Feet } from './feet.js';
@@ -13,6 +14,7 @@ const NEVER = 'Back in the saddle', ease = u => { u = clamp(u, 0, 1); return u *
 export class Foot {
   /** o: scene bike streets game ui sound traffic people props street camera, mode(name?) reads or sets the mode of src/main.js, I its keys, gps() the map's signs if there are any */
   constructor(o) {
+    this.attention = new Attention();
     this.gps = () => window.LDN?.gps; Object.assign(this, o); this.s = o.streets; this.on = false; this.yaw = 0; this.v = this.y = this.vy = this.air = this.dip = this.far = this.turning = this.t = this.gain = this.bend = this.spin = this.rest = this.hit = 0; this.landed = 9; this.startMetres = 1; this.short = 1; this.pushLean = 0; this.feet = new Feet(); this.eye = new THREE.Vector3(); this.wind = 1; this.view = 1; this.left = null; this.act = null; this.shot = null; this.meter = true; this.V = new THREE.Vector3(); this.Q = new THREE.Quaternion();
     this.floor = this.car = this.at = this.way = this.sat = null; this.cars = new Set(); this.before = new Set(); this.more = []; // carriers near by; what must move before she does; others who know a key and a hint: { key(k), hint() }
     this.ask = new Ask(o.ui.root); this.loss = new BikeLoss(this); this.hook();
@@ -160,7 +162,10 @@ export class Foot {
   now() { return { actor: this.condition?.actor, spin: this.spin, t: this.t, cycle: this.far, v: this.v, cut: this.cut, short: this.stepScale, turn: this.turning, dip: this.dip, air: this.air, vy: this.vy, fell: this.fell, off: this.off, land: this.landed, hit: this.hit, push: this.pushLean, bend: this.bend, puff: 1 - clamp(this.wind * 1.25 - .05, 0, 1) }; }
   stand(dt = 0) {
     this.pushLean = damp(this.pushLean, clamp(this.gain, -5, 7), 12, dt); const p = this.pos, spin = dt ? angleTo(this.yaw0 ?? this.yaw, this.yaw) / dt : 0, up = this.away ? 0 : H(p.x, p.z); this.yaw0 = this.yaw; this.spin = damp(this.spin, clamp(spin, -6, 6), 14, dt); this.bend = damp(this.bend, this.v * this.spin, 7, dt); this.short = damp(this.short, 1 - .32 * clamp(Math.abs(this.feet.rise) / Math.max(1, Math.abs(this.v)) / .5, 0, 1), 5, dt);
-    const q = this.now(), D = this.feet.settle(draft(q), { x: p.x, z: p.z, yaw: this.yaw, y: this.y + up, v: this.v, spin: this.spin, ground: this.away ? (x, z) => this.ground(x, z) : (x, z) => this.s.height(x, z) + H(x, z) }, dt), P = finish(D, q), low = P.hip.y - (this.hipY = damp(this.hipY ?? P.hip.y, P.hip.y, 1.5, dt)); this.eye.set(D.body[0] * .3, clamp(low * .45, -.075, .035), 0); this.bike.hero.stir(dt, this.v, this.gain); this.draw(P); this.set();
+    const q = this.now();
+    const around = this.away || this.air || this.act ? [] : this.people?.p || [];
+    q.attention = this.attention.step(dt,q.actor,p.x,p.z,this.yaw,this.v,this.spin,around);
+    const D = this.feet.settle(draft(q), { x: p.x, z: p.z, yaw: this.yaw, y: this.y + up, v: this.v, spin: this.spin, ground: this.away ? (x, z) => this.ground(x, z) : (x, z) => this.s.height(x, z) + H(x, z) }, dt), P = finish(D, q), low = P.hip.y - (this.hipY = damp(this.hipY ?? P.hip.y, P.hip.y, 1.5, dt)); this.eye.set(D.body[0] * .3, clamp(low * .45, -.075, .035), 0); this.bike.hero.stir(dt, this.v, this.gain); this.draw(P); this.set();
   }
   /** People ahead of a runner step aside, look, and mind being touched. */
   crowd() { const D = this.street?.bodies; if (!D || this.v < 2.2) return; const f = [Math.sin(this.yaw), -Math.cos(this.yaw)]; for (const p of this.people.p) { if (p.ctl || p.fallen || p.sit) continue; const dx = p.x - this.pos.x, dz = p.z - this.pos.z, a = dx * f[0] + dz * f[1], s = dz * f[0] - dx * f[1]; if (a > .2 && a < 1 + this.v * .5 && Math.abs(s) < .8) { D.look(p, 2.4); if (a < this.v * .5) D.start(p, Math.sign(s) || 1, f); } } }
@@ -178,7 +183,7 @@ export class Foot {
   /** Another ground under her feet: the place stays the same, only the way heights are counted may change. */
   swap(f) { const a = this.lift; f(); const b = this.lift, d = b - a; this.y += d; if (this.feet.body !== null) this.feet.body = this.y + (this.away ? 0 : H(this.pos.x, this.pos.z)); if (this.eyeY !== undefined) this.eyeY += d; }
   /** Stands her on a floor. Without x she stays where she is; null is the street. */
-  land(floor, x, z, y, yaw) { this.swap(() => { this.floor = floor || null; this.car = this.at = this.sat = null; }); if (floor) floor.place(x ?? this.pos.x, z ?? this.pos.z, y ?? this.y); if (x !== undefined) { this.pos.set(x, 0, z); this.y = this.eyeY = y ?? this.ground(); this.v = this.air = this.dip = 0; this.act = this.arm = null; this.feet.reset(); this.short = 1; this.rest = 1; this.pushLean = this.gain = this.spin = this.bend = 0; this.join = this.drawn = null; if (yaw !== undefined) this.yaw = this.bike.camYaw = yaw; this.yaw0 = this.yaw; if (!floor) { this.y = this.eyeY = this.s.height(x, z); } } this.tell(); }
+  land(floor, x, z, y, yaw) { this.swap(() => { this.floor = floor || null; this.car = this.at = this.sat = null; }); if (floor) floor.place(x ?? this.pos.x, z ?? this.pos.z, y ?? this.y); if (x !== undefined) { this.attention.reset(); this.pos.set(x, 0, z); this.y = this.eyeY = y ?? this.ground(); this.v = this.air = this.dip = 0; this.act = this.arm = null; this.feet.reset(); this.short = 1; this.rest = 1; this.pushLean = this.gain = this.spin = this.bend = 0; this.join = this.drawn = null; if (yaw !== undefined) this.yaw = this.bike.camYaw = yaw; this.yaw0 = this.yaw; if (!floor) { this.y = this.eyeY = this.s.height(x, z); } } this.tell(); }
   board(car) { this.swap(() => { this.from = this.floor; this.car = car; }); this.at = { x: 0, y: 0, z: 0, yaw: 0 }; this.keepAt(); if (car.train || car.v) emit('board', { car }); }
   alight(floor = this.from) { const car = this.car; if (!car) return; this.swap(() => { this.car = this.at = this.sat = null; this.floor = floor || null; }); this.floor?.place(this.pos.x, this.pos.z, this.y); if (car.train || car.v) emit('alight', { car }); }
   /** A place of the world in a carrier's frame, and the way it points. */

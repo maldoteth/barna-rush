@@ -8,6 +8,8 @@ import { stepInside, service } from '../src/story/floor.js';
 import { places, stock, price, deedPrice, directions, transact, revenue, change, outfit } from '../src/story/district.js';
 import { wearable } from '../src/together/people.js';
 import { gait } from '../src/play/gait.js';
+import { mix } from '../src/hero/acts.js';
+import { Attention } from '../src/play/attention.js';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
@@ -20,6 +22,49 @@ import { STARTS } from '../src/places.js';
 import { contacts, read, chapter, launch, current, miss, advance, buyHome } from '../src/story/progress.js';
 
 const start = () => read({ intro: 3, active: true });
+
+test('eyes find a passing face before the head and return to the street', () => {
+  const cue = new Attention(), passer = {x:1.6,z:-2.1};
+  const aim = (dt, speed=1) => cue.step(dt,0,0,0,0,speed,0,[passer]);
+  aim(.04);
+  assert.ok(cue.eyes > .28 && cue.head === 0);
+  const early = gait({actor:0,t:.04,attention:cue});
+  for (let i=0;i<14;i++) aim(.035);
+  const late = gait({actor:0,t:.53,attention:cue});
+  const plain = gait({actor:0,t:.53});
+  assert.ok(cue.head > .34 && late.face.look[0] < early.face.look[0]);
+  assert.ok(late.head.y < plain.head.y);
+  for (const key of ['footL','footR']) assert.ok(late[key].p.distanceTo(plain[key].p)<1e-6);
+  for (let i=0;i<25;i++) aim(.05);
+  assert.equal(cue.who,null);
+  assert.ok(cue.weight<.01);
+  cue.reset();
+  aim(.06,5);
+  assert.equal(cue.who,null);
+  passer.z = 2;
+  aim(.06);
+  assert.equal(cue.who,null);
+});
+
+test('both leads greet a shopkeeper and turn away without locking their gaze', () => {
+  for (const actor of [0,1]) {
+    const cue = new Attention(), counter = {x:-.74,z:-3.98};
+    for (let i=0;i<25;i++) cue.step(1/30,actor,0,-1.7,0,0,0,[counter],true);
+    assert.ok(cue.greet>.91 && cue.head<-.18);
+    const pose = gait({actor,t:.76,attention:cue});
+    assert.ok(pose.face.smile>gait({actor,t:.76}).face.smile+.14);
+    for (let i=0;i<22;i++) cue.step(1/30,actor,0,-1.7,Math.PI,0,0,[counter],true);
+    assert.ok(Math.abs(cue.head)<.01 && cue.who === null && cue.greet<.07);
+  }
+});
+
+test('loose curls blend on all three axes as the character changes actions', () => {
+  const a = gait({actor:1,cycle:.3,t:1.2,v:1.5}), b = gait({t:.1});
+  assert.equal(b.face.locks,undefined);
+  const pose = mix(a,b,.5);
+  assert.deepEqual(pose.face.locks,a.face.locks.map(v=>v*.5));
+  assert.ok(pose.face.locks.every(Number.isFinite));
+});
 const restore = s => read(JSON.parse(JSON.stringify(s)));
 const routes = {};
 for (const id of Object.keys(contacts)) routes[id] = (await import('../src/story/' + id + '.js')).default;
