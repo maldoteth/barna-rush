@@ -45,7 +45,7 @@ export async function coverPair(browser, people) {
       if (canvas.width !== 1920 || canvas.style.opacity !== '1') throw Error('Missing cover outfit for ' + name);
     }
   }, people);
-  await page.screenshot(jpeg('Karl-and-Jinny'));
+  await page.screenshot({...jpeg('Karl-and-Jinny'),timeout:90000});
   await page.close();
 }
 

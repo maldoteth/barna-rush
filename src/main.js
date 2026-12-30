@@ -8,7 +8,7 @@ import { loadBrands } from './facade/brands.js'; import { loadChains } from './f
 import { loadFronts } from './facade/place.js';
 import { buildGround } from './ground.js';
 import { groundContact } from './light/contact.js';
-import { streetSurfaces } from './road/stone.js';
+import { layStone } from './road/stone.js';
 import { R as surfaces } from './road/map.js';
 import { Roads } from './road/index.js'; import { WaterMirror } from './road/reflection.js';
 import { Houses } from './buildings.js';
@@ -194,6 +194,10 @@ async function boot() {
     fetch('./data/zones.json').then(r => r.json()), loadArt(), loadLand()
   ]);
   window.MARK?.('map');
+  // Give the first stone pair a place in the decoder queue before the
+  // crowd arrives. Roads still awaits this same promise before drawing.
+  const paving = layStone(renderer);
+  paving.catch(()=>{}); // observed below after the other street work
   mapHere(); ui.progress(.62, 'Mixing brick, stone and tarmac'); await wait(); sky = new Sky(renderer, scene, T.noise); await document.fonts?.ready; await fronts;
   scene.userData.berths = await berths;
   ground = buildGround(sp.head, T, scene); streets = new Streets(sp, ground); city = new Houses(streets, T, { tex: makeSigns() }, scene, renderer); cells = new Cells(scene, streets, sp.head, parked.cells, { top: WALL_H, col: COL }); cells.seen = new Seen(scene, camera, renderer);
@@ -205,7 +209,6 @@ async function boot() {
   if (FILM) cells.follow(x, z);
   else cells.prime(x, z, 140);
   window.MARK?.(LITE ? 'light streets' : 'full streets');
-  streetSurfaces();
   ui.progress(.66, 'Raising the landmarks'); await wait();
   bike = new Bike(scene, streets); world = new World(scene, streets); world.lean = lean; await world.build(f => ui.progress(.66 + f * .04)); for (const m of world.marks) for (const [outline, high] of m.meta.hides || []) cells.seen.hide(outline.map(([x, z]) => [x + m.x, z + m.z]), high); horizon = new Horizon(scene, sky, { renderer, ground, holes: footprints() }); horizon.hurry = true; horizon.start(); /* its worker lays out the far city while the near one is built */ let nn = 0; const step = name => () => { nn++; ui.progress(.7 + .16 * Math.min(1, nn / 70), name); };
   // Decode passers-by while the street furniture is going in. Traffic
@@ -213,7 +216,7 @@ async function boot() {
   streetCast();
   props = new Props(sp, scene, T, streets, world); props.parked = parked.rows; props.zones = zones; if (!/[?&]film/.test(location.search)) props.live().catch(e => console.info('Bicing now: ' + e.message)); await props.build(step('Setting out the docks'), parked.used, renderer);
   window.MARK?.('props');
-  const dress = new Roads(ground, { renderer, camera, finish, streets, props, sp, T, scene });
+  const dress = new Roads(ground, { renderer, camera, finish, streets, props, sp, T, scene, paving });
   window.MARK?.('street art');
   await dress.stones;
   window.MARK?.('pavement');

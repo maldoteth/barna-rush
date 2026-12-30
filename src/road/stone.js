@@ -129,7 +129,7 @@ const FRAG = `precision highp float; varying vec2 u; uniform float mode, part; $
     }
     if (part < .5) { surf(p); gl_FragColor = vec4(A, clamp(H * 40., 0., 1.)); } else { float e = T / 1024.; surf(p + vec2(e, 0.)); float x1 = H; surf(p - vec2(e, 0.)); float x0 = H; surf(p + vec2(0., e)); float y1 = H; surf(p - vec2(0., e)); float y0 = H; surf(p); vec3 n = normalize(vec3(x0 - x1, y0 - y1, 2. * e)); gl_FragColor = vec4(n.xy * .5 + .5, Ro, Id); } }`;
 
-// Fetch the compressed pairs while the landmarks are going up. Do not
+// Fetch the compressed pairs as soon as the street layout arrives. Do not
 // expand all twenty 1024 px bitmaps alongside the people and street props.
 let pack;
 export function streetSurfaces() {
@@ -176,6 +176,7 @@ export async function layStone(renderer) {
       const batch = await Promise.allSettled(group.map(blob=>createImageBitmap(blob,{
         colorSpaceConversion:'none',premultiplyAlpha:'none'
       })));
+      window.MARK?.('stone decoded '+(first+2));
       try {
         for (const [j,result] of batch.entries()) {
           if (result.status==='rejected') throw result.reason;

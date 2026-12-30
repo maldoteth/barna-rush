@@ -24,7 +24,7 @@ try {
   await page.addInitScript(() => {
     const milestones = window.milestones = {};
     window.MARK = name => {
-      if (/^(props|street art|stone |pavement|crowd|cloth|rider|cells|preloaded|far city|looked|quick|prepared|drawn)/.test(name))
+      if (/^(map$|props|street art|stone |pavement|crowd|cloth|rider|cells|preloaded|far city|looked|quick|prepared|drawn)/.test(name))
         milestones[name] = Math.round(performance.now());
     };
   });
@@ -120,8 +120,11 @@ try {
   assert.equal(opening.cpuCopies,0);
   assert.deepEqual(opening.uploads,Array(2).fill([true,53*1024*1024,0]));
   assert.deepEqual(opening.streetSize,[[1024,1024,10],[1024,1024,10]]);
-  assert.ok(opening.milestones['stone files 10']>=opening.milestones['street art']);
-  assert.ok(opening.milestones.pavement>=opening.milestones['stone files 10']);
+  const times = opening.milestones;
+  assert.ok(times['stone files 10']>=times.map);
+  assert.ok(times['stone storage']>=times['stone files 10']);
+  for (const n of [2,4,6,8,10]) assert.ok(times['stone pair '+n]>=times['stone storage']);
+  assert.ok(times.pavement>=times['stone pair 10'] && times.pavement>=times['street art']);
   assert.ok(opening.milestones.cloth>=opening.milestones.crowd);
   assert.ok(opening.milestones.drawn>=opening.milestones.prepared);
   assert.ok(opening.visible && opening.crowdReady && !opening.queued && !opening.lost);
@@ -240,8 +243,6 @@ try {
   await page.keyboard.press('Escape');
   await world.waitForFunction(() => window.LDN.play.saved.story.actor === 1 && !window.LDN.play.missions.story.dialog.open);
   const Jinny = await streetPhotos(page, world, 'Jinny', 'fp2');
-  await coverPair(browser, { Karl, Jinny });
-  console.log('Checked both story outfits on the street and on the game cover.');
   await world.waitForFunction(() => window.LDN.play.missions.available());
   await reopen();
   await pick(/Shops & training/);
@@ -430,4 +431,8 @@ try {
   assert.match(await world.locator('.city-stop').innerText(), /graphics connection/);
   assert.equal(await world.locator('.city-stop').count(),1);
   console.log('Lost graphics context offered a restart without reloading.');
+  // The cover check builds a separate page. Free the city compositor first.
+  await page.close();
+  await coverPair(browser, { Karl, Jinny });
+  console.log('Checked both story outfits on the street and on the game cover.');
 } finally { await browser.close(); }
