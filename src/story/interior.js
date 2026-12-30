@@ -12,7 +12,7 @@ import { stepInside, service } from './floor.js';
 
 const clamp = T.MathUtils.clamp;
 const angle = (a,b) => Math.atan2(Math.sin(b-a),Math.cos(b-a));
-const keys = new Set(['KeyW','KeyS','KeyA','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftLeft','ShiftRight']);
+const keys = new Set(['KeyW','KeyS','KeyA','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftLeft','ShiftRight','KeyQ']);
 
 // Borrow the live skeleton and the game's WebGL context. Only one room exists at a time.
 export class Interior {
@@ -29,6 +29,8 @@ export class Interior {
     this.x = this.yaw = this.time = this.cycle = this.speed = this.door = 0;
     this.z = 5.42;
     this.cam = new T.PerspectiveCamera(59,1,.04,48);
+    this.reverse = new T.PerspectiveCamera(29,1,.08,48);
+    this.reverse.userData.studio = true;
     this.scene = new T.Scene();
     this.scene.background = new T.Color(0x171e23);
     this.scene.fog = new T.FogExp2(0x211d1a,0);
@@ -133,7 +135,7 @@ export class Interior {
     const action = this.near ? 'E   ' + this.near : this.z > 3.8 && this.crossed ? 'E   Back to the street' : 'W A S D    Walk to the ' + this.room.destination;
     if (action !== this.prompt.textContent) this.prompt.textContent = action;
     this.prompt.disabled = !this.near && !(this.z > 3.8 && this.crossed);
-    this.door = T.MathUtils.damp(this.door,this.z < 5.37 ? 1 : 0,11,dt);
+    this.door = T.MathUtils.damp(this.door,this.z > 2.45 && this.z < 5.37 ? 1 : 0,11,dt);
     this.room.update(this.door,this.z,this.time,this.x);
     const cash = this.hud.querySelector('span'), balance = '€' + this.b.s.euros;
     if (cash.textContent !== balance) cash.textContent = balance;
@@ -150,6 +152,17 @@ export class Interior {
   }
   render(lens) {
     const { r, cam, x, z } = this;
+    if (!lens && this.held.has('KeyQ')) {
+      // Hold Q to look back through the door. Keep the camera inside the
+      // solid walls and place it above the counter even at the back.
+      lens = this.reverse;
+      lens.aspect = r.domElement.width/r.domElement.height;
+      const back = Math.min(1.42,Math.max(.5,z+4.42));
+      lens.position.set(clamp(x-.42,-4.38,4.38),1.63,z-back);
+      lens.fov = 2*Math.atan(.367/back)*180/Math.PI;
+      lens.lookAt(x,1.555,z-.085);
+      lens.updateProjectionMatrix();
+    }
     if (!lens) {
       cam.aspect = r.domElement.width/r.domElement.height;
       const sway = this.b.p.tricks.calm ? 0 : Math.min(1,this.speed*.5);
@@ -164,10 +177,18 @@ export class Interior {
     this.hero.cam = lens;
     this.hero.face.follow(0);
     r.info.reset();
-    if (lens === cam) this.room.reflection?.draw(r,lens,this.room.front,this.time);
+    const {front,outside,reflection} = this.room;
+    const visible = front.visible;
+    if (this.lastLens !== lens) this.finish.blank = true;
+    this.lastLens = lens;
+    if (lens === cam) reflection?.draw(r,lens,front,this.time,outside);
+    if (lens.matrixWorld.elements[10] < 0 && lens.position.z < front.position.z) {
+      front.visible = outside.visible = true;
+    }
     this.finish.look.shutter = -1;
     if (this.finish.blank) this.finish.focused = false;
-    this.finish.render(this.scene,lens,1.48);
+    try { this.finish.render(this.scene,lens,1.48); }
+    finally { front.visible = visible; outside.visible = false; }
   }
   // Photograph the person actually behind this counter, in the light of their shop.
   banner(header) {

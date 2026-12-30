@@ -94,18 +94,21 @@ gHair = mk.g;
  float rootMask = textureLod(tMask, vMapUv, 4.5).g;
  gHem = smoothstep(.02, .35, rootMask);
 #ifdef CLOSE_CUT
- // The coarse mask extends a few millimetres beyond the cut. Let the
- // skin show through the shortest roots, including at the temples.
+ // Match the narrow strip between the skin and short curls to the
+ // broader colour around it. Keep the fine flow mask for specular light.
  {
-   float crown = smoothstep(.045,.076,vCanon.y) + smoothstep(.053,.072,abs(vCanon.x))*smoothstep(.017,.042,vCanon.y);
-   float band = clamp(crown,0.,1.)*(1.-smoothstep(.38,.93,gHair));
-   float tips = textureLod(tMask,vMapUv,2.4).g;
-   float taper = smoothstep(.012,.43,mix(rootMask,tips,.27));
-   float shortHair = band*taper*mix(.52,1.,smoothstep(.16,.78,mk.g));
-   float grain = clamp(.5+(gRel.b-.5)*2.8,0.,1.);
-   vec3 baseRoot = min(diffuseColor.rgb,uThrough*vec3(.21,.22,.25));
-   diffuseColor.rgb = mix(diffuseColor.rgb,baseRoot,shortHair*(.65+.33*grain));
-   gHair = max(gHair,shortHair*.62);
+   float temple = smoothstep(.05,.074,abs(vCanon.x))*smoothstep(.02,.05,vCanon.y);
+   float crown = max(smoothstep(.049,.074,vCanon.y),temple);
+   float edge = crown * smoothstep(.002,.25,rootMask) * (1.-smoothstep(.50,.97,gHair));
+   vec3 local = textureLod(map,vMapUv,5.25).rgb;
+   vec3 under = min(local,uThrough)*vec3(.69,.75,.79);
+   vec3 base = diffuseColor.rgb;
+   float tips = textureLod(tMask,vMapUv,2.1).g;
+   float taper = smoothstep(.04,.77,max(tips,mk.g));
+   diffuseColor.rgb = mix(base, min(base,under), edge*(.7+.3*taper));
+   // Do not generate strand reflections where the skin is still visible.
+   gHair *= mix(1.,smoothstep(.08,.52,mk.g),edge);
+   gHem = max(gHem,edge);
  }
 #endif
  if (gHair > .01) { gOwn = strandOwn(diffuseColor.rgb, textureLod(map, vMapUv, 6.).rgb); diffuseColor.rgb = mix(diffuseColor.rgb, strandColour(diffuseColor.rgb), gHair); } float beard = smoothstep(.62, .30, dot(diffuseColor.rgb, vec3(.3, .59, .11)) / dot(uThrough, vec3(.3, .59, .11))) * (1. - gHair); gHem = max(gHem, beard); float roughnessFactor = mix(mix(.59, .43, smoothstep(.0, .55, mk.r)), .62, gHair);

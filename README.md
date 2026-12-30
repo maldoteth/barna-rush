@@ -12,7 +12,7 @@ Choose a contact in the notebook. Each has five chapters and a repeatable shift.
 
 ### Shops, training and ownership
 
-After checking in, press **0** and choose **Shops & training**. Pick a business for directions. Arrive on foot and press **0** within twelve metres of its marker. Walk through the sliding doors with **WASD** or the arrow keys. Press **E** at a chair, clothes rail, training station or counter. Use **Esc** to close the menu. Walk back out or press **Esc** again to return to the same street.
+After checking in, press **0** and choose **Shops & training**. Pick a business for directions. Arrive on foot and press **0** within twelve metres of its marker. Walk through the sliding doors with **WASD** or the arrow keys. Press **E** at a chair, clothes rail, training station or counter. Use **Esc** to close the menu. Walk back out or press **Esc** again to return to the same street. Hold **Q** inside to look back towards the street. Release it to return to the follow camera.
 
 * Visit Tall Barbers at MACBA or Gema Studio in Gràcia for a cut or colour. Try frames at Llum Òptica near Arc de Triomf.
 * Find clothes at Fil de Nit in El Born or Drap Atelier on Diagonal. Dos Passos sells shoes on La Rambla. Use the mirror arrows to see each side, or switch between a full outfit and a close-up. Try a look before paying and switch back for free in **My wardrobe**.

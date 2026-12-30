@@ -17,11 +17,32 @@ import assert from 'node:assert/strict';
 import { cards, collected, discover } from '../src/story/postcards.js';
 import { tickets } from '../src/story/service.js';
 import { Street } from '../src/story/street.js';
-import { PerspectiveCamera } from 'three';
+import { PerspectiveCamera, Group, Matrix4, Color } from 'three';
+import { opposite } from '../src/story/opposite.js';
 import { STARTS } from '../src/places.js';
 import { contacts, read, chapter, launch, current, miss, advance, buyHome } from '../src/story/progress.js';
 
 const start = () => read({ intro: 3, active: true });
+
+test('the street behind the glazing stays outside and takes one draw per view', () => {
+  const parent = new Group();
+  const day = opposite(parent,'club',1,0);
+  assert.equal(parent.children.length,1);
+  assert.ok(day.isInstancedMesh && day.count > 0 && day.count < 2000);
+  const item = new Matrix4();
+  for(let i=0;i<day.count;i++) {
+    day.getMatrixAt(i,item);
+    assert.ok(item.elements.every(Number.isFinite));
+    const m = item.elements;
+    assert.ok(m[14] - .5*(Math.abs(m[2])+Math.abs(m[6])+Math.abs(m[10])) >= -.03);
+  }
+  const dark = opposite(new Group(),'club',0,1);
+  const a = new Color(), b = new Color();
+  day.getColorAt(0,a);
+  dark.getColorAt(0,b);
+  assert.ok(a.r>b.r && a.g>b.g && a.b>b.b);
+  for(const set of [day,dark]) { set.dispose(); set.geometry.dispose(); set.material.dispose(); }
+});
 
 test('eyes find a passing face before the head and return to the street', () => {
   const cue = new Attention(), passer = {x:1.6,z:-2.1};
