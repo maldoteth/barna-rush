@@ -196,8 +196,11 @@ gHair = mk.g;
    vec3 dark = colour * (.21 + tufts*.21);
    float defect = scalp*max(warm,sun)*smoothstep(.006,.17,coverage);
    vec3 fixedRoot = mix(colour,dark,taper);
-   diffuseColor.rgb = mix(base,min(base,fixedRoot),max(defect,touch));
-   gHair = max(gHair*smoothstep(.04,.5,mk.g),scalp*taper*.78);
+   // Preserve the photographed variation where the cut is dense. Only
+   // treat the strip of lit skin between the curls and the forehead.
+   float filled = smoothstep(.47,.95,min(mk.g,coverage));
+   diffuseColor.rgb = mix(base,min(base,fixedRoot),max(defect,touch)*(1.-.91*filled));
+   gHair = mix(max(gHair*smoothstep(.04,.5,mk.g),scalp*taper*.78),gHair,filled);
    gHem = max(gHem,touch);
    gRel.xy += curl * (.047*fade*touch);
  }

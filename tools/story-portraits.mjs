@@ -447,3 +447,56 @@ export async function greeting(page,world) {
 }
 
 export const snapshot = (page, name) => page.screenshot(jpeg(name));
+
+// Move the lens to a pedestrian who is already walking this street.
+// Keep the original clothes, lighting and rig. The close page must be
+// requested by the live crowd draw and bound before the photo is taken.
+export async function pavement(world) {
+  const view = await world.evaluate(async () => {
+    const {hold,traffic,camera,renderer,finish,scene,bike,clock,sky} = window.LDN;
+    const people = traffic.people, c = people.crowd, lens = camera.clone();
+    const p = people.p.find(q=>q.body.portrait && !q.sit && !q.gone) ||
+      people.p.find(q=>!q.sit && !q.gone);
+    if (!p) throw Error('Empty street');
+    const before = people.cam;
+    hold(true);
+    try {
+      const yaw = p.yaw + .19, y = p.y+p.scale*1.35;
+      lens.position.set(p.x+Math.sin(yaw)*2.65,y+.09,p.z-Math.cos(yaw)*2.65);
+      lens.fov = 32;
+      lens.near = 1.94;
+      lens.lookAt(p.x,y,p.z);
+      lens.updateProjectionMatrix();
+      lens.updateMatrixWorld();
+      lens.userData.studio = true;
+      people.cam = lens;
+      let layer = 0;
+      const start = performance.now();
+      do {
+        people.draw(0,bike.pos,clock);
+        const b = c.wardrobe.ready.get(p.outfit)?.body ?? p.body;
+        layer = c.layer(b,p.d);
+        if (layer < 0) break;
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+      } while (performance.now()-start < 12000);
+      finish.blank = true;
+      finish.render(scene,lens,sky.exposure);
+      const photo = renderer.domElement.toDataURL('image/jpeg',.97).split(',')[1];
+      return { photo, id:p.body.id, lod:p.lod, uploads:c.close.uploads,
+        resident:c.close.slots.size, layer, draws:c.main.n, contacts:c.under.count,
+        lost:renderer.getContext().isContextLost() };
+    } finally {
+      people.cam = before;
+      people.draw(0,bike.pos,clock);
+      finish.blank = true;
+      hold(false);
+    }
+  });
+  const {photo,...metrics} = view;
+  writeFileSync(jpeg('Pavement').path,Buffer.from(photo,'base64'));
+  console.log('Close pedestrian',JSON.stringify(metrics));
+  assert.ok(metrics.draws && metrics.contacts && !metrics.lost);
+  assert.ok(metrics.uploads && metrics.resident<=4);
+  assert.equal(metrics.lod,0);
+  assert.ok(metrics.layer>=-20 && metrics.layer<=-17);
+}

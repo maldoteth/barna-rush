@@ -1,5 +1,6 @@
 import { touches, nextCell } from '../src/stream.js';
 import { unpack } from '../src/data.js';
+import { ClosePages, quarter, layout } from '../src/people/tiles.js';
 import { readCast, sharePages } from '../src/people/pages.js';
 import { cityAsset, playerFile } from '../src/net.js';
 import { LightBudget } from '../src/light/budget.js';
@@ -754,4 +755,60 @@ test('only reusable binary player assets enter the opening cache',()=>{
   for(const name of ['wall-brick.webp','tx-asphalt.webp','art/heads/a.bin','heads/test.webp','wear/jumper.json'])
     assert.ok(!take(name));
   assert.ok(!playerFile('./cover/heads/m12.bin'));
+});
+
+test('packed clothes reserve isolated faces and held items and keep full quality intact',()=>{
+  assert.deepEqual(layout(29,32,5,true),{tiles:16,close:4,faces:20,depth:26});
+  assert.deepEqual(layout(29,32,5,false),{tiles:61,close:0,faces:61,depth:67});
+  const data = new Uint8Array(4*4*4*3);
+  for (let i=0;i<5;i++) quarter(data,i,new Uint8Array(16).fill(i+1),4);
+  const rows = [...data].filter((_,n)=>n%4===0);
+  assert.deepEqual(rows.slice(0,16),[1,1,2,2, 1,1,2,2, 3,3,4,4, 3,3,4,4]);
+  assert.deepEqual(rows.slice(16,24),[5,5,0,0, 5,5,0,0]);
+  assert.ok(rows.slice(24).every(n=>!n));
+  assert.throws(()=>quarter(data,1,new Uint8Array(8),4),RangeError);
+});
+
+test('near clothes replace a page only between frames and cannot evict a visible neighbour',async()=>{
+  const changes = [], rack = new ClosePages(2,(pixels,i)=>changes.push([pixels,i]));
+  const [a,b,c] = ['a','b','c'].map(name=>({expand:async()=>name}));
+  rack.begin();
+  rack.page(a,8);
+  await rack.end(0);
+  assert.ok(!rack.pending);
+  rack.page(a,4);
+  rack.page(b,5);
+  await rack.end(10);
+  assert.equal(changes.length,0);
+  rack.begin();
+  assert.equal(rack.page(a,9),0);
+  rack.page(b,5);
+  await rack.end(350);
+  rack.begin();
+  rack.page(b,2);
+  rack.page(c,3);
+  await rack.end(750);
+  rack.begin();
+  assert.deepEqual(changes,[['a',0],['b',1],['c',0]]);
+  assert.equal(rack.page(b,4),1);
+  assert.equal(rack.page(c,1),0);
+  assert.equal(rack.page(a,6),undefined);
+});
+
+test('a late close-up cannot overwrite a new outfit after leaving the view',async()=>{
+  let done;
+  const rack = new ClosePages(1,()=>assert.fail('stale upload'));
+  const actor = {expand:()=>new Promise(r=>done=r)};
+  rack.page(actor,1);
+  const pending = rack.end(0);
+  rack.begin();
+  done('old');
+  await pending;
+  assert.equal(rack.slots.size,0);
+  rack.begin();
+  const bad = {expand:async()=>{throw Error('decode');}};
+  rack.page(bad,5);
+  await rack.end(400);
+  assert.ok(rack.bad.has(bad));
+  assert.ok(!rack.busy);
 });

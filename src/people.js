@@ -1,3 +1,4 @@
+import { LITE } from './lite.js';
 import { readCast, sharePages } from './people/pages.js';
 import { approaching } from './together/give-way.js';
 import { crowdAt } from './people/tourists.js';
@@ -5,10 +6,16 @@ import { BUILT } from './transit/doors.js'; import { U, hash, clamp, damp, angle
 import { KERB } from './ground.js'; import { L as LIGHT } from './light/chunks.js';
 import { Grid, greenGroup } from './streets.js';
 import { reachFrom } from './sticky.js';
-import { Crowd, loadBody } from './people/crowd.js'; import { solve, stride } from './people/pose.js'; import { things } from './people/things.js'; import { CAST, palette, IDS, AREAS, MIX, looks } from './people/cast.js';
+import { Crowd, loadBody, lightCloth } from './people/crowd.js'; import { solve, stride } from './people/pose.js'; import { things } from './people/things.js'; import { CAST, palette, IDS, AREAS, MIX, looks } from './people/cast.js';
 import { OUTFITS, outfitFile } from './people/wardrobe.js';
 const MAX = 220, SEE = 95, GONE = 118, TAU = Math.PI * 2; let made = null; // the bodies are shared with the album
 export const bodies = () => made ||= readCast(IDS, id => loadBody(id).catch(e => { console.error(e); return null; }));
+
+let opening;
+export function streetCast() {
+  if (!LITE) return bodies();
+  return opening ??= readCast(IDS, id => loadBody(id, lightCloth).catch(e => { console.error(e); return null; }));
+}
 
 export class People {
   constructor(scene, streets) {
@@ -17,9 +24,14 @@ export class People {
     this.walkers = ['ped_man', 'ped_woman', 'ped_city', 'ped_young'].map(id => ({ id, size: 1.75, a: { items: [], meshes: [] }, get list() { return this.a.items; }, place() {}, draw() {} })); this.kind = Object.fromEntries(this.walkers.map(w => [w.id, w]));
   }
   async load(say) {
-    const L = await bodies(), slots = 32;
-    this.crowd = new Crowd(L.map(b => ({ ...b })), things(), 240, slots);
-    this.crowd.sharedBytes = sharePages(L, this.crowd.tex, slots);
+    const L = await streetCast(), slots = 32;
+    if (LITE) {
+      this.crowd = new Crowd(L, things(), 240, slots, true);
+      opening = null;
+    } else {
+      this.crowd = new Crowd(L.map(b => ({ ...b })), things(), 240, slots);
+      this.crowd.sharedBytes = sharePages(L, this.crowd.tex, slots);
+    }
     this.B = Object.fromEntries(this.crowd.bodies.map(b => [b.id, b])); this.ids = IDS.filter(i => this.B[i]); this.scene.add(this.crowd); this.walkers[0].a.meshes.push(this.crowd); say?.(); return this; }
   /** Where people stop in a cell: beside its street furniture (c.L) and at its painted crossings (x, z, road direction, road width, 1 for a zebra). */
   *add(c) {
@@ -155,7 +167,7 @@ export class People {
       if (d < 34) { let to = null, nod = 0, bias = 0; const bx = B.x - p.x, bz = B.z - p.z, bd = Math.hypot(bx, bz); const heard = this.t > p.heed && this.t < p.stop, gk = this.t / 3.4 + p.seed, gi = Math.floor(gk), glance = !heard && bd < 15 && gk - gi < .5 && hash(p.n, 8 + gi) < (bd < 6 ? .55 : .24); let part = 1, up = 1, gest = 0; /* a rider who comes near is worth a glance: often only the eyes go, and the head a little */ if (heard || glance) { to = Math.atan2(bx, -bz); if (glance && hash(p.n, gi + 50) < .5) part = .3; } else if ((p.R === 'phone' || p.L === 'phone') && (p.sit || hash(p.n, 60 + Math.floor(this.t / 8 + p.seed)) < .75)) { nod = .42; bias = p.R === 'phone' ? -.1 : .1; } /* now and then the phone comes down and they watch where they go */ else if (p.team && hash(p.n, Math.floor(this.t / 3.1)) < .55) { const o = p.team[p.team[0] === p ? 1 : 0]; if (o && !o.gone) to = Math.atan2(o.x - p.x, p.z - o.z); } else if (p.how === 'bus') bias = SIDE * (.5 + .5 * Math.sin(this.t * .21 + p.seed * 2)); if (p.mode === 'cross' && !p.over) bias = SIDE * .3 + Math.sin(this.t * 1.2 + p.seed) * .75; /* first and longest to where the near lane comes from */ if (nod === 0 && !glance && !heard) up = p.sit ? 1 : 0; const T = p.team, turn = Math.floor(this.t / 4.1); if (T) gest = T[Math.floor(hash(T[0].n, turn) * T.length)] === p && hash(p.n, turn + 9) < .75 ? .95 : 0; let a = to === null ? bias : angleTo(p.yaw, to) * -1; if (Math.abs(a) > 2.2 && !(this.t > p.heed && this.t < p.stop)) a = 0; p.look = damp(p.look, clamp(a, -1.3, 1.3) * part, 5, dt); p.eye = damp(p.eye || 0, to === null ? (hash(p.n, Math.floor(this.t * .9 + p.seed)) - .5) * .4 * (nod ? .3 : 1) : clamp(a - p.look, -.5, .5), 18, dt); p.eyeUp = damp(p.eyeUp || 0, nod ? -.3 : 0, 9, dt); p.up = damp(p.up ?? 1, up, 3.2, dt); p.gest = damp(p.gest || 0, gest, 3, dt); p.nod = damp(p.nod, p.gaze ?? (to === null ? nod : 0), 5, dt); /* gaze: they look up at something, below nought */ p.twist = damp(p.twist, clamp(a, -1.3, 1.3) * .22 * (to === null ? 0 : part), 4, dt); const c = p.R === 'coffee' || p.L === 'coffee' ? Math.sin(this.t * .45 + p.seed * 3) : 0; p.sip = damp(p.sip, c > .82 ? 1 : 0, 4, dt); }
       const close = d < (p.lod === 0 ? fineOut : fineIn) && near < (plain ? 9 : 10) + (p.lod === 0 ? 2 : 0);
       const lod = close ? 0 : d < (p.lod === 1 ? midOut : midIn) ? 1 : 2; p.lod = lod; /* whoever is drawn finely stays so a little longer, or people at the limit would flicker */ if (!lod) near++; const every = lod === 0 ? 1 : d < 16 ? 1 : d < 34 ? 2 : 4; if (p.fresh || (p.tick + this.ring) % every === 0) { q.ph = p.ph; q.v = v; q.go = go; q.t = p.t; q.look = p.look; q.nod = p.nod; q.eye = p.eye || 0; q.eyeUp = p.eyeUp || 0; q.up = p.up ?? 1; q.gest = p.gest || 0; q.twist = p.twist; q.sip = p.sip; q.run = p.v > 2.1 ? 1 : 0; q.skew = p.skew || 0; q.sit = p.sit || 0; q.lean = (p.C.lean || 0) + (p.R === 'push' ? .05 : 0); solve(b, q, C.bonesOf(p.row)); p.fresh = 0; }
-      C.place(p.row, p.x, p.y - (p.sit ? KERB * 0 : 0), p.z, p.yaw, p.scale, p.wide, b.layer); if (seen) { C.add(C.main, b.lods[lod], p.row); if (d < 45) for (const h of p.has) C.add(C.main, C.items[h], p.row); } if (seen && d < (plain ? 18 : 34)) C.stand(p.row, b, Math.min(1, ((plain ? 18 : 34) - d) / 10), p.sit, p.has.includes('pushchair')); if (casts) { C.add(C.dark, b.lods[b.portrait && d < 5 ? 0 : lod ? 2 : 1], p.row); if (d < 24) for (const h of p.has) C.add(C.dark, C.items[h], p.row); }
+      C.place(p.row, p.x, p.y - (p.sit ? KERB * 0 : 0), p.z, p.yaw, p.scale, p.wide, seen ? C.layer(b, d) : b.layer); if (seen) { C.add(C.main, b.lods[lod], p.row); if (d < 45) for (const h of p.has) C.add(C.main, C.items[h], p.row); } if (seen && d < (plain ? 18 : 34)) C.stand(p.row, b, Math.min(1, ((plain ? 18 : 34) - d) / 10), p.sit, p.has.includes('pushchair')); if (casts) { C.add(C.dark, b.lods[b.portrait && d < 5 ? 0 : lod ? 2 : 1], p.row); if (d < 24) for (const h of p.has) C.add(C.dark, C.items[h], p.row); }
     } C.end();
   }
 }

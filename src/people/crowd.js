@@ -1,6 +1,7 @@
 // Draws every person in one go: all characters share one set of points, one stack of pictures and one shader. Bones live in a texture, one row a person.
 import * as THREE from 'three'; import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'; import { U, hash } from '../data.js'; import { NB } from './pose.js'; import { H, lies, owns } from '../land.js';
 import { Wardrobe } from './wardrobe.js';
+import { ClosePages, quarter, layout } from './tiles.js';
 const OUTFIT_VERTICES = 20000, OUTFIT_INDICES = 110000;
 const T = 1024, W = NB * 3 + 14, PAL = NB * 3 + 2, LAST = NB * 3 + 13, b64 = s => { if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s); const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; };
 async function pixels(s, side, layers = 1) {
@@ -36,9 +37,14 @@ function loadPortrait(id, size, fine) {
   }
   return portraits.get(key);
 }
+// Retain the two encoded WebP sources without keeping decoded vertex data.
+const expandCloth = (a, x) => () => Promise.all([pixels(a,T), pixels(x,T,4)]);
+export const lightCloth = { size:T/2, fine:T/2, compact:true };
+
 /** size: dots along the edge of the person's colours; fine: the same for the relief. All bodies of one crowd must have the same. */
-export async function loadBody(id, { size = T, fine = size } = {}) {
-  const r = await fetch(`./data/people/${id}.json`); if (!r.ok) throw new Error('person ' + id); const j = await r.json(); await MeshoptDecoder.ready; const v = new Uint8Array(j.n * 24), n = j.idx[0] + j.idx[1] + j.idx[2], i = new Uint8Array(n * 4); MeshoptDecoder.decodeGltfBuffer(v, j.n, 24, b64(j.v), 'ATTRIBUTES'); MeshoptDecoder.decodeGltfBuffer(i, n, 4, b64(j.i), 'TRIANGLES'); const [a, x, portrait] = await Promise.all([pixels(j.a, size), pixels(j.x, fine, 4), j.portrait && loadPortrait(j.portrait, size, fine)]); return { id, size, fine, portrait, as: j.as, J: j.J, fing: j.fing, eyes: j.eyes, H: j.H, lo: j.lo, span: j.span, n: j.n, idx: j.idx, v, i: new Uint32Array(i.buffer), a, x };
+export async function loadBody(id, { size = T, fine = size, compact = false } = {}) {
+  const r = await fetch(`./data/people/${id}.json`); if (!r.ok) throw new Error('person ' + id); const j = await r.json(); await MeshoptDecoder.ready; const v = new Uint8Array(j.n * 24), n = j.idx[0] + j.idx[1] + j.idx[2], i = new Uint8Array(n * 4); MeshoptDecoder.decodeGltfBuffer(v, j.n, 24, b64(j.v), 'ATTRIBUTES'); MeshoptDecoder.decodeGltfBuffer(i, n, 4, b64(j.i), 'TRIANGLES'); const [a, x, portrait] = await Promise.all([pixels(j.a, size), pixels(j.x, fine, 4), j.portrait && loadPortrait(j.portrait, compact ? T : size, compact ? T : fine)]);
+  return { id, size, fine, portrait, expand:compact ? expandCloth(j.a,j.x) : null, as: j.as, J: j.J, fing: j.fing, eyes: j.eyes, H: j.H, lo: j.lo, span: j.span, n: j.n, idx: j.idx, v, i: new Uint32Array(i.buffer), a, x };
 }
 function acrossLocks(body, positions, i) {
   const { gather, part, fringe } = body.portrait;
@@ -83,6 +89,17 @@ const SKIN = `
   vec3 moveOwn = pA.xyz - bt(${LAST}, pI).xyz;
   float landOwn = landAt(pA.xz); vP = aUv; float pSl = floor(aN.w * 127. + .5); vTint = bt(${PAL} + int(pSl), pI); vLayer = pSl > 8.5 ? pTop : pB.w; vFace = pSl;
   if (aDetail.z > 0.) vLayer = aDetail.z;
+  #ifdef PACKED_CLOTH
+  else if (pSl < 8.5) {
+    // Negative indices point to a complete close-up page.
+    if (pB.w < 0.) vLayer = -pB.w - 1.;
+    else {
+      vec2 tile = vec2(mod(pB.w,2.),mod(floor(pB.w*.5),2.));
+      vLayer = floor(pB.w*.25);
+      vP = (tile + clamp(aUv,vec2(.002),vec2(.998))) * .5;
+    }
+  }
+  #endif
   vDetail = aDetail.x;
   vComb = vec2(aDetail.w / 65535. - .5, position.y - position.z * .37 + position.x * .34);
   vFiber = vec3(0.);
@@ -150,21 +167,28 @@ class Under extends THREE.InstancedMesh {
 }
 export class Crowd extends THREE.BatchedMesh {
   /** bodies: from loadBody; props: [{ geo with uv, bone }] drawn with flat colours; max: people. */
-  constructor(bodies, props = [], max = 240, outfits = 0) {
-    super(1, 3, 3, new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .85 })); const { size: T, fine: F } = bodies[0]; this.name = 'people'; this.max = max; this.bodies = bodies; const nv = bodies.reduce((s, b) => s + b.n, 0) + props.reduce((s, p) => s + p.geo.attributes.position.count, 0) + outfits * OUTFIT_VERTICES, ni = bodies.reduce((s, b) => s + b.i.length, 0) + props.reduce((s, p) => s + p.geo.index.count, 0) + outfits * OUTFIT_INDICES;
+  constructor(bodies, props = [], max = 240, outfits = 0, compact = false) {
+    super(1, 3, 3, new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .85 })); const T = bodies[0].size * (compact ? 2 : 1), F = bodies[0].fine * (compact ? 2 : 1); this.name = 'people'; this.max = max; this.bodies = bodies; const nv = bodies.reduce((s, b) => s + b.n, 0) + props.reduce((s, p) => s + p.geo.attributes.position.count, 0) + outfits * OUTFIT_VERTICES, ni = bodies.reduce((s, b) => s + b.i.length, 0) + props.reduce((s, p) => s + p.geo.index.count, 0) + outfits * OUTFIT_INDICES;
     const pages = new Map();
     for (const body of bodies) if (body.portrait) pages.set(body.portrait.id, body.portrait);
+    const atlas = this.atlas = layout(bodies.length,outfits,pages.size,compact);
     const layers = new Map();
-    let G = { detail: new Uint16Array(nv * 4), p: new Float32Array(nv * 3), n: new Int8Array(nv * 4), uv: new Uint16Array(nv * 2), b: new Uint8Array(nv * 4), w: new Uint8Array(nv * 4) }, I = new Uint32Array(ni); let v = 0, q = 0; const L = bodies.length + outfits + pages.size + 1; let A = new Uint8Array(T * T * 4 * L), X = new Uint8Array(F * F * 4 * L); this.parts = []; const cut = (n, at) => { const o = { start: at * 4, count: n }; return o; };
+    let G = { detail: new Uint16Array(nv * 4), p: new Float32Array(nv * 3), n: new Int8Array(nv * 4), uv: new Uint16Array(nv * 2), b: new Uint8Array(nv * 4), w: new Uint8Array(nv * 4) }, I = new Uint32Array(ni); let v = 0, q = 0; const L = atlas.depth; let A = new Uint8Array(T * T * 4 * L), X = new Uint8Array(F * F * 4 * L); this.parts = []; const cut = (n, at) => { const o = { start: at * 4, count: n }; return o; };
     const lids = new THREE.DataTexture(new Uint8Array(33 * L * 4), 33, L);
     lids.magFilter = lids.minFilter = THREE.LinearFilter;
     lids.needsUpdate = true;
     this.material.addEventListener('dispose', () => lids.dispose());
     for (const [id, page] of pages) {
-      const layer = bodies.length + outfits + layers.size;
+      const layer = atlas.faces + layers.size;
       lids.image.data.set(page.lids, layer * 33 * 4);
       A.set(page.a, layer * T * T * 4);
       X.set(page.x, layer * F * F * 4);
+      if (compact) {
+        // The album can load full outfits separately. Portrait pages are
+        // identical in both views and remain shared at their original size.
+        page.a = new Uint8ClampedArray(A.buffer,layer*T*T*4,T*T*4);
+        page.x = new Uint8Array(X.buffer,layer*F*F*4,F*F*4);
+      }
       layers.set(id, layer);
     }
     function store(b, layer, vertex, start) {
@@ -174,8 +198,13 @@ export class Crowd extends THREE.BatchedMesh {
       const [a, c, d] = b.idx;
       b.lods = [cut(a, start), cut(c, start + a), cut(d, start + a + c)];
       b.layer = layer;
-      A.set(b.a, layer * T * T * 4);
-      X.set(b.x, layer * F * F * 4);
+      if (compact) {
+        quarter(A,layer,b.a,T);
+        quarter(X,layer,b.x,F);
+      } else {
+        A.set(b.a, layer * T * T * 4);
+        X.set(b.x, layer * F * F * 4);
+      }
       b.a = b.x = b.v = b.i = null;
     }
     bodies.forEach((b, k) => {
@@ -193,7 +222,19 @@ export class Crowd extends THREE.BatchedMesh {
     else {
       const streamed = ['position', 'normal', 'aUv', 'aB', 'aW', 'aDetail'].map(name => g.attributes[name]);
       for (const attribute of [...streamed, g.index]) attribute.setUsage(THREE.DynamicDrawUsage);
-      this.wardrobe = new Wardrobe(outfits, file => loadBody(file, { size: T, fine: F }), (body, index) => {
+      const upload = layer => {
+        for (const tex of this.tex) {
+          if (!tex.onUpdate) tex.addLayerUpdate(layer);
+          tex.needsUpdate = true;
+        }
+      };
+      if (compact) this.close = new ClosePages(atlas.close, ([colour,relief], index) => {
+        const layer = atlas.tiles + index;
+        A.set(colour,layer*T*T*4);
+        X.set(relief,layer*F*F*4);
+        upload(layer);
+      });
+      this.wardrobe = new Wardrobe(outfits, file => loadBody(file, compact ? lightCloth : { size: T, fine: F }), (body, index) => {
         const vertex = v + index * OUTFIT_VERTICES, start = q + index * OUTFIT_INDICES, count = body.i.length;
         if (body.n > OUTFIT_VERTICES || count > OUTFIT_INDICES) throw new RangeError(`Oversized outfit ${body.id}`);
         store(body, bodies.length + index, vertex, start);
@@ -203,16 +244,14 @@ export class Crowd extends THREE.BatchedMesh {
         }
         g.index.addUpdateRange(start, count);
         g.index.needsUpdate = true;
-        for (const tex of this.tex) {
-          if (!tex.onUpdate) tex.addLayerUpdate(body.layer);
-          tex.needsUpdate = true;
-        }
+        upload(compact ? Math.floor(body.layer / 4) : body.layer);
       });
     }
     this.data = new Float32Array(W * max * 4); this.placed = new Int32Array(max).fill(-9); this.turn = 0; this.bones = new THREE.DataTexture(this.data, W, max, THREE.RGBAFormat, THREE.FloatType); const M = this.maxDraw = max * 3; this.ids = new Uint32Array(M * 2); this.list = new THREE.DataTexture(this.ids, M, 2, THREE.RedIntegerFormat, THREE.UnsignedIntType); this.list.internalFormat = 'R32UI';
     this.main = { s: new Int32Array(M), c: new Int32Array(M), n: 0 }; this.dark = { s: new Int32Array(M), c: new Int32Array(M), n: 0 }; this.use(this.main); this.boundingSphere = g.boundingSphere; this.boundingBox = g.boundingBox; this.frustumCulled = false; this.castShadow = this.receiveShadow = true; this.tris = 0;
     this.weave = sharedWeave ??= weave(); const uni = row => ({ pBones: { value: this.bones }, pLids: { value: lids }, pList: { value: this.list }, pRow: { value: row }, pTop: { value: L - 1 }, pCol: { value: this.tex[0] }, pAux: { value: this.tex[1] }, pWeave: { value: this.weave }, uWet: U.uWet }); const vert = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <batching_vertex>', SKIN); if (!s.vertexShader.includes('batchingMatrix = pM')) throw new Error('people shader'); };
     const m = this.material; m.userData.noStandIn = true;
+    if (compact) m.defines = { ...m.defines, PACKED_CLOTH:1 };
     m.onBeforeCompile = s => { Object.assign(s.uniforms, uni(0)); vert(s); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       ${CUTOUT}
       uniform mediump sampler2DArray pCol; uniform sampler2D pWeave; uniform float uWet; float gSoft = 0., gCloth = 0., fiberNoise = 0.; varying vec2 vComb; varying vec3 vFiber; vec4 pX;`).replace('#include <map_fragment>', `pX = surface(); vec3 pT = texture(pCol, vec3(vP, vLayer)).rgb; bool portrait = vFace == 1. && vDetail == 1., eye = vFace == 1. && vDetail == 2.;
@@ -252,10 +291,15 @@ export class Crowd extends THREE.BatchedMesh {
       vert(s);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${CUTOUT}`).replace('#include <map_fragment>', 'surface();');
     }; d.customProgramCacheKey = () => 'people-depth';
+    if (compact) d.defines = { ...d.defines, PACKED_CLOTH:1 };
   }
   use(l) { this._multiDrawStarts = l.s; this._multiDrawCounts = l.c; this._multiDrawCount = l.n; }
-  onBeforeRender() { this.use(this.main); } onBeforeShadow() { this.use(this.dark); }
-  begin() { this.turn++; this.main.n = this.dark.n = this.under.count = 0; this.tris = 0; this.wardrobe?.begin(); }
+  onBeforeRender() { this.drawn = true; this.use(this.main); } onBeforeShadow() { this.use(this.dark); }
+  layer(body, distance) {
+    const index = this.close?.page(body, distance);
+    return index === undefined ? body.layer : -(this.atlas.tiles+index+1);
+  }
+  begin() { this.close?.begin(); this.turn++; this.main.n = this.dark.n = this.under.count = 0; this.tris = 0; this.wardrobe?.begin(); }
   /** Puts one drawing on the list. row: which person; part: {start, count}. */
   add(l, part, row) { if (!part.count || l.n >= this.maxDraw) return; l.s[l.n] = part.start; l.c[l.n] = part.count; this.ids[(l === this.dark ? this.maxDraw : 0) + l.n] = row; l.n++; if (l === this.main) this.tris += part.count / 3; }
   bonesOf(row) { return this.data.subarray(row * W * 4, row * W * 4 + NB * 12); }
@@ -266,6 +310,10 @@ export class Crowd extends THREE.BatchedMesh {
     this.under.put(X + c * mx - q * mz, Y - .002, Z + q * mx + c * mz, Math.atan2(q, c), .36, sit ? .3 : .42, .34 * k); if (push) { const z = -.78; this.under.put(X - q * z, Y - .002, Z + c * z, Math.atan2(q, c), .42, .62, .6 * k); } }
   /** pal: 11 times [r, g, b, roughness] in linear light: slots, then two colours for held things. */
   colours(row, pal) { this.data.set(pal, (row * W + PAL) * 4); }
-  end() { this.wardrobe?.update(); const u = this.under; u.visible = u.count > 0; if (u.count) { u.instanceMatrix.clearUpdateRanges(); u.instanceMatrix.addUpdateRange(0, u.count * 16); u.instanceMatrix.needsUpdate = true; u.instanceColor.clearUpdateRanges(); u.instanceColor.addUpdateRange(0, u.count * 3); u.instanceColor.needsUpdate = true; } this.bones.needsUpdate = true; this.list.needsUpdate = true; this.use(this.main); this.visible = this.main.n > 0 && this.material.visible; }
+  end() {
+    if (this.drawn || !this.close) {
+      this.close?.end(performance.now());
+      this.wardrobe?.update();
+    } const u = this.under; u.visible = u.count > 0; if (u.count) { u.instanceMatrix.clearUpdateRanges(); u.instanceMatrix.addUpdateRange(0, u.count * 16); u.instanceMatrix.needsUpdate = true; u.instanceColor.clearUpdateRanges(); u.instanceColor.addUpdateRange(0, u.count * 3); u.instanceColor.needsUpdate = true; } this.bones.needsUpdate = true; this.list.needsUpdate = true; this.use(this.main); this.visible = this.main.n > 0 && this.material.visible; }
   copy() { return this; } raycast() {} computeBoundingSphere() {} computeBoundingBox() {}
 }

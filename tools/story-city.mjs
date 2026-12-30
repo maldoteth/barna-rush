@@ -1,6 +1,6 @@
 // Exercise the compiled game in the same kind of closed frame as the Arcade.
 // The built files are served from memory by the browser fixture, never from a network.
-import { coverPair, streetPhotos, streetLight, driveThrough, snapshot, greeting } from './story-portraits.mjs';
+import { coverPair, streetPhotos, streetLight, pavement, driveThrough, snapshot, greeting } from './story-portraits.mjs';
 import { chromium } from 'playwright-core';
 import { resolve, sep } from 'node:path';
 import { existsSync, writeFileSync } from 'node:fs';
@@ -24,7 +24,7 @@ try {
   await page.addInitScript(() => {
     const milestones = window.milestones = {};
     window.MARK = name => {
-      if (/^(props|crowd|rider|cells|preloaded|far city|looked|quick|prepared|drawn)/.test(name))
+      if (/^(props|pavement|crowd|cloth|rider|cells|preloaded|far city|looked|quick|prepared|drawn)/.test(name))
         milestones[name] = Math.round(performance.now());
     };
   });
@@ -76,7 +76,11 @@ try {
       queued:waiting.has(sky.dome.material), remaining:waiting.size,
       crowdReady:people.material.visible && !waiting.has(people.material) && !waiting.has(people.under.material),
       peak:cells.stats.peak, opening:cells.stats.opening, shared:finish.air === finish.mir,
-      milestones:window.milestones, cast:people.bodies.length, sharedBytes:people.sharedBytes,
+      milestones:window.milestones, cast:people.bodies.length,
+      depth:people.tex.map(t=>t.image.depth), atlas:people.atlas, slots:people.wardrobe.capacity,
+      crowdBytes:people.tex.reduce((n,t)=>n+t.image.data.byteLength,0),
+      portraitBytes:Math.max(...people.bodies.map(b=>b.portrait?.a.byteLength || 0)),
+      outfits:people.bodies.filter(b=>b.a === null && b.x === null && b.expand).length,
       crowdPixels:people.tex.map(t=>t.image.width),
       startupMs:Math.round(performance.now()), lost:renderer.getContext().isContextLost() };
   });
@@ -86,7 +90,13 @@ try {
   assert.deepEqual([...files].filter(([,n])=>n>1),[]);
   assert.equal(opening.cast,29);
   assert.deepEqual(opening.crowdPixels,[1024,1024]);
-  assert.ok(opening.sharedBytes>=opening.cast*2*1024*1024*4);
+  assert.equal(opening.outfits,opening.cast);
+  assert.equal(opening.slots,32);
+  assert.equal(opening.portraitBytes,1024*1024*4);
+  assert.deepEqual(opening.atlas,{tiles:16,close:4,faces:20,depth:26});
+  assert.deepEqual(opening.depth,[26,26]);
+  assert.equal(opening.crowdBytes,208*1024*1024);
+  assert.ok(opening.milestones.cloth>=opening.milestones.crowd);
   assert.ok(opening.milestones.drawn>=opening.milestones.prepared);
   assert.ok(opening.visible && opening.crowdReady && !opening.queued && !opening.lost);
   assert.ok(opening.peak > 0 && opening.peak <= 2 && opening.opening > 0 && opening.opening <= 4 && opening.shared);
@@ -187,6 +197,7 @@ try {
   assert.ok(!await world.locator('.missions ol').isVisible());
   await snapshot(page, 'Barcelona');
   await streetLight(world);
+  await pavement(world);
   const reopen = async () => {
     const button = world.locator('.story-entry');
     if (await button.isVisible() && !await button.evaluate(b => b.parentElement.inert || b.parentElement.classList.contains('off'))) {
