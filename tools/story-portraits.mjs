@@ -178,7 +178,27 @@ export async function streetPhotos(page, world, name, id) {
         delete camera.userData.studio;
         return renderer.domElement.toDataURL('image/jpeg',.97).split(',')[1];
       }, portrait);
-      writeFileSync(jpeg(name + (portrait ? '-close' : '-street')).path, Buffer.from(frame,'base64'));
+      const pixels = Buffer.from(frame,'base64');
+      writeFileSync(jpeg(name + (portrait ? '-close' : '-street')).path,pixels);
+      if (portrait && name === 'Karl') {
+        // With the fixed 880 by 600 lens, a bright copper seam used to
+        // run across the hairline. Ignore isolated highlights and count
+        // only columns containing at least two warm, bright samples.
+        const width=88, height=28;
+        const strip = await sharp(pixels).extract({left:384,top:172,width,height})
+          .removeAlpha().raw().toBuffer();
+        let columns=0;
+        for (let x=0;x<width;x++) {
+          let count=0;
+          for (let y=0;y<height;y++) {
+            const i=(y*width+x)*3;
+            if (strip[i]>136 && strip[i]-strip[i+1]>55 && strip[i+1]-strip[i+2]>10) count++;
+          }
+          if (count>=2) columns++;
+        }
+        console.log('Karl hairline',columns,'of',width,'columns with warm highlights');
+        assert.ok(columns<width*.20,'Bright line across the hairline');
+      }
     }
     const maps = await world.evaluate(() => {
       const {renderer,bike} = window.LDN;

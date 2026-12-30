@@ -198,7 +198,14 @@ gHair = mk.g;
    vec3 fixedRoot = mix(colour,dark,taper);
    // Preserve the photographed variation where the cut is dense. Only
    // treat the strip of lit skin between the curls and the forehead.
-   float filled = smoothstep(.47,.95,min(mk.g,coverage));
+   // The photograph includes a warm rim inside the mask too. Keep
+   // texture from dark fibres, including the cooler flecks above them.
+   // Bright, red-biased samples at the edge use the shaded root colour.
+   float lightness = base.r / max(.012,uThrough.r);
+   float rim = smoothstep(1.40,2.1,base.r/max(.004,base.g)) *
+               smoothstep(.075,.31,lightness);
+   float fibre = (1.-smoothstep(.24,.62,lightness))*(1.-rim);
+   float filled = smoothstep(.47,.95,min(mk.g,coverage))*fibre;
    diffuseColor.rgb = mix(base,min(base,fixedRoot),max(defect,touch)*(1.-.91*filled));
    gHair = mix(max(gHair*smoothstep(.04,.5,mk.g),scalp*taper*.78),gHair,filled);
    gHem = max(gHem,touch);
