@@ -8,6 +8,7 @@ import { loadBrands } from './facade/brands.js'; import { loadChains } from './f
 import { loadFronts } from './facade/place.js';
 import { buildGround } from './ground.js';
 import { groundContact } from './light/contact.js';
+import { streetSurfaces } from './road/stone.js';
 import { Roads } from './road/index.js'; import { WaterMirror } from './road/reflection.js';
 import { Houses } from './buildings.js';
 import { Cells } from './cells.js';
@@ -90,7 +91,7 @@ const A = {
     }
   },
   map() { mode === 'aloft' ? A.resume() : mode === 'ride' && rise(); }, pause(tab) { if (mode === 'photo') photo(false); if (mode === 'ride' || mode === 'docked') { back = mode; mode = 'pause'; ui.riding(false); ui.receipt(null); root.classList.remove('bare'); ui.open(typeof tab === 'string' ? tab : undefined); } }, resume() { if (mode === 'pause') { mode = back; ui.close(); if (back === 'docked') ui.receipt(game.receipt); else ui.riding(true); canvas.focus(); } else if (mode === 'aloft') descend(); },
-  land(x, z, yaw) { const g = (yaw !== undefined && streets.nearest(x, z, 70, 5, yaw * Math.PI / 180)) || streets.nearest(x, z, 260, 6) || streets.nearest(x, z, 600, 7); if (!g) return; put(g, yaw); descend(); window.LDN?.together?.arrive(); }, weather() { sky.change(ui.saved.time, +ui.saved.rain); ui.moment?.show(); }, when(k) { play.day.choose(k); ui.moment?.show(); }, traffic(k) { traffic.density = +k * q.cars; if (!+k) traffic.clear(); }, quality(k) { change = null; const best = LITE ? 'low' : 'high', start = mode === 'load' && Q[ui.saved.pace] ? ui.saved.pace : best; quality(k !== 'auto' ? k : start); /* what this computer managed last time, so that nothing changes in the first flight */ auto = k === 'auto'; pace.top = k === 'auto' ? { low: 1, medium: 1, high: 2 }[best] : finish.level; pace.reset(); pace.tried = pace.stay = false; }, volume(v) { sound.volume(v); }, blur(on) { finish.streaks = !!+on; }, dockCount: () => props.docks.length, photo(on) { photo(on); }, snap() { if (mode === 'photo') want = true; },
+  land(x, z, yaw) { const g = (yaw !== undefined && streets.nearest(x, z, 70, 5, yaw * Math.PI / 180)) || streets.nearest(x, z, 260, 6) || streets.nearest(x, z, 600, 7); if (!g) return; put(g, yaw); descend(); window.LDN?.together?.arrive(); }, weather() { sky.change(ui.saved.time, +ui.saved.rain); ui.moment?.show(); }, when(k) { play.day.choose(k); ui.moment?.show(); }, traffic(k) { traffic.density = +k * q.cars; if (!+k) traffic.clear(); }, quality(k) { change = null; const best = LITE ? 'low' : 'high', start = !LITE && mode === 'load' && Q[ui.saved.pace] ? ui.saved.pace : best; quality(k !== 'auto' ? k : start); /* what this computer managed last time, so that nothing changes in the first flight */ auto = k === 'auto'; pace.top = k === 'auto' ? { low: 1, medium: 1, high: 2 }[best] : finish.level; pace.reset(); pace.tried = pace.stay = false; }, volume(v) { sound.volume(v); }, blur(on) { finish.streaks = !!+on; }, dockCount: () => props.docks.length, photo(on) { photo(on); }, snap() { if (mode === 'photo') want = true; },
   /** quiet: nobody sees that street now; it is built while she is elsewhere. */
   to(x, z, yaw, quiet) { game.release(); ui.receipt(null); if (mode === 'pause') ui.close(); mode = 'ride'; bike.place(x, z, yaw); traffic.clear(); props.last = null; fly = { t: 0, d: 1.2, from: cam0(), down: true }; ui.riding(true); canvas.focus(); return quiet ? null : arrive(x, z); }, arrive, /** The whole world stands still behind a picture. */ sleep(on) { frozen = on; prev = performance.now(); }, tricks(q) { play.page(q); }, rest: () => play.rest,
   hire() { if (mode !== 'docked' && !(mode === 'pause' && game.docked)) return; if (!game.docked.in || play.rest) return; const { q: g, yaw } = game.undock(); ui.receipt(null); mode = 'ride'; let a = yaw * 180 / Math.PI + 90; put(g, a); bike.rider(true); fly = { t: 0, d: 1.1, from: cam0() }; ui.riding(true); canvas.focus(); },
@@ -123,7 +124,10 @@ function quality(k, self) {
   const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), level = k === 'ultra' ? 'high' : k, native = k === 'ultra' && !FILM, small = FILM && !native, preset = native ? { ...Q.high, dpr: devicePixelRatio, share: 1 } : Q[level];
   q = self ? { ...preset, ms: q.ms } : preset; quality.dpr = devicePixelRatio;
   const d = Math.min(devicePixelRatio, q.dpr), sharp = Math.max(d, Math.min(devicePixelRatio, Q.high.dpr));
-  const [cw, ch] = drawInto(small ? [w, h].map(n => Math.floor(n * sharp)) : fitted(dots.size, native ? Infinity : Math.max(DOTS_BELOW_ULTRA, w * h * sharp ** 2)));
+  // Low already resolves to one pixel per CSS pixel. Do not allocate a
+  // second, larger canvas to upscale the same picture on high-DPI screens.
+  const budget = LITE && level === 'low' ? w*h : Math.max(DOTS_BELOW_ULTRA,w*h*sharp**2);
+  const [cw, ch] = drawInto(small ? [w, h].map(n => Math.floor(n * sharp)) : fitted(dots.size, native ? Infinity : budget));
   const out = Math.min(1, (small ? d : q.out) * w / cw), [W, H] = [cw, ch].map(n => Math.max(2, Math.round(n * out))), share = !finish.remembers || native ? 1 : Math.min(Math.SQRT1_2, q.share * d * w / W);
   camera.aspect = w / h; camera.updateProjectionMatrix(); shopDetail.value = level === 'high' && !FILM; finish.ao = q.ao; finish.level = { low: 0, medium: 1, high: 2 }[level];
   finish.resize(Math.max(2, Math.round(W * share)), Math.max(2, Math.round(H * share)), q.ms, W, H);
@@ -197,6 +201,7 @@ async function boot() {
   const [x, z] = resumeRoad ? [resumeRoad.x, resumeRoad.z] : project(s[1], s[2]);
   if (FILM) cells.follow(x, z);
   else cells.prime(x, z, 140);
+  streetSurfaces();
   ui.progress(.66, 'Raising the landmarks'); await wait();
   bike = new Bike(scene, streets); world = new World(scene, streets); world.lean = lean; await world.build(f => ui.progress(.66 + f * .04)); for (const m of world.marks) for (const [outline, high] of m.meta.hides || []) cells.seen.hide(outline.map(([x, z]) => [x + m.x, z + m.z]), high); horizon = new Horizon(scene, sky, { renderer, ground, holes: footprints() }); horizon.hurry = true; horizon.start(); /* its worker lays out the far city while the near one is built */ let nn = 0; const step = name => () => { nn++; ui.progress(.7 + .16 * Math.min(1, nn / 70), name); };
   // Decode passers-by while the street furniture is going in. Traffic
@@ -204,7 +209,9 @@ async function boot() {
   streetCast();
   props = new Props(sp, scene, T, streets, world); props.parked = parked.rows; props.zones = zones; if (!/[?&]film/.test(location.search)) props.live().catch(e => console.info('Bicing now: ' + e.message)); await props.build(step('Setting out the docks'), parked.used, renderer);
   window.MARK?.('props');
-  const dress = new Roads(ground, { renderer, camera, finish, streets, props, sp, T, scene }); await dress.stones;
+  const dress = new Roads(ground, { renderer, camera, finish, streets, props, sp, T, scene });
+  window.MARK?.('street art');
+  await dress.stones;
   window.MARK?.('pavement');
   traffic = new Traffic(scene, streets); await traffic.load(step('Starting the buses')); traffic.people.cam = camera;
   window.MARK?.('crowd');

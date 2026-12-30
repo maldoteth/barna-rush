@@ -24,7 +24,7 @@ try {
   await page.addInitScript(() => {
     const milestones = window.milestones = {};
     window.MARK = name => {
-      if (/^(props|pavement|crowd|cloth|rider|cells|preloaded|far city|looked|quick|prepared|drawn)/.test(name))
+      if (/^(props|street art|stone files|pavement|crowd|cloth|rider|cells|preloaded|far city|looked|quick|prepared|drawn)/.test(name))
         milestones[name] = Math.round(performance.now());
     };
   });
@@ -46,11 +46,23 @@ try {
     });
   </script><iframe width="880" height="600" sandbox="allow-scripts allow-pointer-lock" src="https://barca.test/index.html?light"></iframe>`;
   let interrupt = true;
+  const entryAttempts = [], surfaces = new Map();
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.hostname === 'arcade.test') return route.fulfill({ contentType: 'text/html', body: shell });
-    if (interrupt && url.hostname === 'barca.test' && /^\/assets\/app-[\w-]+\.js$/.test(url.pathname))
-      return route.abort('internetdisconnected');
+    if (url.hostname === 'barca.test' && /^\/assets\/app-[\w-]+\.js$/.test(url.pathname)) {
+      const retried = url.searchParams.get('retry') === '1';
+      entryAttempts.push([interrupt,retried]);
+      // First visit is offline throughout. On manual recovery the new
+      // visit drops only the first entry request and one stone file.
+      if (interrupt || !retried) return route.abort('internetdisconnected');
+    }
+    const stone = url.pathname.match(/^\/data-\w+\/stone\/(\d+-[01])\.webp$/);
+    if (stone) {
+      const key = stone[1], count = 1+(surfaces.get(key)||0);
+      surfaces.set(key,count);
+      if (key==='9-1' && count===1) return route.fulfill({status:503,headers:{'Access-Control-Allow-Origin':'*'}});
+    }
     const path = resolve(root, '.' + decodeURIComponent(url.pathname));
     if (url.hostname !== 'barca.test' || !path.startsWith(root + sep) || !existsSync(path)) return route.abort();
     return route.fulfill({ path, headers: { 'Access-Control-Allow-Origin': '*' } });
@@ -63,12 +75,18 @@ try {
   const retry = world.getByRole('button', { name:'Restart in Light mode' });
   await retry.waitFor({ timeout: 25000 });
   assert.match(await world.locator('.city-stop').innerText(), /Check your connection/);
+  assert.deepEqual(entryAttempts,[[true,false],[true,true]]);
   interrupt = false;
   await Promise.all([world.waitForURL(/recover=1/, {waitUntil:'domcontentloaded'}), retry.click()]);
-  console.log('The closed frame recovered from an interrupted game download.');
+  console.log('Requested a manual restart after the offline visit.');
   await world.waitForFunction(() => document.querySelector('.err') || window.LDN && document.querySelector('.missions:not(.off) .story-entry'), null, { timeout: 275000 });
   const failure = await world.locator('.err').allTextContents();
   assert.deepEqual(failure, []);
+  assert.deepEqual(entryAttempts.slice(2),[[false,false],[false,true]]);
+  assert.equal(surfaces.size,20);
+  assert.equal(surfaces.get('9-1'),2);
+  assert.equal([...surfaces.values()].reduce((a,b)=>a+b),21);
+  console.log('Recovered the entry and one broken pavement download. Loaded all 20 street maps.');
   const opening = await world.evaluate(() => {
     const { sky, waiting, renderer, traffic, cells, finish } = window.LDN;
     const people = traffic.people.crowd;
@@ -96,6 +114,8 @@ try {
   assert.deepEqual(opening.atlas,{tiles:16,close:4,faces:20,depth:26});
   assert.deepEqual(opening.depth,[26,26]);
   assert.equal(opening.crowdBytes,208*1024*1024);
+  assert.ok(opening.milestones['stone files 10']>=opening.milestones['street art']);
+  assert.ok(opening.milestones.pavement>=opening.milestones['stone files 10']);
   assert.ok(opening.milestones.cloth>=opening.milestones.crowd);
   assert.ok(opening.milestones.drawn>=opening.milestones.prepared);
   assert.ok(opening.visible && opening.crowdReady && !opening.queued && !opening.lost);

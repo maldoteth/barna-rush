@@ -3,6 +3,8 @@
 // Two stacks of pictures: tStone is colour with the joint depth in alpha, tStoneN is slope (r, g), roughness (b) and a number per stone (a).
 import * as THREE from 'three';
 import { R } from './map.js';
+import { cityAsset } from '../net.js';
+import { LITE } from '../lite.js';
 export const LAYER = { slab: 0, hex: 1, plank: 2, sett: 3, granite: 4, dirt: 5, stone: 6, mastic: 7, smooth: 8, panot: 9 }, TILE = [2.4, 2.25, 2.4, 3.2, 1.6, 4, 2.4, 1.6, 1.6, 1.6];
 export const PANOT = { flower: 0, rings: 2, four: 3, nine: 4, circles: 5, calavera: 6, diagonal: 7 };
 
@@ -126,14 +128,87 @@ const FRAG = `precision highp float; varying vec2 u; uniform float mode, part; $
     }
     if (part < .5) { surf(p); gl_FragColor = vec4(A, clamp(H * 40., 0., 1.)); } else { float e = T / 1024.; surf(p + vec2(e, 0.)); float x1 = H; surf(p - vec2(e, 0.)); float x0 = H; surf(p + vec2(0., e)); float y1 = H; surf(p - vec2(0., e)); float y0 = H; surf(p); vec3 n = normalize(vec3(x0 - x1, y0 - y1, 2. * e)); gl_FragColor = vec4(n.xy * .5 + .5, Ro, Id); } }`;
 
-/** The stones as they were drawn beforehand (public/data/stone). Making the shader takes over a minute on Windows, fetching the pictures a second or two; bakeStone() still draws them itself where a picture is missing. */
+// Fetch the compressed pairs while the landmarks are going up. Do not
+// expand all twenty 1024 px bitmaps alongside the people and street props.
+let pack;
+export function streetSurfaces() {
+  if (pack) return pack;
+  const pages = Array(TILE.length*2).fill(null);
+  let cursor = 0;
+  async function next() {
+    while (cursor<pages.length) {
+      const i=cursor++, file=Math.floor(i/2)+'-'+(i%2);
+      try {
+        const response = await cityAsset(fetch, './data/stone/'+file+'.webp', {priority:'low'});
+        if (response.ok) pages[i] = await response.blob();
+      } catch {
+        // Select a matching pair after the remaining files arrive.
+      }
+    }
+  }
+  pack = Promise.all(Array.from({length:4},next)).then(()=>pages);
+  return pack;
+}
+
 export async function layStone(renderer) {
-  const get = async f => { const r = await fetch(`./data/stone/${f}.webp`); if (!r.ok) throw new Error(f); return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); };
-  const N = TILE.length; let all; try { all = await Promise.all([0, 1].map(k => Promise.all(TILE.map((_, i) => get(`${i}-${k}`))))); } catch (e) { console.info('stones are drawn here: ' + e.message); return bakeStone(renderer); }
-  const at = new THREE.Vector3(), old = renderer.getRenderTarget(), out = all.map((L, k) => {
-    const t = new THREE.WebGLArrayRenderTarget(1024, 1024, N, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, colorSpace: k ? THREE.NoColorSpace : THREE.SRGBColorSpace }), { texture } = t; texture.wrapS = texture.wrapT = THREE.RepeatWrapping; texture.anisotropy = 8; texture.flipY = false; texture.premultiplyAlpha = false; renderer.initRenderTarget(t);
-    L.forEach((im, i) => { const s = new THREE.Texture(im); s.flipY = false; s.generateMipmaps = false; s.colorSpace = texture.colorSpace; texture.generateMipmaps = i === N - 1; s.needsUpdate = true; renderer.copyTextureToTexture(s, texture, null, at.set(0, 0, i)); s.dispose(); im.close(); }); return texture; });
-  renderer.setRenderTarget(old); [R.tStone.value, R.tStoneN.value] = out;
+  const pages = await streetSurfaces();
+  pack = null;
+  const N = TILE.length, pair = i => pages[i*2] && pages[i*2+1];
+  // Local art builds deliberately omit the whole pack to regenerate it.
+  const spare = [LAYER.granite,LAYER.slab,LAYER.stone,...TILE.keys()].find(pair);
+  if (spare === undefined) {
+    if (import.meta.env?.PROD && LITE) throw new Error('Street surfaces unavailable');
+    return bakeStone(renderer);
+  }
+  const sources = TILE.map((_,i)=>pair(i) ? i : spare);
+  const missing = sources.filter((i,j)=>i!==j).length;
+  if (missing) console.warn('Using matching stone for '+missing+' missing street surfaces');
+  window.MARK?.('stone files '+(N-missing));
+  const targets = [THREE.SRGBColorSpace,THREE.NoColorSpace].map(colorSpace=>{
+    const t = new THREE.WebGLArrayRenderTarget(1024,1024,N,{
+      depthBuffer:false, generateMipmaps:true, minFilter:THREE.LinearMipmapLinearFilter,
+      magFilter:THREE.LinearFilter, colorSpace
+    });
+    const {texture} = t;
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.anisotropy = 8;
+    texture.flipY = texture.premultiplyAlpha = false;
+    renderer.initRenderTarget(t);
+    return t;
+  });
+  const at = new THREE.Vector3();
+  // Decode just two material pairs at a time. Never hold a render target
+  // open while another part of the city may be drawing.
+  try {
+    for (let first=0;first<N;first+=2) {
+      const group = sources.slice(first,first+2).flatMap(i=>[pages[i*2],pages[i*2+1]]);
+      const batch = await Promise.allSettled(group.map(blob=>createImageBitmap(blob,{
+        colorSpaceConversion:'none',premultiplyAlpha:'none'
+      })));
+      const old = renderer.getRenderTarget();
+      try {
+        for (const [j,result] of batch.entries()) {
+          if (result.status==='rejected') throw result.reason;
+          const i=first+Math.floor(j/2), texture=targets[j%2].texture;
+          const source = new THREE.Texture(result.value);
+          source.flipY = source.generateMipmaps = false;
+          source.colorSpace = texture.colorSpace;
+          source.needsUpdate = true;
+          texture.generateMipmaps = i===N-1;
+          try { renderer.copyTextureToTexture(source, texture, null, at.set(0,0,i)); }
+          finally { source.dispose(); }
+        }
+      } finally {
+        renderer.setRenderTarget(old);
+        for (const page of batch) page.value?.close();
+      }
+    }
+    [R.tStone.value,R.tStoneN.value] = targets.map(t=>t.texture);
+  } catch (error) {
+    for (const t of targets) t.dispose();
+    if (LITE) throw error;
+    return bakeStone(renderer);
+  }
 }
 function bakeStone(renderer) {
   const N = TILE.length, mk = srgb => { const t = new THREE.WebGLArrayRenderTarget(1024, 1024, N, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, colorSpace: srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace }); t.texture.wrapS = t.texture.wrapT = THREE.RepeatWrapping; t.texture.anisotropy = 8; return t; }, a = mk(true), b = mk(false);
