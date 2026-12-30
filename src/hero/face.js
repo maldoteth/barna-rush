@@ -105,8 +105,8 @@ export class Face {
   async load() {
     const { ease } = personOf(this.id), h = this.h = head(this.id, { look: {
       ...(ease ? { ease } : {}),
-      ...(this.id === 'm12' ? { years:21, tired:.08, folds:.64, iris:0x633f25, core:0x33231b, closeCut:true } :
-        this.id === 'fp2' ? { years:19, tired:.05, folds:.58, iris:0x6a4528, core:0x362213 } : {}),
+      ...(this.id === 'm12' ? { years:21, sharedGaze:true, tired:.08, folds:.64, iris:0x633f25, core:0x33231b, closeCut:true } :
+        this.id === 'fp2' ? { years:19, sharedGaze:true, tired:.05, folds:.58, iris:0x6a4528, core:0x362213 } : {}),
     } }), { hero } = this; await h.ready;
     const S = h.S, rest = h.rest.slice(); fitNeck(rest, S.c.skin, personOf(this.id).cut ? 1.09 : 1); h.rest = rest; h.now.set(rest);
     const place = new THREE.Matrix4().compose(EYES, new THREE.Quaternion(), new THREE.Vector3(SCALE, SCALE, SCALE)), bones = CARRIES.map(n => hero.body.bones[INDEX[n]]), inverse = CARRIES.map(n => hero.skel.boneInverses[INDEX[n]].clone().multiply(place));
@@ -163,7 +163,16 @@ export class Face {
     h.detail(far > NEAR ? 1 : 0);
     const smile = f.smile || 0, crook = f.crook ?? .07, part = soft(.76, 1.06, smile), open = Math.max(part, f.open || 0), brow = f.brow || 0, [right, up] = f.look || [0, 0], blink = f.blink || 0;
     h.set({ smileLeft: smile * (1 + crook) * 1.05, smileRight: smile * (1 - crook) * 1.05, cheekSquint: smile * .35, mouthUpperUp: open * .28, mouthLowerDown: open * .22, jawOpen: open * .07 + (f.open || 0) * .16, eyeBlinkLeft: blink, eyeBlinkRight: f.blinkR ?? blink, browInnerUp: brow * .5, browOuterUp: brow * .55, browDown: (f.frown || 0) * .9, eyeSquint: (f.squint || 0) * .45, eyeWide: (f.wide || 0) * .6 - blink * .24 });
-    if (f.at) hero.root.localToWorld(this.point.copy(f.at)); else this.point.set(Math.sin(right) * 3, Math.sin(up) * 3, -Math.cos(right) * 3).applyMatrix4(h.skull.matrixWorld);
+    if (f.at) hero.root.localToWorld(this.point.copy(f.at));
+    else {
+      // The skeleton can move between two draws. Use this pose for both
+      // eyes, even when a greeting starts during a turn.
+      h.skull.updateWorldMatrix(true,false);
+      const distance = 1 / Math.max(.125,1/3 + (f.focus || 0));
+      const flat = Math.cos(up);
+      this.point.set(Math.sin(right)*flat,Math.sin(up),-Math.cos(right)*flat)
+        .multiplyScalar(distance/SCALE).applyMatrix4(h.skull.matrixWorld);
+    }
     // Change the pupil over time in the city rather than snapping it when
     // the weather changes. Repeated passes in the mirror do not advance it.
     const now = U.uTime.value;
@@ -172,7 +181,11 @@ export class Face {
     const pupil = this.pupil ?? goal;
     this.pupil = pupil + (goal-pupil)*(1-Math.exp(-dt*(pupil>goal ? 4.5 : 1.65)));
     this.lastLight = now;
-    for (const eye of h.eyes.balls) eye.material.uniforms.uPupil.value = this.pupil;
+    for (const eye of h.eyes.balls) {
+      const u = eye.material.uniforms;
+      u.uPupil.value = this.pupil;
+      u.uDaylight.value = (1-.82*U.uNight.value)*(1-.32*U.uWet.value);
+    }
     h.look(this.point).tick();
   }
 }

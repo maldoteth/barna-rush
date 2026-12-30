@@ -7,7 +7,7 @@ export class Attention {
   constructor() { this.reset(); }
   reset() {
     this.who = this.welcomed = null;
-    this.age = this.wait = this.eyes = this.head = this.weight = this.lift = this.greet = 0;
+    this.focus = this.age = this.wait = this.eyes = this.head = this.weight = this.lift = this.greet = 0;
   }
   step(dt, actor, x, z, yaw, speed, spin, people, counter = false) {
     if (actor !== 0 && actor !== 1) { this.reset(); return null; }
@@ -15,7 +15,7 @@ export class Attention {
     this.age += dt;
     const enabled = Math.abs(speed) < 3.45 && Math.abs(spin) < 2.45;
     const sin = Math.sin(yaw), cos = Math.cos(yaw);
-    let next = null, best = Infinity, direction = 0, pitch = 0;
+    let next = null, best = Infinity, direction = 0, pitch = 0, focus = 0;
     const hold = counter ? 2.15 : actor ? .91 : .77;
     if (enabled && this.wait <= 0 && (!this.who || this.age < hold)) {
       for (const p of people) {
@@ -29,7 +29,11 @@ export class Attention {
         best = score;
         next = p;
         direction = clamp(Math.atan2(side,along),.79);
-        pitch = clamp((actor ? .026 : -.055)/Math.sqrt(d2),.08);
+        const distance = Math.sqrt(d2);
+        // Offset in inverse metres from the relaxed three metre gaze.
+        // Mixing this with an idle pose blends convergence continuously.
+        focus = 1/Math.max(.62,distance) - 1/3;
+        pitch = clamp((actor ? .026 : -.055)/distance,.08);
       }
     }
     if (!next && this.who) {
@@ -41,6 +45,7 @@ export class Attention {
     this.eyes = damp(this.eyes,direction,next ? 37 : 21,dt);
     this.head = damp(this.head,this.age < .085 && next ? 0 : direction*.67,8.4,dt);
     this.lift = damp(this.lift,pitch,19,dt);
+    this.focus = damp(this.focus,focus,next ? 14 : 7,dt);
     this.weight = damp(this.weight,next ? 1 : 0,next ? 21 : 8,dt);
     const greet = next && counter && next !== this.welcomed && this.age > .19 && this.age < 1.33;
     this.greet = damp(this.greet,greet ? 1 : 0,greet ? 6 : 3.8,dt);

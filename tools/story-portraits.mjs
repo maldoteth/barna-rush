@@ -264,6 +264,45 @@ export async function streetPhotos(page, world, name, id) {
     assert.ok(light.webgl2 && light.enabled && light.delta>100 && !light.lost);
     if(name==='Jinny') assert.ok(light.cards);
     if(light.cards) assert.ok(light.roots && light.depth && light.groomShaders && light.normalized);
+    const eyes = await world.evaluate(() => {
+      const { bike, camera, scene, finish, sky, renderer:r } = window.LDN;
+      const h=bike.hero.face.h, gl=r.getContext();
+      const programs=h.eyes.balls.map(b=>r.properties.get(b.material).currentProgram?.program);
+      const linked=programs.every(p=>p && gl.getProgramParameter(p,gl.LINK_STATUS) &&
+        gl.getUniformLocation(p,'uDaylight')!==null);
+      // A closer view of the same expression with the real street light.
+      const lens=camera.clone(), face=h.middle();
+      lens.fov=8;
+      lens.lookAt(face.x,face.y,face.z);
+      lens.updateProjectionMatrix();
+      lens.updateMatrixWorld();
+      lens.userData.studio=true;
+      finish.blank=true;
+      finish.render(scene,lens,sky.exposure);
+      const photo=r.domElement.toDataURL('image/jpeg',.97).split(',')[1];
+      const saved=h.aim;
+      function separation(d) {
+        const point=face.clone().set(0,0,-d).applyMatrix4(h.skull.matrixWorld);
+        h.look(point).tick();
+        const turns=h.eyes.balls.map(b=>{
+          const front=face.clone().set(0,0,-1).applyQuaternion(b.quaternion);
+          return -Math.sign(b.position.x)*front.x;
+        });
+        return Math.min(...turns);
+      }
+      try {
+        return {photo,linked,near:separation(.8),far:separation(4),
+          daylight:h.eyes.balls[0].material.uniforms.uDaylight.value};
+      } finally {
+        h.look(...(saved || [null])).tick();
+        finish.blank=true;
+      }
+    });
+    const {photo:eyePhoto,...fixation}=eyes;
+    writeFileSync(jpeg(name+'-eyes').path,Buffer.from(eyePhoto,'base64'));
+    console.log(name,'eye focus',JSON.stringify(fixation));
+    assert.ok(eyes.linked && eyes.near>eyes.far*3 && eyes.far>0);
+    assert.ok(eyes.daylight>0 && eyes.daylight<=1);
     console.log(name, 'street and close-up captured');
     const frames = [];
     for (let i=0;i<8;i++) {

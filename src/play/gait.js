@@ -167,6 +167,7 @@ export function finish(D, { actor, attention: target, cycle = 0, spin = 0, turn 
     P.face.squint = .065 + .18 * fast + .05 * puff;
     if (target) {
       const greet = target.greet;
+      P.face.focus = target.focus || 0;
       P.face.brow += .16*greet;
       P.face.smile += (j ? .235 : .18)*greet;
       P.face.squint += .06*greet;

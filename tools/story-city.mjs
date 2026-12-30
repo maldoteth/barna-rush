@@ -26,7 +26,7 @@ try {
   await page.addInitScript(() => {
     const milestones = window.milestones = {};
     window.MARK = name => {
-      if (/^(map$|props|street art|stone |pavement|crowd|cloth|rider|lens|cells|preloaded|far city|looked|quick|programs|uploads |textures|prepared|submitted|drawn)/.test(name)) {
+      if (/^(map$|props|street art|stone |pavement|crowd|cloth|rider|lens|cells|preloaded|far city|looked|links |quick|programs|uploads |textures|prepared|submitted|drawn)/.test(name)) {
         milestones[name] = Math.round(performance.now());
         window.storageStage(name);
       }
@@ -165,6 +165,10 @@ try {
   assert.ok(times.pavement>=times['stone pair 10'] && times.pavement>=times['street art']);
   assert.ok(opening.milestones.cloth>=opening.milestones.crowd);
   assert.ok(times.lens>=times.rider && times.lens<=times.looked);
+  const groups = Object.keys(times).join('\n').match(/links (\d+) objects in (\d+) batches/);
+  assert.ok(groups && +groups[1]>+groups[2] && +groups[2]>3);
+  assert.ok(times['links 25%']>=times.looked && times['links 50%']>=times['links 25%']);
+  assert.ok(times['links 75%']>=times['links 50%'] && times.programs>=times['links 75%']);
   assert.ok(times.textures>=times.programs && times.prepared>=times.textures);
   assert.ok(times.drawn>=times.submitted && times.submitted>=times.prepared);
   assert.ok(opening.visible && opening.crowdReady && !opening.queued && !opening.lost);
