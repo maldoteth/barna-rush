@@ -235,8 +235,8 @@ test('the ticket rail varies between shifts and caps out at six covers', () => {
 
 test('closed Arcade saves before exit, strips oversized photos and reloads the same checkpoint', async () => {
   const script = readFileSync(new URL('../src/arcade/boot.js', import.meta.url), 'utf8');
-  function frame(saved) {
-    const events = {}, out = [];
+  function frame(saved, timed=false) {
+    const events = {}, out = [], stages=[];
     const parent = { postMessage(m) { out.push(m); } };
     const w = {
       parent, document: { documentElement: { classList:new Set() }, addEventListener() {} }, Worker: class {}, Image: class {},
@@ -244,12 +244,21 @@ test('closed Arcade saves before exit, strips oversized photos and reloads the s
       setTimeout() { return 1; }, clearTimeout() {},
     };
     w.self = w;
+    if (timed) {
+      w.performance={ now:()=>149.9 };
+      w.console={ info:line=>stages.push(line) };
+    }
     runInNewContext(script, w);
+    if (timed) {
+      w.MARK('private test');
+      w.MARK('playing');
+      assert.deepEqual(stages,['Barca | entry | 150 ms','Barca | playing | 150 ms']);
+    } else assert.equal(w.MARK,undefined);
     assert.ok(w.document.documentElement.classList.has('framed'));
     events.message({ source: parent, data: { source: 'arcade-save', data: saved } });
     return { w, out };
   }
-  const { w, out } = frame('');
+  const { w, out } = frame('',true);
   await w.BOOT;
   const s = start();
   for (const [id, route] of Object.entries(routes)) launch(s, id, route);
@@ -760,13 +769,20 @@ test('only reusable binary player assets enter the opening cache',()=>{
 test('packed clothes reserve isolated faces and held items and keep full quality intact',()=>{
   assert.deepEqual(layout(29,32,5,true),{tiles:16,close:4,faces:20,depth:26});
   assert.deepEqual(layout(29,32,5,false),{tiles:61,close:0,faces:61,depth:67});
-  const data = new Uint8Array(4*4*4*3);
-  for (let i=0;i<5;i++) quarter(data,i,new Uint8Array(16).fill(i+1),4);
-  const rows = [...data].filter((_,n)=>n%4===0);
-  assert.deepEqual(rows.slice(0,16),[1,1,2,2, 1,1,2,2, 3,3,4,4, 3,3,4,4]);
-  assert.deepEqual(rows.slice(16,24),[5,5,0,0, 5,5,0,0]);
-  assert.ok(rows.slice(24).every(n=>!n));
-  assert.throws(()=>quarter(data,1,new Uint8Array(8),4),RangeError);
+  const data = new Uint8Array(4*4*3);
+  for (let i=0;i<5;i++) {
+    const [page,x,y,size] = quarter(i,4);
+    for (let row=y;row<y+size;row++) {
+      const offset=page*16+row*4+x;
+      data.fill(i+1,offset,offset+size);
+    }
+  }
+  assert.deepEqual([...data.slice(0,16)],[1,1,2,2, 1,1,2,2, 3,3,4,4, 3,3,4,4]);
+  assert.deepEqual([...data.slice(16,24)],[5,5,0,0, 5,5,0,0]);
+  assert.ok(data.slice(24).every(n=>!n));
+  assert.deepEqual(quarter(60,1024),[15,0,0,512]);
+  assert.throws(()=>quarter(-1,4),RangeError);
+  assert.throws(()=>quarter(2,7),RangeError);
 });
 
 test('near clothes replace a page only between frames and cannot evict a visible neighbour',async()=>{

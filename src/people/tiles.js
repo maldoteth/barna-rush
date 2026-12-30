@@ -7,11 +7,10 @@ export function layout(bodies, outfits, faces, compact) {
   return { tiles, close, faces:tiles + close, depth:tiles + close + faces + 1 };
 }
 
-export function quarter(data, slot, pixels, side) {
-  const stride = side * 4, row = stride / 2;
-  const at = Math.floor(slot / 4) * side * stride + (slot & 1) * row + (slot & 2) * side * stride / 4;
-  if (pixels.length !== row * side / 2) throw new RangeError('Wrong tile size');
-  for (let i=0; i<side/2; i++) data.set(pixels.subarray(i*row, (i+1)*row), at+i*stride);
+export function quarter(slot, side) {
+  if (!Number.isInteger(slot) || slot<0 || side<2 || side%2) throw RangeError('Wrong tile size');
+  const half = side/2;
+  return [Math.floor(slot/4),(slot&1)*half,((slot>>1)&1)*half,half];
 }
 
 // Consider visible pedestrians nearest first. Keep a little extra range for

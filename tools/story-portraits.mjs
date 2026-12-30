@@ -45,7 +45,7 @@ export async function coverPair(browser, people) {
       if (canvas.width !== 1920 || canvas.style.opacity !== '1') throw Error('Missing cover outfit for ' + name);
     }
   }, people);
-  await page.screenshot(jpeg('Karl-and-Jinny'));
+  await page.screenshot({...jpeg('Karl-and-Jinny'),timeout:90000});
   await page.close();
 }
 
@@ -508,7 +508,45 @@ export async function pavement(world) {
       finish.blank = true;
       finish.render(scene,lens,sky.exposure);
       const photo = renderer.domElement.toDataURL('image/jpeg',.97).split(',')[1];
-      return { photo, id:p.body.id, outfit:outfit.id, lod:p.lod, uploads:c.close.uploads,
+      // Read the actual array layers. Checking only the uniform indices
+      // would miss a blank upload or an incomplete mip chain.
+      const gl=renderer.getContext(), state=renderer.state, fb=gl.createFramebuffer();
+      const raw = await outfit.expand();
+      function read(texture,index,level) {
+        const handle = renderer.properties.get(texture).__webglTexture;
+        const size = texture.image.width>>level;
+        const bytes = new Uint8Array(size*size*4);
+        state.bindFramebuffer(gl.READ_FRAMEBUFFER,fb);
+        gl.framebufferTextureLayer(gl.READ_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,handle,level,index);
+        if (gl.checkFramebufferStatus(gl.READ_FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)
+          throw Error('Incomplete street texture at level '+level);
+        gl.readPixels(0,0,size,size,gl.RGBA,gl.UNSIGNED_BYTE,bytes);
+        state.bindFramebuffer(gl.READ_FRAMEBUFFER,null);
+        return bytes;
+      }
+      const filled = bytes => bytes.some(n=>n>0);
+      let scans, stone, tile;
+      try {
+        scans = c.tex.map((tex,i)=>{
+          const index = -layer-1;
+          const base = read(tex,index,0);
+          let changed=0;
+          for (let k=0;k<base.length;k++) if (base[k]!==raw[i][k]) changed++;
+          return [changed,filled(read(tex,index,4)),filled(read(tex,index,9))];
+        });
+        stone = window.LDN.roadMaps.map(tex=>[0,4,9].every(i=>filled(read(tex,i,5))));
+        // The last three quarters are deliberately unused. Change only
+        // the bottom right and verify both that tile and its neighbour.
+        const patch=new Uint8Array(512*512*4).fill(93), last=c.atlas.tiles-1;
+        const before=read(c.tex[1],last,9);
+        c.maps[1].write(patch,last,512,512,512);
+        const after=read(c.tex[1],last,9);
+        tile=after.slice(12).every(n=>n===93) && before.slice(0,12).every((n,i)=>n===after[i]);
+      } finally {
+        state.bindFramebuffer(gl.READ_FRAMEBUFFER,null);
+        gl.deleteFramebuffer(fb);
+      }
+      return { photo, scans, stone, tile, id:p.body.id, outfit:outfit.id, lod:p.lod, uploads:c.close.uploads,
         frames, distance:p.d, ready:c.streetReady, wanted:c.close.want.size, bad:c.close.bad.size,
         bound:c.close.slots.get(outfit) === -layer-c.atlas.tiles-1,
         resident:c.close.slots.size, layer, draws:c.main.n, contacts:c.under.count,
@@ -527,4 +565,6 @@ export async function pavement(world) {
   assert.ok(metrics.ready && metrics.uploads && metrics.resident<=4 && metrics.bound);
   assert.equal(metrics.lod,0);
   assert.ok(metrics.layer>=-20 && metrics.layer<=-17);
+  assert.deepEqual(metrics.scans,[[0,true,true],[0,true,true]]);
+  assert.ok(metrics.tile && metrics.stone.every(Boolean));
 }

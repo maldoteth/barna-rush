@@ -4,6 +4,16 @@
   const NAME = 'barca', framed = parent !== self, tell = m => { try { parent.postMessage({ source: NAME, ...m }, '*'); } catch { /* nobody there */ } };
   let own = true; try { localStorage.getItem('x'); } catch { own = false; }
   if (framed) document.documentElement.classList.add('framed'); // the Arcade puts a button of its own at the bottom left: see style.css
+  // Keep the last completed load stage in the tab console. No player
+  // details, account data or network requests are involved.
+  if (framed && !self.MARK && self.performance?.now && self.console?.info) {
+    const stages = new Set(['entry','map','light streets','full streets','props','pavement',
+      'crowd','cloth','rider','cells','preloaded','looked','prepared','drawn','playing','graphics lost']);
+    self.MARK = stage => {
+      if (stages.has(stage)) console.info('Barca | '+stage+' | '+Math.round(performance.now())+' ms');
+    };
+    self.MARK('entry');
+  }
   // Runs before the main bundle so a broken import also has a way back.
   // Never reload automatically on context loss, even inside a closed frame.
   let timer, retry, stopped = false;

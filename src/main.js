@@ -8,7 +8,8 @@ import { loadBrands } from './facade/brands.js'; import { loadChains } from './f
 import { loadFronts } from './facade/place.js';
 import { buildGround } from './ground.js';
 import { groundContact } from './light/contact.js';
-import { streetSurfaces } from './road/stone.js';
+import { layStone } from './road/stone.js';
+import { R as surfaces } from './road/map.js';
 import { Roads } from './road/index.js'; import { WaterMirror } from './road/reflection.js';
 import { Houses } from './buildings.js';
 import { Cells } from './cells.js';
@@ -178,6 +179,7 @@ canvas.addEventListener('wheel', e => { e.preventDefault(); if (mode === 'aloft'
 async function boot() {
   ahead('./data/', forMe(FIRST));
   canvas.addEventListener('webglcontextlost', () => {
+    window.MARK?.('graphics lost');
     frozen = true;
     sound.volume(0);
     self.ARCADE.recover('The graphics connection was lost.');
@@ -191,6 +193,11 @@ async function boot() {
     loadPack('./data/streets.json', on), fetch('./data/parked.json').then(r => r.json()),
     fetch('./data/zones.json').then(r => r.json()), loadArt(), loadLand()
   ]);
+  window.MARK?.('map');
+  // Give the first stone pair a place in the decoder queue before the
+  // crowd arrives. Roads still awaits this same promise before drawing.
+  const paving = layStone(renderer);
+  paving.catch(()=>{}); // observed below after the other street work
   mapHere(); ui.progress(.62, 'Mixing brick, stone and tarmac'); await wait(); sky = new Sky(renderer, scene, T.noise); await document.fonts?.ready; await fronts;
   scene.userData.berths = await berths;
   ground = buildGround(sp.head, T, scene); streets = new Streets(sp, ground); city = new Houses(streets, T, { tex: makeSigns() }, scene, renderer); cells = new Cells(scene, streets, sp.head, parked.cells, { top: WALL_H, col: COL }); cells.seen = new Seen(scene, camera, renderer);
@@ -201,7 +208,7 @@ async function boot() {
   const [x, z] = resumeRoad ? [resumeRoad.x, resumeRoad.z] : project(s[1], s[2]);
   if (FILM) cells.follow(x, z);
   else cells.prime(x, z, 140);
-  streetSurfaces();
+  window.MARK?.(LITE ? 'light streets' : 'full streets');
   ui.progress(.66, 'Raising the landmarks'); await wait();
   bike = new Bike(scene, streets); world = new World(scene, streets); world.lean = lean; await world.build(f => ui.progress(.66 + f * .04)); for (const m of world.marks) for (const [outline, high] of m.meta.hides || []) cells.seen.hide(outline.map(([x, z]) => [x + m.x, z + m.z]), high); horizon = new Horizon(scene, sky, { renderer, ground, holes: footprints() }); horizon.hurry = true; horizon.start(); /* its worker lays out the far city while the near one is built */ let nn = 0; const step = name => () => { nn++; ui.progress(.7 + .16 * Math.min(1, nn / 70), name); };
   // Decode passers-by while the street furniture is going in. Traffic
@@ -209,7 +216,7 @@ async function boot() {
   streetCast();
   props = new Props(sp, scene, T, streets, world); props.parked = parked.rows; props.zones = zones; if (!/[?&]film/.test(location.search)) props.live().catch(e => console.info('Bicing now: ' + e.message)); await props.build(step('Setting out the docks'), parked.used, renderer);
   window.MARK?.('props');
-  const dress = new Roads(ground, { renderer, camera, finish, streets, props, sp, T, scene });
+  const dress = new Roads(ground, { renderer, camera, finish, streets, props, sp, T, scene, paving });
   window.MARK?.('street art');
   await dress.stones;
   window.MARK?.('pavement');
@@ -218,8 +225,9 @@ async function boot() {
   if (LITE) {
     // Let each array reach the driver before adding the second. Otherwise
     // both uploads and their mip chains arrive with the very first frame.
-    for (const texture of traffic.people.crowd.tex) {
-      renderer.initTexture(texture);
+    for (const stack of traffic.people.crowd.maps) {
+      stack.open(renderer,true);
+      stack.finish();
       await through(renderer.getContext());
       if (self.ARCADE.stopped) return;
     }
@@ -256,7 +264,7 @@ async function boot() {
   city.relief.stores.ready = async g => { if (hold) return; await world.prepare(g); await world.ship(Object.assign(g, { meshes: g.children.slice() })); g.visible = false; };
   ui.progress(.86, 'Laying bricks'); await cells[FILM ? 'whole' : 'near'](bike.pos.x, bike.pos.z, FILM ? cells.reach : 140, k => ui.progress(.86 + .12 * k)); window.MARK?.('cells'); endPrefetch(); ui.progress(.98, 'Polishing the brass'); await world.preload(bike.pos.x, bike.pos.z); window.MARK?.('preloaded'); city.relief.fill(bike.pos.x, bike.pos.z); window.MARK?.('horizon'); for (const t = performance.now(); !city.surface.real && performance.now() - t < 3000;) await new Promise(r => setTimeout(r, 30)); window.MARK?.('walls ' + city.surface.real); await horizon.whole(); window.MARK?.('far city ' + horizon.done); await Promise.all([wardrobe.done, houseFront(streets).ready, car]); await warm(); settleDown(scene, new THREE.Group(), [horizon.air]);
   if (!FILM) workingPort = harbour({ scene, streets, traffic, sound, life, bike });
-  window.LDN = { waterMirror, port, harbour: workingPort, press, farGround, firsts, play, walk, drive, warm: allWarm, waiting, cells, sound, light: lightState, get clock() { return clock; }, set clock(v) { clock = v; }, Props, world, life, game, act, set fly(v) { fly = v; }, get dock() { return dock; }, step: advance, see, hold(v) { frozen = v; }, A, bike, sky, streets, props, traffic, street, foot, city, ui, gps, pigeon, camera, scene, renderer, finish, I, K, ground, get mode() { return mode; }, set change(v) { change = v; }, go(lat, lon, yaw) { const [a, b] = project(lat, lon); A.land(a, b, yaw); fly = null; ui.riding(true); }, /** Resolves when everything round the rider stands. */ async there() { while (hold) await new Promise(r => setTimeout(r, 20)); const p = mode === 'still' ? camera.position : bike.pos; hold = true; await cells.whole(p.x, p.z, 2); hold = false; city.relief.fill(p.x, p.z); }, shot(lat, lon, y, yaw, pitch = 0, fov = 60) { const [a, b] = project(lat, lon); mode = 'still'; camera.position.set(a, y, b); camera.rotation.set(pitch, -yaw * Math.PI / 180, 0, 'YXZ'); camera.fov = fov; camera.updateProjectionMatrix(); }, ride() { mode = 'ride'; } };
+  window.LDN = { get roadMaps() { return [surfaces.tStone.value,surfaces.tStoneN.value]; }, waterMirror, port, harbour: workingPort, press, farGround, firsts, play, walk, drive, warm: allWarm, waiting, cells, sound, light: lightState, get clock() { return clock; }, set clock(v) { clock = v; }, Props, world, life, game, act, set fly(v) { fly = v; }, get dock() { return dock; }, step: advance, see, hold(v) { frozen = v; }, A, bike, sky, streets, props, traffic, street, foot, city, ui, gps, pigeon, camera, scene, renderer, finish, I, K, ground, get mode() { return mode; }, set change(v) { change = v; }, go(lat, lon, yaw) { const [a, b] = project(lat, lon); A.land(a, b, yaw); fly = null; ui.riding(true); }, /** Resolves when everything round the rider stands. */ async there() { while (hold) await new Promise(r => setTimeout(r, 20)); const p = mode === 'still' ? camera.position : bike.pos; hold = true; await cells.whole(p.x, p.z, 2); hold = false; city.relief.fill(p.x, p.z); }, shot(lat, lon, y, yaw, pitch = 0, fov = 60) { const [a, b] = project(lat, lon); mode = 'still'; camera.position.set(a, y, b); camera.rotation.set(pitch, -yaw * Math.PI / 180, 0, 'YXZ'); camera.fov = fov; camera.updateProjectionMatrix(); }, ride() { mode = 'ride'; } };
   traffic.people.queue = new EntranceQueue(window.LDN);
   self.ARCADE.clearWatch();
   await self.FLOOR?.chosen?.();
@@ -270,7 +278,7 @@ async function boot() {
   try { tick(prev); } finally { firsts.secret = false; }
   traffic.people.crowd.streetReady = true;
   window.MARK?.('drawn');
-  walk.first(ui.loadEl.querySelector('input:checked')?.value); requestAnimationFrame(() => { ui.ready(); self.COUNT?.('ride'); }); warmed(); if (document.querySelector('meta[name=rooms]')) import('./together/index.js').then(m => m.start(window.LDN)).catch(e => console.warn('together', e)); allWarm.then(() => { sky.prepare(); press.add(horizon.tex.fine, horizon.tex.coarse, rooms(), LOGO.tLogo.value, pic.tC.value, pic.tN.value); press.scan(scene); }); allWarm.then(() => import('./transit/index.js')).then(m => m.start(window.LDN)).then(b => { below = b; }).catch(e => console.error('transit', e)); setTimeout(() => ui.riding(mode === 'ride'), 6200);
+  walk.first(ui.loadEl.querySelector('input:checked')?.value); requestAnimationFrame(() => { ui.ready(); window.MARK?.('playing'); self.COUNT?.('ride'); }); warmed(); if (document.querySelector('meta[name=rooms]')) import('./together/index.js').then(m => m.start(window.LDN)).catch(e => console.warn('together', e)); allWarm.then(() => { sky.prepare(); press.add(horizon.tex.fine, horizon.tex.coarse, rooms(), LOGO.tLogo.value, pic.tC.value, pic.tN.value); press.scan(scene); }); allWarm.then(() => import('./transit/index.js')).then(m => m.start(window.LDN)).then(b => { below = b; }).catch(e => console.error('transit', e)); setTimeout(() => ui.riding(mode === 'ride'), 6200);
 }
 /** Shaders are most of the wait on a first visit. So the loading screen only waits for what the opening flight can see; the rest is compiled in the background during the ride, and each thing appears once the graphics card is ready for it. Rosie does not wait: all of her is ready before the start, as she may be seen from outside at any moment. */
 const lean = !/[?&](film|keep)/.test(location.search), waiting = new Set(); let warmed = null, release; const allWarm = new Promise(r => release = r);

@@ -2,6 +2,7 @@
 import * as THREE from 'three'; import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'; import { U, hash } from '../data.js'; import { NB } from './pose.js'; import { H, lies, owns } from '../land.js';
 import { Wardrobe } from './wardrobe.js';
 import { ClosePages, quarter, layout } from './tiles.js';
+import { TexturePages } from '../light/texture-pages.js';
 const OUTFIT_VERTICES = 20000, OUTFIT_INDICES = 110000;
 const T = 1024, W = NB * 3 + 14, PAL = NB * 3 + 2, LAST = NB * 3 + 13, b64 = s => { if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s); const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; };
 async function pixels(s, side, layers = 1) {
@@ -173,7 +174,8 @@ export class Crowd extends THREE.BatchedMesh {
     for (const body of bodies) if (body.portrait) pages.set(body.portrait.id, body.portrait);
     const atlas = this.atlas = layout(bodies.length,outfits,pages.size,compact);
     const layers = new Map();
-    let G = { detail: new Uint16Array(nv * 4), p: new Float32Array(nv * 3), n: new Int8Array(nv * 4), uv: new Uint16Array(nv * 2), b: new Uint8Array(nv * 4), w: new Uint8Array(nv * 4) }, I = new Uint32Array(ni); let v = 0, q = 0; const L = atlas.depth; let A = new Uint8Array(T * T * 4 * L), X = new Uint8Array(F * F * 4 * L); this.parts = []; const cut = (n, at) => { const o = { start: at * 4, count: n }; return o; };
+    let G = { detail: new Uint16Array(nv * 4), p: new Float32Array(nv * 3), n: new Int8Array(nv * 4), uv: new Uint16Array(nv * 2), b: new Uint8Array(nv * 4), w: new Uint8Array(nv * 4) }, I = new Uint32Array(ni); let v = 0, q = 0; const L = atlas.depth; const count = compact ? 1 : L; let A = new Uint8Array(T * T * 4 * count), X = new Uint8Array(F * F * 4 * count); this.parts = []; const cut = (n, at) => { const o = { start: at * 4, count: n }; return o; };
+    const maps = compact ? [new TexturePages(T,L,true),new TexturePages(F,L,false)] : null;
     const lids = new THREE.DataTexture(new Uint8Array(33 * L * 4), 33, L);
     lids.magFilter = lids.minFilter = THREE.LinearFilter;
     lids.needsUpdate = true;
@@ -181,13 +183,12 @@ export class Crowd extends THREE.BatchedMesh {
     for (const [id, page] of pages) {
       const layer = atlas.faces + layers.size;
       lids.image.data.set(page.lids, layer * 33 * 4);
-      A.set(page.a, layer * T * T * 4);
-      X.set(page.x, layer * F * F * 4);
       if (compact) {
-        // The album can load full outfits separately. Portrait pages are
-        // identical in both views and remain shared at their original size.
-        page.a = new Uint8ClampedArray(A.buffer,layer*T*T*4,T*T*4);
-        page.x = new Uint8Array(X.buffer,layer*F*F*4,F*F*4);
+        maps[0].write(page.a,layer);
+        maps[1].write(page.x,layer);
+      } else {
+        A.set(page.a, layer * T * T * 4);
+        X.set(page.x, layer * F * F * 4);
       }
       layers.set(id, layer);
     }
@@ -199,8 +200,8 @@ export class Crowd extends THREE.BatchedMesh {
       b.lods = [cut(a, start), cut(c, start + a), cut(d, start + a + c)];
       b.layer = layer;
       if (compact) {
-        quarter(A,layer,b.a,T);
-        quarter(X,layer,b.x,F);
+        maps[0].write(b.a,...quarter(layer,T));
+        maps[1].write(b.x,...quarter(layer,F));
       } else {
         A.set(b.a, layer * T * T * 4);
         X.set(b.x, layer * F * F * 4);
@@ -214,10 +215,17 @@ export class Crowd extends THREE.BatchedMesh {
       q += count;
     });
     // held things: colour comes from a sheet of flat patches, 16 by 16
-    const o = (L - 1) * T * T * 4, u = (L - 1) * F * F * 4; for (let i = 0; i < F * F; i++) { X[u + i * 4] = X[u + i * 4 + 1] = 128; X[u + i * 4 + 2] = 255; X[u + i * 4 + 3] = 0; } for (let i = 0; i < T * T; i++) A[o + i * 4 + 3] = 255; this.items = {}; const cells = new Map(); for (const p of props) { const g = p.geo, n = g.attributes.position.count, C = g.attributes.color, N = g.attributes.normal; for (let i = 0; i < n; i++) { const tint = p.tint?.(i) ? 1 : 0, key = [0, 1, 2].map(j => Math.round(C.array[i * 3 + j] * 255)).join() + ',' + tint; if (!cells.has(key)) cells.set(key, cells.size); const c = cells.get(key), cx = c % 16, cy = c >> 4; for (let j = 0; j < 3; j++) { G.p[(v + i) * 3 + j] = g.attributes.position.array[i * 3 + j]; G.n[(v + i) * 4 + j] = N.array[i * 3 + j] * 127; } G.n[(v + i) * 4 + 3] = 9 + (p.slot || 0); G.uv[(v + i) * 2] = (cx + .5) / 16 * 65535; G.uv[(v + i) * 2 + 1] = (cy + .5) / 16 * 65535; G.b[(v + i) * 4] = p.bone; G.w[(v + i) * 4] = 255; } for (let i = 0; i < g.index.count; i++) I[q + i] = g.index.array[i] + v; this.items[p.id] = { start: q * 4, count: g.index.count, r: p.r || .5 }; v += n; q += g.index.count; }
+    const o = (count - 1) * T * T * 4, u = (count - 1) * F * F * 4; for (let i = 0; i < F * F; i++) { X[u + i * 4] = X[u + i * 4 + 1] = 128; X[u + i * 4 + 2] = 255; X[u + i * 4 + 3] = 0; } for (let i = 0; i < T * T; i++) A[o + i * 4 + 3] = 255; this.items = {}; const cells = new Map(); for (const p of props) { const g = p.geo, n = g.attributes.position.count, C = g.attributes.color, N = g.attributes.normal; for (let i = 0; i < n; i++) { const tint = p.tint?.(i) ? 1 : 0, key = [0, 1, 2].map(j => Math.round(C.array[i * 3 + j] * 255)).join() + ',' + tint; if (!cells.has(key)) cells.set(key, cells.size); const c = cells.get(key), cx = c % 16, cy = c >> 4; for (let j = 0; j < 3; j++) { G.p[(v + i) * 3 + j] = g.attributes.position.array[i * 3 + j]; G.n[(v + i) * 4 + j] = N.array[i * 3 + j] * 127; } G.n[(v + i) * 4 + 3] = 9 + (p.slot || 0); G.uv[(v + i) * 2] = (cx + .5) / 16 * 65535; G.uv[(v + i) * 2 + 1] = (cy + .5) / 16 * 65535; G.b[(v + i) * 4] = p.bone; G.w[(v + i) * 4] = 255; } for (let i = 0; i < g.index.count; i++) I[q + i] = g.index.array[i] + v; this.items[p.id] = { start: q * 4, count: g.index.count, r: p.r || .5 }; v += n; q += g.index.count; }
     const s = new THREE.Color(), tile = T / 16; for (const [key, c] of cells) { const [r, g, b, t] = key.split(',').map(Number); s.setRGB(r / 255, g / 255, b / 255).convertLinearToSRGB(); for (let y = 0; y < tile; y++) for (let x = 0; x < tile; x++) { const i = o + (((c >> 4) * tile + y) * T + (c % 16) * tile + x) * 4; A[i] = s.r * 255; A[i + 1] = s.g * 255; A[i + 2] = s.b * 255; } const m = F / 16; for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) X[u + (((c >> 4) * m + y) * F + (c % 16) * m + x) * 4 + 3] = t * 255; }
     const g = new THREE.BufferGeometry(); g.setAttribute('aDetail', new THREE.BufferAttribute(G.detail, 4)); g.setAttribute('position', new THREE.BufferAttribute(G.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(G.n, 4, true)); g.setAttribute('aN', g.attributes.normal); g.setAttribute('aUv', new THREE.BufferAttribute(G.uv, 2, true)); g.setAttribute('aB', new THREE.BufferAttribute(G.b, 4)); g.setAttribute('aW', new THREE.BufferAttribute(G.w, 4, true)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6); g.boundingBox = new THREE.Box3(new THREE.Vector3(-1e6, 0, -1e6), new THREE.Vector3(1e6, 3, 1e6)); this.geometry.dispose(); this.geometry = g;
-    const arr = (d, srgb) => { const n = srgb ? T : F, t = new THREE.DataArrayTexture(d, n, n, L); t.format = THREE.RGBAFormat; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; t.onUpdate = () => { if (!outfits) t.image.data = null; t.onUpdate = null; }; return t; }; this.tex = [arr(A, 1), arr(X)];
+    const arr = (d, srgb) => { const n = srgb ? T : F, t = new THREE.DataArrayTexture(d, n, n, L); t.format = THREE.RGBAFormat; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; t.onUpdate = () => { if (!outfits) t.image.data = null; t.onUpdate = null; }; return t; };
+    if (compact) {
+      this.maps = maps;
+      maps[0].write(A,L-1);
+      maps[1].write(X,L-1);
+      A = X = null;
+      this.tex = maps.map(m=>m.texture);
+    } else this.tex = [arr(A, 1), arr(X)];
     if (!outfits) A = X = G = null;
     else {
       const streamed = ['position', 'normal', 'aUv', 'aB', 'aW', 'aDetail'].map(name => g.attributes[name]);
@@ -230,9 +238,8 @@ export class Crowd extends THREE.BatchedMesh {
       };
       if (compact) this.close = new ClosePages(atlas.close, ([colour,relief], index) => {
         const layer = atlas.tiles + index;
-        A.set(colour,layer*T*T*4);
-        X.set(relief,layer*F*F*4);
-        upload(layer);
+        maps[0].write(colour,layer);
+        maps[1].write(relief,layer);
       });
       this.wardrobe = new Wardrobe(outfits, file => loadBody(file, compact ? lightCloth : { size: T, fine: F }), (body, index) => {
         const vertex = v + index * OUTFIT_VERTICES, start = q + index * OUTFIT_INDICES, count = body.i.length;
@@ -244,7 +251,7 @@ export class Crowd extends THREE.BatchedMesh {
         }
         g.index.addUpdateRange(start, count);
         g.index.needsUpdate = true;
-        upload(compact ? Math.floor(body.layer / 4) : body.layer);
+        if (!compact) upload(body.layer);
       });
     }
     this.data = new Float32Array(W * max * 4); this.placed = new Int32Array(max).fill(-9); this.turn = 0; this.bones = new THREE.DataTexture(this.data, W, max, THREE.RGBAFormat, THREE.FloatType); const M = this.maxDraw = max * 3; this.ids = new Uint32Array(M * 2); this.list = new THREE.DataTexture(this.ids, M, 2, THREE.RedIntegerFormat, THREE.UnsignedIntType); this.list.internalFormat = 'R32UI';
