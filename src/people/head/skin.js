@@ -353,6 +353,18 @@ export function cardLook(pic, L) { const m = new THREE.MeshStandardMaterial({ ma
     {
       float a = texture2D(map, vMapUv, -1.).a;
       diffuseColor.a = clamp((a - .36) / max(fwidth(a), .14) + .5, 0., 1.);
+      #ifdef CROWN_ROOTS
+      // The old cards stretch to solid strips along the parting. Break
+      // their coverage into wisps under the fitted curls, in head space.
+      float crownMask = curlArea() * (1. - smoothstep(2.5, 5., length(vViewPosition)));
+      if (crownMask > 0.) {
+        vec2 lock = vec2(vCrown.x + .37*vCrown.z, vCrown.y - .58*vCrown.z);
+        float bend = curlWave(lock*164.);
+        float wisp = curlWave(lock*vec2(1100., 310.) + vec2(3.2*bend, bend));
+        float coverage = smoothstep(.62, .83, wisp + .15*(bend-.5));
+        diffuseColor.a *= mix(1., coverage, crownMask);
+      }
+      #endif
       if (diffuseColor.a < .05) discard;
       vec4 far = textureLod(map, vMapUv, 5.);
       gOwn = strandOwn(diffuseColor.rgb, far.rgb / max(far.a, .2));
