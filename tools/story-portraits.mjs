@@ -257,11 +257,24 @@ export async function streetPhotos(page, world, name, id) {
       }
       const linked=r.info.programs.filter(p=>p.program && gl.getProgramParameter(p.program,gl.LINK_STATUS));
       const groomShaders=linked.filter(p=>gl.getAttribLocation(p.program,'aGroom')>=0).length;
-      return { webgl2:gl instanceof WebGL2RenderingContext,enabled,brighter,darker,delta,
+      const linkErrors = [];
+      for (const part of [skin,hair]) {
+        if (!part) continue;
+        const program = r.properties.get(part.material).currentProgram?.program;
+        if (!program || gl.getProgramParameter(program,gl.LINK_STATUS)) continue;
+        const shaders = gl.getAttachedShaders(program) || [];
+        linkErrors.push({
+          part:part === skin ? 'skin' : 'hair',
+          program:gl.getProgramInfoLog(program),
+          shaders:shaders.map(shader=>gl.getShaderInfoLog(shader)).filter(Boolean)
+        });
+      }
+      return { webgl2:gl instanceof WebGL2RenderingContext,enabled,brighter,darker,delta,linkErrors,
         cards:!!hair,roots,depth,groomShaders,normalized:field?.normalized, lost:gl.isContextLost() };
     });
     console.log(name,'light',JSON.stringify(light));
     assert.ok(light.webgl2 && light.enabled && light.delta>100 && !light.lost);
+    assert.deepEqual(light.linkErrors,[]);
     if(name==='Jinny') assert.ok(light.cards);
     if(light.cards) assert.ok(light.roots && light.depth && light.groomShaders && light.normalized);
     const eyes = await world.evaluate(() => {

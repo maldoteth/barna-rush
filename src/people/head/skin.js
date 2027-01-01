@@ -184,7 +184,7 @@ void curlRoot(float mask, vec3 eyeP, inout vec3 base, inout vec3 n,
   // Bend around the forehead and continue across the top. Different
   // depths of a lock pick up different fibres even at the same height.
   vec2 p=vec2(vCrown.x+.12*vCrown.z,vCrown.y*.84+vCrown.z*.65)*119.;
-  vec2 dx=dFdx(eyeP), dy=dFdy(eyeP);
+  vec3 dx=dFdx(eyeP), dy=dFdy(eyeP);
   vec2 px=dFdx(p), py=dFdy(p);
   float dots=max(length(px),length(py));
   if (mask<.002) return;

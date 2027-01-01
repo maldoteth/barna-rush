@@ -1,4 +1,5 @@
 // Which key does what. Letters under the right hand, the same on the number row for people who ride with the arrows; and a gamepad (standard mapping).
+import { mine, steers } from './menus.js';
 export const HOLDS = { Space: 'hop', KeyK: 'wheel', Digit2: 'wheel', KeyL: 'grind', Digit3: 'grind', KeyJ: 'bars', Digit1: 'bars', KeyI: 'hands', Digit4: 'hands', KeyO: 'feet', Digit5: 'feet', KeyU: 'special', Digit6: 'special' };
 export const TAPS = { KeyF: 'finger', Enter: 'enter' };
 export const CAPS = { hop: ['Space', 'A'], wheel: ['K', 'B'], grind: ['L', 'Y'], bars: ['J', 'X'], hands: ['I', 'RB'], feet: ['O', 'LB'], special: ['U', 'LB+RB'], finger: ['F', '◀'], bell: ['B', '▲'], go: ['W', 'RT'], sprint: ['Shift', 'RT'], brake: ['S', 'LT'], left: ['A', 'Left stick'], right: ['D', 'Left stick'], skid: ['C', 'L3'], enter: ['Enter', 'Back'], use: ['E', 'R3'] };
@@ -24,7 +25,7 @@ export class Keys {
   }
   /** Once a frame, before the world moves. */
   poll() {
-    const P = navigator.getGamepads?.(); let g = null; if (P) for (const q of P) if (q?.connected && q.mapping === 'standard') { g = q; break; } if (!g) return; this.g = g; const b = i => (g.buttons[i]?.value || 0) > .4, ax = i => Math.abs(g.axes[i] || 0) < .16 ? 0 : g.axes[i], M = this.mine, K = this.K;
+    const P = navigator.getGamepads?.(); let g = null; if (P) for (const q of P) if (q?.connected && q.mapping === 'standard') { g = q; break; } if (!g) return; this.g = g; const b = i => (g.buttons[i]?.value || 0) > .4 && !mine(i), ax = i => i < 2 && steers() || Math.abs(g.axes[i] || 0) < .16 ? 0 : g.axes[i], M = this.mine, K = this.K;
     for (let i = 0; i < 16; i++) { const on = b(i); if (on === !!this.was[i]) continue; this.was[i] = on; this.pad = true; if (PAD[i]) { this.held[PAD[i]] = on; if (on && this.riding()) { this.down(PAD[i]); if (i === 0) this.act('hop'); } } else if (PRESS[i] === 'back') K.back = on; else if (on && PRESS[i]) PRESS[i] === 'pause' ? this.pause() : this.riding() || this.driving?.() || PRESS[i] === 'use' || PRESS[i] === 'finger' && this.afoot() ? this.act(PRESS[i]) : 0; }
     const both = b(4) && b(5); if (both && !M.both) { this.held.special = true; if (this.riding()) this.down('special'); } else if (!both && M.both) this.held.special = false; M.both = both;
     const set = (k, on) => { if (on !== !!M[k]) { M[k] = on; K[k] = on; if (on) this.pad = true; } }; set('go', b(7)); set('sprint', (g.buttons[7]?.value || 0) > .93); set('brake', b(6)); set('skid', b(10)); const s = ax(0); if (s || M.steer) { this.analog.steer = s; M.steer = s; if (s) this.pad = true; } this.held.tilt = this.pad ? ax(1) : 0; const lx = ax(2), ly = ax(3); if (lx || ly || M.look) { this.look(lx, ly); M.look = lx || ly; }
