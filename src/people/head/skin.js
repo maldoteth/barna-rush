@@ -179,6 +179,9 @@ float curlArea() {
   return smoothstep(.065,.084,vCrown.y)*(1.-smoothstep(.024,.052,abs(vCrown.x)))*
     (1.-smoothstep(.062,.105,vCrown.z));
 }
+float rearLock() {
+  return smoothstep(.042, .115, vCrown.z) * smoothstep(-.052, .045, vCrown.y);
+}
 void curlRoot(float mask, vec3 eyeP, inout vec3 base, inout vec3 n,
               inout vec3 flow, inout float own) {
   // Bend around the forehead and continue across the top. Different
@@ -354,15 +357,20 @@ export function cardLook(pic, L) { const m = new THREE.MeshStandardMaterial({ ma
       float a = texture2D(map, vMapUv, -1.).a;
       diffuseColor.a = clamp((a - .36) / max(fwidth(a), .14) + .5, 0., 1.);
       #ifdef CROWN_ROOTS
-      // The old cards stretch to solid strips along the parting. Break
-      // their coverage into wisps under the fitted curls, in head space.
-      float crownMask = curlArea() * (1. - smoothstep(2.5, 5., length(vViewPosition)));
+      // Rear cards catch the sun as broad strips. Break up their edges
+      // and vary the highlight along each lock without thinning the scalp.
+      float rear = rearLock();
+      float nearHair = 1. - smoothstep(2.5, 5., length(vViewPosition));
+      float crownMask = max(curlArea(), .82*rear) * nearHair;
       if (crownMask > 0.) {
         vec2 lock = vec2(vCrown.x + .37*vCrown.z, vCrown.y - .58*vCrown.z);
+        lock += rear * vec2(.28*vCrown.y, .34*vCrown.x);
         float bend = curlWave(lock*164.);
         float wisp = curlWave(lock*vec2(1100., 310.) + vec2(3.2*bend, bend));
         float coverage = smoothstep(.62, .83, wisp + .15*(bend-.5));
-        diffuseColor.a *= mix(1., coverage, crownMask);
+        // Retain a denser underlayer at the back, outside the fitted fibres.
+        float rearCover = smoothstep(.32, .68, wisp + .24*(bend-.5));
+        diffuseColor.a *= mix(1., mix(coverage, rearCover, rear), crownMask);
       }
       #endif
       if (diffuseColor.a < .05) discard;
@@ -382,7 +390,8 @@ export function cardLook(pic, L) { const m = new THREE.MeshStandardMaterial({ ma
         #endif
         gRun = strandWay(way, T, B, normal);
         #ifdef CROWN_ROOTS
-        curlRoot(curlArea()*(1.-vCoil.x),vViewPosition,diffuseColor.rgb,normal,gRun,gOwn);
+        float lockMask = max(curlArea(), .88*rearLock()*(1.-smoothstep(2.5,5.,length(vViewPosition))));
+        curlRoot(lockMask*(1.-vCoil.x),vViewPosition,diffuseColor.rgb,normal,gRun,gOwn);
         #endif
       }`)
     .replace('#include <lights_physical_pars_fragment>', litParts('RE_Direct_Card', 'void RE_Direct_Card(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) { strandLight(directLight.color, directLight.direction, geometryViewDir, geometryNormal, gRun, material.diffuseColor, gOwn, 1., reflectedLight.directDiffuse, reflectedLight.directSpecular); }'))
