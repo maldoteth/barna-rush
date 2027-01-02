@@ -302,10 +302,15 @@ normal = normalize(mix(normal, hairFace(normal, normal), gHair));
 #endif
 #ifdef CROWN_ROOTS
 {
-  float cover=curlArea()*max(smoothstep(.04,.45,gHair),smoothstep(.078,.09,vCrown.y));
+  // The gaps between cards expose the scanned hair. Carry the same
+  // lock direction across that surface, stopping at bare skin.
+  float roots=smoothstep(.04,.45,gHair);
+  float cover=max(curlArea()*max(roots,smoothstep(.078,.09,vCrown.y)),
+                  cardCover(vViewPosition)*roots);
   curlRoot(cover,vViewPosition,diffuseColor.rgb,normal,gRun,gOwn);
   gHair=max(gHair,cover);
   gOpen=mix(gOpen,.74,cover);
+  gGeo=normalize(mix(gGeo,normal,cover));
 }
 #endif`)
     .replace('#include <lights_physical_pars_fragment>', litParts('RE_Direct_Skin', /* glsl */`
@@ -317,7 +322,17 @@ normal = normalize(mix(normal, hairFace(normal, normal), gHair));
         float back = pow(saturate(dot(v, -normalize(l + gGeo * .35))), 3.) * .9 + .35 * saturate(-dot(gGeo, l)); reflectedLight.directDiffuse += directLight.color * gThin * back * vec3(.62, .13, .06) * uThrough * RECIPROCAL_PI * .9; }`))
     .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = material.specularColorBlended = vec3(.028); material.roughness = max(roughnessFactor, .16);')
     .replace('#include <lights_fragment_begin>', redShadows()).replace('#include <aomap_fragment>', `{ vec3 a = 2.0404 * material.diffuseColor - .3324, b = -4.7951 * material.diffuseColor + .6417, c = 2.7552 * material.diffuseColor + .6903; float o = gOpen * mix(1., gRel.a * 1.33, .35); vec3 m = max(vec3(o), ((o * a + b) * o + c) * o); vec3 lit = reflectedLight.indirectDiffuse / max(material.diffuseColor, vec3(.004)); float bounce = max(0.,dot(normal,normalize(vec3(.52,.46,.74))));
-    reflectedLight.indirectDiffuse *= mix(m * (1.04 + .28*bounce), vec3(gOpen * 1.35), gHair); if (gHair > .01) reflectedLight.indirectDiffuse += gHair * gOpen * strandSky(lit, normalize(vViewPosition), hairFace(normal, normal), gRun, material.diffuseColor, gOwn); reflectedLight.indirectSpecular *= saturate(pow(o + saturate(dot(normal, normalize(vViewPosition))), exp2(-16. * material.roughness - 1.)) - 1. + o) * (1. - gHair) * smoothstep(.02, .45, dot(normal, normalize(vViewPosition))); }`).replace('#include <dithering_fragment>', OWN); }; return m; }
+    reflectedLight.indirectDiffuse *= mix(m * (1.04 + .28*bounce), vec3(gOpen * 1.35), gHair); if (gHair > .01) reflectedLight.indirectDiffuse += gHair * gOpen * strandSky(lit, normalize(vViewPosition), hairFace(normal, normal), gRun, material.diffuseColor, gOwn); reflectedLight.indirectSpecular *= saturate(pow(o + saturate(dot(normal, normalize(vViewPosition))), exp2(-16. * material.roughness - 1.)) - 1. + o) * (1. - gHair) * smoothstep(.02, .45, dot(normal, normalize(vViewPosition)));
+#ifdef CROWN_ROOTS
+    // Sunlight on the solid hair beneath the curls should scatter
+    // through the dye instead of tracing the original mesh in white.
+    float undercoat = cardCover(vViewPosition) * gHair;
+    vec3 gleam = reflectedLight.directSpecular;
+    float peak = max(gleam.r, max(gleam.g, gleam.b));
+    vec3 tint = sqrt(max(material.diffuseColor, vec3(0.)));
+    reflectedLight.directSpecular = mix(gleam, gleam * (.22 + .78*tint) / (1. + 24.*peak), undercoat);
+#endif
+    }`).replace('#include <dithering_fragment>', OWN); }; return m; }
 /** Teeth, gums and tongue, from the person's own picture: wet, and darker towards the throat, where little light finds its way. */
 export function mouthLook(pic) { const m = new THREE.MeshStandardMaterial({ map: pic.color, roughness: .28, side: THREE.DoubleSide }); m.name = 'headMouth'; m.uniforms = { uOpen: { value: 0 } }; m.customProgramCacheKey = () => 'headMouth2'; m.onBeforeCompile = s => { Object.assign(s.uniforms, m.uniforms); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 canon; varying vec3 vCanon;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCanon = canon;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCanon; uniform float uOpen; float gK;').replace('#include <map_fragment>', '#include <map_fragment>\n{ float deep = smoothstep(-6.0, -9.6, vCanon.z * 100.), l = dot(diffuseColor.rgb, vec3(.3, .59, .11)); diffuseColor.rgb = mix(vec3(.34, .085, .07) * (.6 + l * 2.), diffuseColor.rgb, .35 + .65 * deep); gK = mix(.55, 1., deep) * mix(.40, 1., smoothstep(0., .5, uOpen)); }').replace('#include <aomap_fragment>', '{ float nv = saturate(dot(normal, normalize(vViewPosition))), k = smoothstep(.05, .5, nv) * step(.5, float(gl_FrontFacing)); reflectedLight.indirectSpecular *= gK * gK * .3 * k; reflectedLight.directSpecular *= gK * .7 * k * smoothstep(-8.5, -10., vCanon.z * 100.); reflectedLight.indirectDiffuse *= 1.6; }').replace('#include <opaque_fragment>', 'outgoingLight *= gK;\n#include <opaque_fragment>').replace('#include <dithering_fragment>', OWN); }; return m; }
 /** Clothes, hands and shoes, from the picture. Only the outside is drawn: the library has linings of their own, which would show through. Clothes of another person stand off a thinner neck: there the inside is drawn too, dark as the depth of a collar. */
