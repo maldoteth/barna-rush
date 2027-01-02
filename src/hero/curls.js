@@ -41,8 +41,22 @@ function surface(points, indices) {
 // Short spring-shaped locks follow the crown. Each guide has a broad core,
 // finer strands wound around the core and an independent loose end.
 export function curlGeometry(rest, skull, cards) {
-  const scalp=surface(rest,skull), outer=surface(rest,cards);
-  const n=32, guides=156, fibres=3;
+  // Front rays miss the locks curving behind the temples. Fit each side
+  // in profile, then turn its ribbons back into the same neutral frame.
+  const centre=.116;
+  function profile(side) {
+    if (!side) return [surface(rest,skull),surface(rest,cards)];
+    const points=new Float32Array(rest.length);
+    for (let i=0;i<points.length;i+=3) {
+      points[i]=side*(rest[i+2]-centre);
+      points[i+1]=rest[i+1];
+      points[i+2]=-side*rest[i];
+    }
+    return [surface(points,skull),surface(points,cards)];
+  }
+  const frontCount=186, perSide=60;
+  const n=32, guides=frontCount+2*perSide, fibres=3;
+  let [scalp,outer]=profile(0);
   const total=guides*fibres*2*(n+1);
   const p=new Float32Array(total*3), normal=new Int8Array(total*3);
   const strand=new Uint8Array(total*3), uv=new Uint16Array(total*2);
@@ -53,14 +67,19 @@ export function curlGeometry(rest, skull, cards) {
   const tau=2*Math.PI;
   const path=new Float32Array((n+1)*3);
   for (let k=0;k<guides;k++) {
-    const x=(rand()-.5)*(k<56 ? .06 : .147);
-    const y=.076+rand()*.056-.021*Math.abs(x)/.073;
+    const side=k<frontCount ? 0 : k<frontCount+perSide ? -1 : 1;
+    if (k===frontCount || k===frontCount+perSide) [scalp,outer]=profile(side);
+    const x=(rand()-.5)*(side ? .124 : k<56 || k>=156 ? .06 : .147);
+    const y=side ? .057+rand()*.069 : .076+rand()*.056-.021*Math.abs(x)/.073;
+    const limit=side ? .033 : .014;
     const z=scalp(x,y), cover=outer(x,y);
     if (!Number.isFinite(Math.min(z,cover))) continue;
-    const front=Number.isFinite(z) ? Math.min(z,Math.max(z-.014,cover)) : cover;
+    const front=Number.isFinite(z) ? Math.min(z,Math.max(z-limit,cover)) : cover;
+    if (side && (!Number.isFinite(cover) || front>-.024)) continue;
     const twist=(rand()<.5?-1:1)*tau*(.51+rand()*1.16);
     const phase=tau*rand(), radius=.0018+.0049*rand(), hue=rand();
-    const dx=x*.23+(rand()-.5)*.027, dy=.009+rand()*.019;
+    const dx=(side ? side*.012 : x*.23)+(rand()-.5)*.027;
+    const dy=(side ? -1 : 1)*(.009+rand()*.019);
     const lean=rand()-.5, density=.55+.45*rand();
     // Follow the underlying surface along the guide, never along each
     // individual fibre. The curl keeps its cross section over a seam.
@@ -69,7 +88,7 @@ export function curlGeometry(rest, skull, cards) {
     for(let i=0;i<=n;i++) {
       const t=i/n, a=x+dx*t, b=y+dy*t;
       const skin=scalp(a,b), tip=outer(a,b);
-      const next=Number.isFinite(skin) ? Math.min(skin,Math.max(skin-.014,tip)) : tip;
+      const next=Number.isFinite(skin) ? Math.min(skin,Math.max(skin-limit,tip)) : tip;
       if (Number.isFinite(next)) current+=Math.max(-.0013,Math.min(.0013,(next-current)*.45));
       depths[i]=current;
     }
@@ -92,11 +111,15 @@ export function curlGeometry(rest, skull, cards) {
         const tx=path[b]-path[a], ty=path[b+1]-path[a+1];
         const scale=w*density*(.08+.92*Math.min(1,(1-t)*4.3))/Math.max(.00001,Math.hypot(tx,ty));
         const X=path[3*i], Y=path[3*i+1], Z=path[3*i+2];
-        const norm=127/Math.max(.0001,Math.hypot(X,Y-.022,Z-.078));
+        const headX=side ? -side*Z : X, headZ=side ? centre+side*X : Z;
+        const norm=127/Math.max(.0001,Math.hypot(headX,Y-.022,headZ-.078));
         for(const edge of [-1,1]) {
           const j=3*v;
-          p[j]=X-ty*scale*edge; p[j+1]=Y+tx*scale*edge; p[j+2]=Z;
-          normal[j]=X*norm; normal[j+1]=(Y-.022)*norm; normal[j+2]=(Z-.078)*norm;
+          const offset=ty*scale*edge;
+          p[j]=side ? headX : X-offset;
+          p[j+1]=Y+tx*scale*edge;
+          p[j+2]=headZ-side*offset;
+          normal[j]=headX*norm; normal[j+1]=(Y-.022)*norm; normal[j+2]=(headZ-.078)*norm;
           uv[2*v]=edge<0 ? 0 : 65535; uv[2*v+1]=Math.round(t*65535);
           strand[j]=255; strand[j+1]=tint; strand[j+2]=f===0?255:0;
           weight[4*v]=255;
