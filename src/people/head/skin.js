@@ -307,9 +307,14 @@ normal = normalize(mix(normal, hairFace(normal, normal), gHair));
 {
   // The gaps between cards expose the scanned hair. Carry the same
   // lock direction across that surface, stopping at bare skin.
-  float roots=smoothstep(.04,.45,gHair);
+  // Bright strands in the scan can fall outside the colour threshold.
+  // Use the wider mask between them, then fill the back of the cap
+  // above the ears without extending it onto the forehead or neck.
+  float roots=max(smoothstep(.04,.45,gHair),smoothstep(.42,.86,rootMask));
+  float back=smoothstep(.108,.138,vCrown.z)*smoothstep(-.012,.025,vCrown.y);
+  float top=smoothstep(.072,.093,vCrown.y)*smoothstep(.01,.06,vCrown.z);
   float cover=max(curlArea()*max(roots,smoothstep(.078,.09,vCrown.y)),
-                  cardCover(vViewPosition)*roots);
+                  cardCover(vViewPosition)*max(roots,max(back,top)));
   curlRoot(cover,vViewPosition,diffuseColor.rgb,normal,gRun,gOwn);
   gHair=max(gHair,cover);
   gOpen=mix(gOpen,.74,cover);
