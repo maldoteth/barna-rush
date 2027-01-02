@@ -257,11 +257,24 @@ export async function streetPhotos(page, world, name, id) {
       }
       const linked=r.info.programs.filter(p=>p.program && gl.getProgramParameter(p.program,gl.LINK_STATUS));
       const groomShaders=linked.filter(p=>gl.getAttribLocation(p.program,'aGroom')>=0).length;
-      return { webgl2:gl instanceof WebGL2RenderingContext,enabled,brighter,darker,delta,
+      const linkErrors = [];
+      for (const part of [skin,hair]) {
+        if (!part) continue;
+        const program = r.properties.get(part.material).currentProgram?.program;
+        if (!program || gl.getProgramParameter(program,gl.LINK_STATUS)) continue;
+        const shaders = gl.getAttachedShaders(program) || [];
+        linkErrors.push({
+          part:part === skin ? 'skin' : 'hair',
+          program:gl.getProgramInfoLog(program),
+          shaders:shaders.map(shader=>gl.getShaderInfoLog(shader)).filter(Boolean)
+        });
+      }
+      return { webgl2:gl instanceof WebGL2RenderingContext,enabled,brighter,darker,delta,linkErrors,
         cards:!!hair,roots,depth,groomShaders,normalized:field?.normalized, lost:gl.isContextLost() };
     });
     console.log(name,'light',JSON.stringify(light));
     assert.ok(light.webgl2 && light.enabled && light.delta>100 && !light.lost);
+    assert.deepEqual(light.linkErrors,[]);
     if(name==='Jinny') assert.ok(light.cards);
     if(light.cards) assert.ok(light.roots && light.depth && light.groomShaders && light.normalized);
     const eyes = await world.evaluate(() => {
@@ -277,9 +290,22 @@ export async function streetPhotos(page, world, name, id) {
       lens.updateProjectionMatrix();
       lens.updateMatrixWorld();
       lens.userData.studio=true;
+      const curls=bike.hero.face.coils, original=curls?.onBeforeRender;
+      let draws=0;
+      if(curls) curls.onBeforeRender=()=>draws++;
       finish.blank=true;
-      finish.render(scene,lens,sky.exposure);
+      try { finish.render(scene,lens,sky.exposure); }
+      finally { if(curls) curls.onBeforeRender=original; }
       const photo=r.domElement.toDataURL('image/jpeg',.97).split(',')[1];
+      const program=curls && r.properties.get(curls.material).currentProgram?.program;
+      const crown=curls && {
+        draws, vertices:curls.geometry.attributes.position.count,
+        triangles:curls.geometry.index.count/3,
+        linked:!!program && gl.getProgramParameter(program,gl.LINK_STATUS) &&
+          gl.getAttribLocation(program,'aCoil')>=0,
+        rig:curls.skeleton===h.parts.hair.skeleton,
+        shared:curls.material===h.parts.hair.material
+      };
       const saved=h.aim;
       function separation(d) {
         const point=face.clone().set(0,0,-d).applyMatrix4(h.skull.matrixWorld);
@@ -291,7 +317,7 @@ export async function streetPhotos(page, world, name, id) {
         return Math.min(...turns);
       }
       try {
-        return {photo,linked,near:separation(.8),far:separation(4),
+        return {photo,linked,crown,near:separation(.8),far:separation(4),
           daylight:h.eyes.balls[0].material.uniforms.uDaylight.value};
       } finally {
         h.look(...(saved || [null])).tick();
@@ -303,6 +329,40 @@ export async function streetPhotos(page, world, name, id) {
     console.log(name,'eye focus',JSON.stringify(fixation));
     assert.ok(eyes.linked && eyes.near>eyes.far*3 && eyes.far>0);
     assert.ok(eyes.daylight>0 && eyes.daylight<=1);
+    if (name==='Jinny') {
+      assert.ok(eyes.crown?.draws>0 && eyes.crown.linked && eyes.crown.rig && eyes.crown.shared);
+      assert.ok(eyes.crown.vertices>5000 && eyes.crown.vertices<65535);
+      const curls=await world.evaluate(()=>{
+        const { bike, camera, scene, finish, sky, renderer:r }=window.LDN;
+        const face=bike.hero.face.h.middle(), lens=camera.clone();
+        lens.fov=8;
+        lens.lookAt(face.x,face.y+.077,face.z);
+        lens.updateProjectionMatrix();
+        lens.updateMatrixWorld();
+        lens.userData.studio=true;
+        finish.blank=true;
+        finish.render(scene,lens,sky.exposure);
+        finish.blank=true;
+        return r.domElement.toDataURL('image/jpeg',.97).split(',')[1];
+      });
+      writeFileSync(jpeg('Jinny-curls').path,Buffer.from(curls,'base64'));
+      const side=await world.evaluate(()=>{
+        const { bike, walk, camera, scene, finish, sky, renderer:r }=window.LDN;
+        const p=bike.hero.root.position, face=bike.hero.face.h.middle();
+        const lens=camera.clone(), a=walk.foot.yaw-.92;
+        lens.position.set(p.x+1.3*Math.sin(a),face.y+.045,p.z-1.3*Math.cos(a));
+        lens.fov=20;
+        lens.lookAt(face.x,face.y+.005,face.z);
+        lens.updateProjectionMatrix();
+        lens.updateMatrixWorld();
+        lens.userData.studio=true;
+        finish.blank=true;
+        finish.render(scene,lens,sky.exposure);
+        finish.blank=true;
+        return r.domElement.toDataURL('image/jpeg',.97).split(',')[1];
+      });
+      writeFileSync(jpeg('Jinny-side').path,Buffer.from(side,'base64'));
+    }
     console.log(name, 'street and close-up captured');
     const frames = [];
     for (let i=0;i<8;i++) {

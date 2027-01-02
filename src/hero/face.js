@@ -1,5 +1,6 @@
 // Her head: the person `rosie` of src/people/head (docs/HEADS.md) on the bones of the hero. The neck of that person is fitted into the ribbed collar once; everything else about face and hair is hers.
 import * as THREE from 'three';
+import { crown } from './curls.js';
 import { shadeLocks } from './groom.js';
 import { U } from '../data.js';
 import { head } from '../people/head/mesh.js'; import { glasses } from '../people/head/glasses.js';
@@ -119,8 +120,9 @@ export class Face {
     cutMaterial(skin.material, this.trim, false);
     if (hair) cutMaterial(hair.material, this.trim, true);
     shadeLocks(h);
+    this.coils = crown(h);
     this.originalDye = skin.material.uniforms.uDye.value.clone();
-    this.meshes = [skin, mouth, hair].filter(Boolean); for (const m of this.meshes) { hero.root.add(m); m.bind(this.skel, new THREE.Matrix4()); }
+    this.meshes = [skin, mouth, hair, this.coils].filter(Boolean); for (const m of this.meshes) { hero.root.add(m); m.bind(this.skel, new THREE.Matrix4()); }
     inverse[0].decompose(h.skull.position, h.skull.quaternion, h.skull.scale); bones[0].add(h.skull); h.root = hero.root; if (h.look_.glasses) h.skull.add(glasses(h, h.look_.glasses));
     skin.onBeforeRender = renderer => { this.renderer = renderer; };
     this.show(false); return this;
@@ -150,13 +152,14 @@ export class Face {
   wearing(helm) { const { h, hero } = this, L = h.d.meta.landmarks, at = (h.rest.slice(0, h.S.c.skin * 3)).map((v, i) => v * SCALE + EYES.getComponent(i % 3)), up = y => (y - h.d.meta.mid[1]) * SCALE + EYES.y; helm.fit(at, up(L.lipLow[1]), up(L.chin), hero.skel.boneInverses[INDEX.head]); }
   /** Everything of the head that is drawn. */
   get all() { const L = [...this.meshes]; this.h.skull.traverse(o => o.isMesh && L.push(o)); return L; }
-  dispose() { const { h } = this; this.show(false); h.root = h.skull; h.dispose(); for (const m of this.meshes) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); } this.skel.dispose(); head.forget(this.id); }
+  dispose() { const { h } = this; this.show(false); h.root = h.skull; h.dispose(); for (const m of this.meshes) { m.removeFromParent(); m.geometry.dispose(); if (m!==this.coils) m.material.dispose(); } this.skel.dispose(); head.forget(this.id); }
   /** Pores and folds, once. */
   paint(renderer) { if (!this.h.paper) this.h.paint(renderer); }
-  show(on) { this.on = on; if (!this.h) return; for (const m of this.meshes) m.visible = on; this.h.skull.visible = on; }
+  show(on) { this.on = on; if (!this.h) return; for (const m of this.meshes) m.visible = on && (m!==this.coils || !this.h.level); this.h.skull.visible = on; }
   /** After every move of the bones: takes over the expression of the pose (Body.face). far: the camera's distance times half its field, or nothing for a close shot. Pores are painted here, between two pictures: painting while one is drawn leaves its textures unbound and turns her black. */
   follow(far = 0) {
     const { h, hero } = this, f = hero.body.mood; if (this.renderer) this.paint(this.renderer);
+    if (this.coils) this.coils.visible = this.on && far <= NEAR;
     if (!this.on || !f || far > TINY) return;
     if (f.locks) this.locks.value.fromArray(f.locks);
     else this.locks.value.set(0,0,0);

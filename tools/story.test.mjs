@@ -1,3 +1,4 @@
+import { curlGeometry } from '../src/hero/curls.js';
 import { openingLinks } from '../src/light/links.js';
 import { moisture } from '../src/people/rain.js';
 import { distanceMaps, firstMip } from '../src/light/distance.js';
@@ -883,4 +884,29 @@ test('both leads focus at conversation distance and relax when the customer leav
     cue.reset();
     assert.equal(cue.focus,0);
   }
+});
+
+test('curls follow the crown in depth and share one rig with fixed roots',()=>{
+  const p=Float32Array.of(-.09,.04,0, .09,.04,0, .09,.16,.01, -.09,.16,.01);
+  const mesh=Uint16Array.of(0,1,2,2,3,0);
+  const a=curlGeometry(p,mesh,mesh), b=curlGeometry(p,mesh,mesh);
+  const {position,loose,skinIndex,skinWeight,aCoil}=a.attributes;
+  assert.ok(position.count>24000 && position.count<65535);
+  assert.deepEqual(position.array,b.attributes.position.array);
+  assert.ok(position.array.every(Number.isFinite));
+  assert.ok(a.index.array.every(v=>v<position.count));
+  assert.ok(skinIndex.array.every(i=>i===0));
+  let front=0, back=0;
+  for(let i=0;i<position.count;i++) {
+    assert.equal(skinWeight.getX(i),1);
+    assert.equal(aCoil.getX(i),1);
+    assert.ok(loose.getX(i)>=0 && loose.getX(i)<.6);
+    if (i%66===0) assert.equal(loose.getX(i),0);
+    if (i%66===65) assert.ok(loose.getX(i)>.3);
+    if(position.getZ(i)<-.001) front++;
+    if(position.getZ(i)>.005) back++;
+  }
+  assert.ok(front>250 && back>250);
+  assert.equal(curlGeometry(p,[],[]),null);
+  a.dispose(); b.dispose();
 });

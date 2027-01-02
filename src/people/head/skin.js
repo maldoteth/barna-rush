@@ -158,6 +158,69 @@ void strandLight(vec3 light, vec3 l, vec3 v, vec3 n, vec3 t, vec3 colour, float 
 vec3 strandSky(vec3 lit, vec3 v, vec3 n, vec3 t, vec3 colour, float own) { vec3 sky = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz * 1.2 + v * .5); return lit * hairRidge(t, normalize(sky + v), 16.) * smoothstep(-.3, .7, dot(n, sky)) * (vec3(.0015) + .16 * colour) * (.4 + 1.2 * own); }
 /* a photograph shows dark hair nearly black, a room lets its colour out */
 uniform vec2 uDye; vec3 strandColour(vec3 c) { return c * uDye.x + uDye.y * vec3(1., .62, .42); }
+
+// Both sets of triangles cross the same parting. Some of the old texture
+// coordinates collapse onto a single line there. Build one continuous
+// flow in the rest pose so colour and highlights travel with the head.
+#ifdef CROWN_ROOTS
+varying vec3 vCrown;
+float curlHash(vec2 p) {
+  vec3 q = fract(p.xyx*vec3(.1031,.1030,.0973));
+  q += dot(q,q.yzx+33.33);
+  return fract((q.x+q.y)*q.z);
+}
+float curlWave(vec2 p) {
+  vec2 a=floor(p), b=fract(p);
+  b = b*b*(3.-2.*b);
+  return mix(mix(curlHash(a),curlHash(a+vec2(1.,0.)),b.x),
+             mix(curlHash(a+vec2(0.,1.)),curlHash(a+vec2(1.)),b.x),b.y);
+}
+float curlArea() {
+  return smoothstep(.065,.084,vCrown.y)*(1.-smoothstep(.024,.052,abs(vCrown.x)))*
+    (1.-smoothstep(.062,.105,vCrown.z));
+}
+float rearLock() {
+  return smoothstep(.015, .085, vCrown.z) * smoothstep(-.052, .025, vCrown.y);
+}
+float cardCover(vec3 eyeP) {
+  float nearHair = 1. - smoothstep(2.5, 5., length(eyeP));
+  return max(curlArea(), rearLock()) * nearHair;
+}
+void curlRoot(float mask, vec3 eyeP, inout vec3 base, inout vec3 n,
+              inout vec3 flow, inout float own) {
+  // A flat projection folds across the rear of the skull, stretching a
+  // single row of roots into a stripe. Spread the locks over a spherical
+  // cap of equal area, with the pole below the neck and no parting seam.
+  vec3 radial=vCrown-vec3(0.,.022,.078);
+  vec3 dir=radial/max(length(radial),.001);
+  vec2 p=dir.xz*(29.*inversesqrt(max(.18,.5+.5*dir.y)));
+  vec3 dx=dFdx(eyeP), dy=dFdy(eyeP);
+  vec2 px=dFdx(p), py=dFdy(p);
+  float dots=max(length(px),length(py));
+  if (mask<.002) return;
+  vec2 warp=vec2(curlWave(p*.71),curlWave(p*.83+4.6));
+  p+=warp*1.32;
+  float lump=curlWave(p*.73);
+  float streak=curlWave(p*1.85+37.)-.5;
+  float small=curlWave(p*5.3+12.8)-.5;
+  float phase=24.*lump+12.*streak+4.5*small;
+  float visible=1.-smoothstep(.031,.24,dots);
+  float fineWaves=visible*sin(phase);
+  float shine=clamp(.39+.65*(lump-.5)+.52*streak+visible*(.43*small+.21*fineWaves),.04,1.);
+  vec3 brown=mix(vec3(.0043,.0025,.0018),vec3(.059,.028,.013),shine*shine);
+  base=mix(base,strandColour(brown),mask);
+  // Keep derivatives outside the mask branch, including the hairline
+  // where one pixel can contain both skin and hair.
+  vec2 grad=vec2(curlWave(p*.73+vec2(.09,0.)),curlWave(p*.73+vec2(0.,.09)))-lump;
+  vec3 across=normalize(dx*dot(grad,py)-dy*dot(grad,px)+vec3(1.e-9));
+  vec3 roundN=normalize(vMidH);
+  vec3 smoothN=normalize(roundN+.16*n+.19*cross(roundN,across)*fineWaves);
+  n=normalize(mix(n,smoothN,mask));
+  vec3 turn=normalize(across-n*dot(n,across)+vec3(1.e-7));
+  flow=normalize(mix(flow,dot(turn,flow)<0.?-turn:turn,mask));
+  own=mix(own,shine,mask);
+}
+#endif
 float strandOwn(vec3 here, vec3 round) { return clamp(dot(here, vec3(.3, .59, .11)) / max(.002, dot(round, vec3(.3, .59, .11))) * .5, 0., 1.); }`;
 export function skinLook(pic, meta, L) { const m = new THREE.MeshStandardMaterial({ map: pic.color, roughness: 1 }); m.name = 'headSkin'; if (L.closeCut) m.defines = { ...m.defines, CLOSE_CUT: 1 }; if (L.airy) m.defines = { ...m.defines, AIRY: 1 }; m.shadowSide = THREE.FrontSide; const t = new THREE.Color().setRGB(...meta.tone.map(x => x / 255), THREE.SRGBColorSpace); m.uniforms = { tScatter: { value: scatter() }, tRelief: { value: pic.relief }, tMask: { value: pic.mask }, tPores: { value: flat([128, 128, 128, 190]) }, tFold: { value: flat([128, 128, 128, 128]) }, uFolds: { value: new THREE.Vector4() }, uDye: { value: new THREE.Vector2(...L.dye || [1, 0]) }, uFar: { value: 0 }, uBare: { value: L.bare ?? .35 }, uStrand: { value: meta.strand ?? .3 }, uThrough: { value: new THREE.Vector3(t.r, t.g, t.b) } }; m.customProgramCacheKey = () => 'headSkin11'; m.onBeforeCompile = s => { Object.assign(s.uniforms, m.uniforms);
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 shade; attribute vec3 canon; varying vec2 vShade; varying vec3 vCanon, vMidH;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvShade = shade; vCanon = canon; ' + ROUND).replace('#include <project_vertex>', TURNED).replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n#ifdef USE_SHADOWMAP\nworldPosition.xyz += inverseTransformDirection(normalize(transformedNormal), viewMatrix) * .0035; /* keeps the shadow of the skin on itself free of stripes */\n#endif');
@@ -239,6 +302,24 @@ gHair = mk.g;
       gGeo = normalize(normal + (T * big.x + B * big.y) * .8); normal = normalize(normal + T * (big.x + fine.x * (1. - .5 * uFar)) + B * (big.y + fine.y * (1. - .5 * uFar))); }
 #ifdef AIRY
 normal = normalize(mix(normal, hairFace(normal, normal), gHair));
+#endif
+#ifdef CROWN_ROOTS
+{
+  // The gaps between cards expose the scanned hair. Carry the same
+  // lock direction across that surface, stopping at bare skin.
+  // Bright strands in the scan can fall outside the colour threshold.
+  // Use the wider mask between them, then fill the back of the cap
+  // above the ears without extending it onto the forehead or neck.
+  float roots=max(smoothstep(.04,.45,gHair),smoothstep(.42,.86,rootMask));
+  float back=smoothstep(.108,.138,vCrown.z)*smoothstep(-.012,.025,vCrown.y);
+  float top=smoothstep(.072,.093,vCrown.y)*smoothstep(.01,.06,vCrown.z);
+  float cover=max(curlArea()*max(roots,smoothstep(.078,.09,vCrown.y)),
+                  cardCover(vViewPosition)*max(roots,max(back,top)));
+  curlRoot(cover,vViewPosition,diffuseColor.rgb,normal,gRun,gOwn);
+  gHair=max(gHair,cover);
+  gOpen=mix(gOpen,.74,cover);
+  gGeo=normalize(mix(gGeo,normal,cover));
+}
 #endif`)
     .replace('#include <lights_physical_pars_fragment>', litParts('RE_Direct_Skin', /* glsl */`
       float lobe(float nl, float nv, float nh, float r) { float a = r * r; return D_GGX(a, nh) * V_GGX_SmithCorrelated(a, nl, nv); }
@@ -249,7 +330,17 @@ normal = normalize(mix(normal, hairFace(normal, normal), gHair));
         float back = pow(saturate(dot(v, -normalize(l + gGeo * .35))), 3.) * .9 + .35 * saturate(-dot(gGeo, l)); reflectedLight.directDiffuse += directLight.color * gThin * back * vec3(.62, .13, .06) * uThrough * RECIPROCAL_PI * .9; }`))
     .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = material.specularColorBlended = vec3(.028); material.roughness = max(roughnessFactor, .16);')
     .replace('#include <lights_fragment_begin>', redShadows()).replace('#include <aomap_fragment>', `{ vec3 a = 2.0404 * material.diffuseColor - .3324, b = -4.7951 * material.diffuseColor + .6417, c = 2.7552 * material.diffuseColor + .6903; float o = gOpen * mix(1., gRel.a * 1.33, .35); vec3 m = max(vec3(o), ((o * a + b) * o + c) * o); vec3 lit = reflectedLight.indirectDiffuse / max(material.diffuseColor, vec3(.004)); float bounce = max(0.,dot(normal,normalize(vec3(.52,.46,.74))));
-    reflectedLight.indirectDiffuse *= mix(m * (1.04 + .28*bounce), vec3(gOpen * 1.35), gHair); if (gHair > .01) reflectedLight.indirectDiffuse += gHair * gOpen * strandSky(lit, normalize(vViewPosition), hairFace(normal, normal), gRun, material.diffuseColor, gOwn); reflectedLight.indirectSpecular *= saturate(pow(o + saturate(dot(normal, normalize(vViewPosition))), exp2(-16. * material.roughness - 1.)) - 1. + o) * (1. - gHair) * smoothstep(.02, .45, dot(normal, normalize(vViewPosition))); }`).replace('#include <dithering_fragment>', OWN); }; return m; }
+    reflectedLight.indirectDiffuse *= mix(m * (1.04 + .28*bounce), vec3(gOpen * 1.35), gHair); if (gHair > .01) reflectedLight.indirectDiffuse += gHair * gOpen * strandSky(lit, normalize(vViewPosition), hairFace(normal, normal), gRun, material.diffuseColor, gOwn); reflectedLight.indirectSpecular *= saturate(pow(o + saturate(dot(normal, normalize(vViewPosition))), exp2(-16. * material.roughness - 1.)) - 1. + o) * (1. - gHair) * smoothstep(.02, .45, dot(normal, normalize(vViewPosition)));
+#ifdef CROWN_ROOTS
+    // Sunlight on the solid hair beneath the curls should scatter
+    // through the dye instead of tracing the original mesh in white.
+    float undercoat = cardCover(vViewPosition) * gHair;
+    vec3 gleam = reflectedLight.directSpecular;
+    float peak = max(gleam.r, max(gleam.g, gleam.b));
+    vec3 tint = sqrt(max(material.diffuseColor, vec3(0.)));
+    reflectedLight.directSpecular = mix(gleam, gleam * (.22 + .78*tint) / (1. + 24.*peak), undercoat);
+#endif
+    }`).replace('#include <dithering_fragment>', OWN); }; return m; }
 /** Teeth, gums and tongue, from the person's own picture: wet, and darker towards the throat, where little light finds its way. */
 export function mouthLook(pic) { const m = new THREE.MeshStandardMaterial({ map: pic.color, roughness: .28, side: THREE.DoubleSide }); m.name = 'headMouth'; m.uniforms = { uOpen: { value: 0 } }; m.customProgramCacheKey = () => 'headMouth2'; m.onBeforeCompile = s => { Object.assign(s.uniforms, m.uniforms); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 canon; varying vec3 vCanon;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCanon = canon;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCanon; uniform float uOpen; float gK;').replace('#include <map_fragment>', '#include <map_fragment>\n{ float deep = smoothstep(-6.0, -9.6, vCanon.z * 100.), l = dot(diffuseColor.rgb, vec3(.3, .59, .11)); diffuseColor.rgb = mix(vec3(.34, .085, .07) * (.6 + l * 2.), diffuseColor.rgb, .35 + .65 * deep); gK = mix(.55, 1., deep) * mix(.40, 1., smoothstep(0., .5, uOpen)); }').replace('#include <aomap_fragment>', '{ float nv = saturate(dot(normal, normalize(vViewPosition))), k = smoothstep(.05, .5, nv) * step(.5, float(gl_FrontFacing)); reflectedLight.indirectSpecular *= gK * gK * .3 * k; reflectedLight.directSpecular *= gK * .7 * k * smoothstep(-8.5, -10., vCanon.z * 100.); reflectedLight.indirectDiffuse *= 1.6; }').replace('#include <opaque_fragment>', 'outgoingLight *= gK;\n#include <opaque_fragment>').replace('#include <dithering_fragment>', OWN); }; return m; }
 /** Clothes, hands and shoes, from the picture. Only the outside is drawn: the library has linings of their own, which would show through. Clothes of another person stand off a thinner neck: there the inside is drawn too, dark as the depth of a collar. */
@@ -259,8 +350,90 @@ const ROUND = 'vMidH = position - vec3(0., .01, .085);', TURNED = '#include <pro
 /** Writes alpha below nought, the sign for src/light/finish.js to leave out corner shade, while the coverage still comes from alpha itself. */
 const OPEN = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.ZeroFactor, blendEquation: THREE.AddEquation, blendEquationAlpha: THREE.ReverseSubtractEquation };
 /** Hair cards, lit like the hair painted below them. Where there is no hair there is no shine, or the cards show as grey sheets. */
-export function cardLook(pic, L) { const m = new THREE.MeshStandardMaterial({ map: pic.hair, roughness: .55, side: THREE.DoubleSide, alphaTest: .02, alphaToCoverage: true, ...(L.airy ? OPEN : {}) }); m.shadowSide = THREE.DoubleSide; m.name = 'headCards'; if (L.airy) m.defines = { ...m.defines, AIRY: 1 }; m.uniforms = { tRun: { value: pic.hairFlow }, uDye: { value: new THREE.Vector2(...L.dye || [1, 0]) } }; m.customProgramCacheKey = () => 'headCards4'; m.onBeforeCompile = s => { Object.assign(s.uniforms, m.uniforms); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMidH;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + ROUND).replace('#include <project_vertex>', TURNED).replace('#include <shadowmap_vertex>', '#ifdef USE_SHADOWMAP\nworldPosition.xyz += normalize(mat3(modelMatrix) * (position - vec3(0., .01, .085))) * .006;\n#endif\n#include <shadowmap_vertex>');
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vMidH; uniform sampler2D tRun; vec3 gRun; float gOwn; ${TILT} ${STRANDS}`).replace('#include <alphatest_fragment>', '{ float a = texture2D(map, vMapUv, -1.).a; diffuseColor.a = clamp((a - .36) / max(fwidth(a), .14) + .5, 0., 1.); if (diffuseColor.a < .05) discard; vec4 far = textureLod(map, vMapUv, 5.); gOwn = strandOwn(diffuseColor.rgb, far.rgb / max(far.a, .2)); diffuseColor.rgb = strandColour(diffuseColor.rgb); }')
-    .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(normalize(vMidH) + normal * .25); { vec3 T, B; frame(normal, vMapUv, vViewPosition, T, B); gRun = strandWay(texture2D(tRun, vMapUv).rg - .502, T, B, normal); }')
+export function cardLook(pic, L) { const m = new THREE.MeshStandardMaterial({ map: pic.hair, roughness: .55, side: THREE.DoubleSide, alphaTest: .02, alphaToCoverage: true, ...(L.airy ? OPEN : {}) }); m.shadowSide = THREE.DoubleSide; m.name = 'headCards'; if (L.airy) m.defines = { ...m.defines, AIRY: 1 }; m.uniforms = { tRun: { value: pic.hairFlow }, uDye: { value: new THREE.Vector2(...L.dye || [1, 0]) } }; m.customProgramCacheKey = () => 'headCards4'; m.onBeforeCompile = s => { Object.assign(s.uniforms, m.uniforms); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+    varying vec3 vMidH;
+    #ifdef CROWN_FIBRES
+    attribute vec3 aCoil;
+    varying vec3 vCoil;
+    #endif
+  `).replace('#include <begin_vertex>', `#include <begin_vertex>
+    #ifdef CROWN_FIBRES
+    vCoil=aCoil;
+    #endif
+  ` + ROUND).replace('#include <project_vertex>', TURNED).replace('#include <shadowmap_vertex>', '#ifdef USE_SHADOWMAP\nworldPosition.xyz += normalize(mat3(modelMatrix) * (position - vec3(0., .01, .085))) * .006;\n#endif\n#include <shadowmap_vertex>');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vMidH;
+    #ifdef CROWN_FIBRES
+    varying vec3 vCoil;
+    #endif
+    uniform sampler2D tRun; vec3 gRun; float gOwn; ${TILT} ${STRANDS}`).replace('#include <alphatest_fragment>', /* glsl */`
+    #ifdef CROWN_FIBRES
+      if (vCoil.x>.5) {
+        float widthAt = 2.*vMapUv.x-1.;
+        float phase = widthAt*11.+vMapUv.y*8.+vCoil.y*47.;
+        float strand = sin(phase+.72*sin(phase*.67));
+        float fine = vCoil.z*(1.-smoothstep(.45,2.,fwidth(phase)));
+        float middle = 1.-abs(widthAt);
+        float streak = .44+.86*vCoil.y+.15*strand*fine;
+        vec3 base = vec3(.019,.0105,.0064)*streak*mix(.53,1.14,middle);
+        diffuseColor.rgb=base*(.77+.31*vMapUv.y);
+        diffuseColor.a=1.;
+        gOwn = clamp(.19+.44*vCoil.y+.23*middle+.18*fine*strand,0.,1.);
+      } else
+    #endif
+    {
+      float a = texture2D(map, vMapUv, -1.).a;
+      diffuseColor.a = clamp((a - .36) / max(fwidth(a), .14) + .5, 0., 1.);
+      #ifdef CROWN_ROOTS
+      // Rear cards catch the sun as broad strips. Break up their edges
+      // and vary the highlight along each lock without thinning the scalp.
+      float rear = rearLock();
+      float crownMask = cardCover(vViewPosition);
+      if (crownMask > 0.) {
+        vec2 lock = vec2(vCrown.x + .37*vCrown.z, vCrown.y - .58*vCrown.z);
+        lock += rear * vec2(.28*vCrown.y, .34*vCrown.x);
+        float bend = curlWave(lock*164.);
+        float wisp = curlWave(lock*vec2(1100., 310.) + vec2(3.2*bend, bend));
+        float coverage = smoothstep(.62, .83, wisp + .15*(bend-.5));
+        // Retain a denser underlayer at the back, outside the fitted fibres.
+        float rearCover = smoothstep(.32, .68, wisp + .24*(bend-.5));
+        diffuseColor.a *= mix(1., mix(coverage, rearCover, rear), crownMask);
+      }
+      #endif
+      if (diffuseColor.a < .05) discard;
+      vec4 far = textureLod(map, vMapUv, 5.);
+      gOwn = strandOwn(diffuseColor.rgb, far.rgb / max(far.a, .2));
+    }
+    diffuseColor.rgb = strandColour(diffuseColor.rgb);
+  `)
+    .replace('#include <normal_fragment_begin>', /* glsl */`#include <normal_fragment_begin>
+      normal = normalize(normalize(vMidH) + normal * .25);
+      {
+        vec3 T, B;
+        frame(normal, vMapUv, vViewPosition, T, B);
+        vec2 way = texture2D(tRun, vMapUv).rg - .502;
+        #ifdef CROWN_FIBRES
+        if (vCoil.x>.5) way=vec2(-1.,.001);
+        #endif
+        gRun = strandWay(way, T, B, normal);
+        #ifdef CROWN_ROOTS
+        float lockMask = cardCover(vViewPosition) * (1.-vCoil.x);
+        curlRoot(lockMask,vViewPosition,diffuseColor.rgb,normal,gRun,gOwn);
+        #endif
+      }`)
     .replace('#include <lights_physical_pars_fragment>', litParts('RE_Direct_Card', 'void RE_Direct_Card(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) { strandLight(directLight.color, directLight.direction, geometryViewDir, geometryNormal, gRun, material.diffuseColor, gOwn, 1., reflectedLight.directDiffuse, reflectedLight.directSpecular); }'))
-    .replace('#include <aomap_fragment>', '{ vec3 lit = reflectedLight.indirectDiffuse / max(material.diffuseColor, vec3(.004)); reflectedLight.indirectSpecular *= 0.; reflectedLight.indirectDiffuse *= 1.35; reflectedLight.indirectDiffuse += strandSky(lit, normalize(vViewPosition), normal, gRun, material.diffuseColor, gOwn); }').replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = diffuseColor.a;'); }; return m; }
+    .replace('#include <aomap_fragment>', /* glsl */`{
+      vec3 lit = reflectedLight.indirectDiffuse / max(material.diffuseColor, vec3(.004));
+      reflectedLight.indirectSpecular *= 0.;
+      reflectedLight.indirectDiffuse *= 1.35;
+      vec3 sky = strandSky(lit, normalize(vViewPosition), normal, gRun, material.diffuseColor, gOwn);
+      #ifdef CROWN_ROOTS
+        // Keep the glints on individual curls. On the backing sheets
+        // let the dyed fibres scatter strong highlights into a softer sheen.
+        vec3 glint = reflectedLight.directSpecular + sky;
+        float peak = max(glint.r, max(glint.g, glint.b));
+        vec3 cardSheen = glint * (.22 + .78 * sqrt(max(material.diffuseColor, vec3(0.)))) / (1. + 24. * peak);
+        reflectedLight.directSpecular = mix(glint, cardSheen, cardCover(vViewPosition) * (1.-vCoil.x));
+      #else
+        reflectedLight.indirectDiffuse += sky;
+      #endif
+    }`).replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = diffuseColor.a;'); }; return m; }
