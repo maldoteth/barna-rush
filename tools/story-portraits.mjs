@@ -332,48 +332,36 @@ export async function streetPhotos(page, world, name, id) {
     if (name==='Jinny') {
       assert.ok(eyes.crown?.draws>0 && eyes.crown.linked && eyes.crown.rig && eyes.crown.shared);
       assert.ok(eyes.crown.vertices>5000 && eyes.crown.vertices<65535);
-      // Keep the lens, pose and lighting fixed while separating the
-      // scanned head, the original hair cards and the fitted curls.
-      for (const view of ['curls', 'side']) {
-        const layers=await world.evaluate(view=>{
-          const { bike, walk, camera, scene, finish, sky, renderer:r }=window.LDN;
-          const { h, coils }=bike.hero.face, cards=h.parts.hair;
-          const face=h.middle(), lens=camera.clone();
-          if (view==='side') {
-            const p=bike.hero.root.position, a=walk.foot.yaw-.92;
-            lens.position.set(p.x+1.3*Math.sin(a),face.y+.045,p.z-1.3*Math.cos(a));
-            lens.fov=20;
-            lens.lookAt(face.x,face.y+.005,face.z);
-          } else {
-            lens.fov=8;
-            lens.lookAt(face.x,face.y+.077,face.z);
-          }
-          lens.updateProjectionMatrix();
-          lens.updateMatrixWorld();
-          lens.userData.studio=true;
-          const capture=()=>{
-            finish.blank=true;
-            finish.render(scene,lens,sky.exposure);
-            return r.domElement.toDataURL('image/jpeg',.97).split(',')[1];
-          };
-          const showCards=cards.visible, showCoils=coils.visible;
-          try {
-            const full=capture();
-            coils.visible=false;
-            const backing=capture();
-            cards.visible=false;
-            return { full, backing, scalp:capture() };
-          } finally {
-            cards.visible=showCards;
-            coils.visible=showCoils;
-            finish.blank=true;
-          }
-        },view);
-        for (const [layer,data] of Object.entries(layers)) {
-          const suffix=layer==='full' ? '' : '-'+layer;
-          writeFileSync(jpeg('Jinny-'+view+suffix).path,Buffer.from(data,'base64'));
-        }
-      }
+      const curls=await world.evaluate(()=>{
+        const { bike, camera, scene, finish, sky, renderer:r }=window.LDN;
+        const face=bike.hero.face.h.middle(), lens=camera.clone();
+        lens.fov=8;
+        lens.lookAt(face.x,face.y+.077,face.z);
+        lens.updateProjectionMatrix();
+        lens.updateMatrixWorld();
+        lens.userData.studio=true;
+        finish.blank=true;
+        finish.render(scene,lens,sky.exposure);
+        finish.blank=true;
+        return r.domElement.toDataURL('image/jpeg',.97).split(',')[1];
+      });
+      writeFileSync(jpeg('Jinny-curls').path,Buffer.from(curls,'base64'));
+      const side=await world.evaluate(()=>{
+        const { bike, walk, camera, scene, finish, sky, renderer:r }=window.LDN;
+        const p=bike.hero.root.position, face=bike.hero.face.h.middle();
+        const lens=camera.clone(), a=walk.foot.yaw-.92;
+        lens.position.set(p.x+1.3*Math.sin(a),face.y+.045,p.z-1.3*Math.cos(a));
+        lens.fov=20;
+        lens.lookAt(face.x,face.y+.005,face.z);
+        lens.updateProjectionMatrix();
+        lens.updateMatrixWorld();
+        lens.userData.studio=true;
+        finish.blank=true;
+        finish.render(scene,lens,sky.exposure);
+        finish.blank=true;
+        return r.domElement.toDataURL('image/jpeg',.97).split(',')[1];
+      });
+      writeFileSync(jpeg('Jinny-side').path,Buffer.from(side,'base64'));
     }
     console.log(name, 'street and close-up captured');
     const frames = [];

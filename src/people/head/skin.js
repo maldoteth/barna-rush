@@ -188,9 +188,12 @@ float cardCover(vec3 eyeP) {
 }
 void curlRoot(float mask, vec3 eyeP, inout vec3 base, inout vec3 n,
               inout vec3 flow, inout float own) {
-  // Bend around the forehead and continue across the top. Different
-  // depths of a lock pick up different fibres even at the same height.
-  vec2 p=vec2(vCrown.x+.12*vCrown.z,vCrown.y*.84+vCrown.z*.65)*119.;
+  // A flat projection folds across the rear of the skull, stretching a
+  // single row of roots into a stripe. Spread the locks over a spherical
+  // cap of equal area, with the pole below the neck and no parting seam.
+  vec3 radial=vCrown-vec3(0.,.022,.078);
+  vec3 dir=radial/max(length(radial),.001);
+  vec2 p=dir.xz*(29.*inversesqrt(max(.18,.5+.5*dir.y)));
   vec3 dx=dFdx(eyeP), dy=dFdy(eyeP);
   vec2 px=dFdx(p), py=dFdy(p);
   float dots=max(length(px),length(py));
@@ -200,10 +203,10 @@ void curlRoot(float mask, vec3 eyeP, inout vec3 base, inout vec3 n,
   float lump=curlWave(p*.73);
   float streak=curlWave(p*1.85+37.)-.5;
   float small=curlWave(p*5.3+12.8)-.5;
-  float phase=24.*lump+9.*streak+1.7*small;
+  float phase=24.*lump+12.*streak+4.5*small;
   float visible=1.-smoothstep(.031,.24,dots);
   float fineWaves=visible*sin(phase);
-  float shine=clamp(.39+.65*(lump-.5)+.52*streak+visible*(.25*small+.125*fineWaves),.04,1.);
+  float shine=clamp(.39+.65*(lump-.5)+.52*streak+visible*(.43*small+.21*fineWaves),.04,1.);
   vec3 brown=mix(vec3(.0043,.0025,.0018),vec3(.059,.028,.013),shine*shine);
   base=mix(base,strandColour(brown),mask);
   // Keep derivatives outside the mask branch, including the hairline
