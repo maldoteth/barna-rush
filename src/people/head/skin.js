@@ -180,7 +180,11 @@ float curlArea() {
     (1.-smoothstep(.062,.105,vCrown.z));
 }
 float rearLock() {
-  return smoothstep(.042, .115, vCrown.z) * smoothstep(-.052, .045, vCrown.y);
+  return smoothstep(.015, .085, vCrown.z) * smoothstep(-.052, .025, vCrown.y);
+}
+float cardCover(vec3 eyeP) {
+  float nearHair = 1. - smoothstep(2.5, 5., length(eyeP));
+  return max(curlArea(), rearLock()) * nearHair;
 }
 void curlRoot(float mask, vec3 eyeP, inout vec3 base, inout vec3 n,
               inout vec3 flow, inout float own) {
@@ -360,8 +364,7 @@ export function cardLook(pic, L) { const m = new THREE.MeshStandardMaterial({ ma
       // Rear cards catch the sun as broad strips. Break up their edges
       // and vary the highlight along each lock without thinning the scalp.
       float rear = rearLock();
-      float nearHair = 1. - smoothstep(2.5, 5., length(vViewPosition));
-      float crownMask = max(curlArea(), .82*rear) * nearHair;
+      float crownMask = cardCover(vViewPosition);
       if (crownMask > 0.) {
         vec2 lock = vec2(vCrown.x + .37*vCrown.z, vCrown.y - .58*vCrown.z);
         lock += rear * vec2(.28*vCrown.y, .34*vCrown.x);
@@ -390,9 +393,24 @@ export function cardLook(pic, L) { const m = new THREE.MeshStandardMaterial({ ma
         #endif
         gRun = strandWay(way, T, B, normal);
         #ifdef CROWN_ROOTS
-        float lockMask = max(curlArea(), .88*rearLock()*(1.-smoothstep(2.5,5.,length(vViewPosition))));
-        curlRoot(lockMask*(1.-vCoil.x),vViewPosition,diffuseColor.rgb,normal,gRun,gOwn);
+        float lockMask = cardCover(vViewPosition) * (1.-vCoil.x);
+        curlRoot(lockMask,vViewPosition,diffuseColor.rgb,normal,gRun,gOwn);
         #endif
       }`)
     .replace('#include <lights_physical_pars_fragment>', litParts('RE_Direct_Card', 'void RE_Direct_Card(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) { strandLight(directLight.color, directLight.direction, geometryViewDir, geometryNormal, gRun, material.diffuseColor, gOwn, 1., reflectedLight.directDiffuse, reflectedLight.directSpecular); }'))
-    .replace('#include <aomap_fragment>', '{ vec3 lit = reflectedLight.indirectDiffuse / max(material.diffuseColor, vec3(.004)); reflectedLight.indirectSpecular *= 0.; reflectedLight.indirectDiffuse *= 1.35; reflectedLight.indirectDiffuse += strandSky(lit, normalize(vViewPosition), normal, gRun, material.diffuseColor, gOwn); }').replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = diffuseColor.a;'); }; return m; }
+    .replace('#include <aomap_fragment>', /* glsl */`{
+      vec3 lit = reflectedLight.indirectDiffuse / max(material.diffuseColor, vec3(.004));
+      reflectedLight.indirectSpecular *= 0.;
+      reflectedLight.indirectDiffuse *= 1.35;
+      vec3 sky = strandSky(lit, normalize(vViewPosition), normal, gRun, material.diffuseColor, gOwn);
+      #ifdef CROWN_ROOTS
+        // Keep the glints on individual curls. On the backing sheets
+        // let the dyed fibres scatter strong highlights into a softer sheen.
+        vec3 glint = reflectedLight.directSpecular + sky;
+        float peak = max(glint.r, max(glint.g, glint.b));
+        vec3 cardSheen = glint * (.22 + .78 * sqrt(max(material.diffuseColor, vec3(0.)))) / (1. + 24. * peak);
+        reflectedLight.directSpecular = mix(glint, cardSheen, cardCover(vViewPosition) * (1.-vCoil.x));
+      #else
+        reflectedLight.indirectDiffuse += sky;
+      #endif
+    }`).replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = diffuseColor.a;'); }; return m; }
